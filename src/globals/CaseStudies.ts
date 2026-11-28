@@ -51,7 +51,7 @@ export const CaseStudies: GlobalConfig = {
           relationTo: 'media',
           admin: {
             description:
-              'Mobile banner — same 16:9 crop, lighter/smaller file preferred. Falls back to desktop when empty.',
+              'Mobile banner — vertical 1080×1920 (9:16) or 16:9; the frame follows the file proportions. Falls back to desktop when empty.',
           },
         },
       ],
