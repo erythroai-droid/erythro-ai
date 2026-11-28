@@ -3,6 +3,12 @@
 Обновлено: 2026-11-29 (mobile banners + Performance alignment)  
 Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
 
+## 0. Homepage — mobile slider skips slides without mobile video (2026-11-29)
+- **Запрос:** если у слайда нет mobile-видео, на мобиле он не показывается (раньше подставлялся горизонтальный desktop).
+- **Сделано:** `getSiteContent` больше не подставляет desktop в `videoMobile` (кэш `site-content-v19-mobile-banners-only`); `CaseStudiesSection.resolveSlides` на `<1024px` фильтрует слайды без `videoMobile`; описание поля в CMS. Если mobile-видео нет ни у одного слайда — на мобиле остаётся статичный постер.
+- **Не проверено:** в браузере/на телефоне.
+- **Следующий шаг:** commit + Vercel site deploy → главная на мобиле.
+
 ## 0. Homepage mobile banners + Performance alignment (2026-11-29)
 - **Баг 1:** на мобиле в «Наших работах» не показывались вертикальные видео-баннеры (`videoMobile`).
 - **Причина:** iOS Safari не грузит `<video>` без `play()` → `canplay/loadeddata` не приходили, скрытый слой так и оставался `opacity-0`; плюс рамка жёстко 16:9 резала портрет.

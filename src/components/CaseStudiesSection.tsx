@@ -321,29 +321,32 @@ const brandLogos = [
   { name: 'Vercel', src: '/images/brands/vercel 1.svg' },
 ]
 
-function resolveSlides(translations: {
-  banners?: BannerSlide[]
-  video?: string
-  videoMobile?: string
-}): BannerSlide[] {
-  const fromCms = Array.isArray(translations.banners)
+function resolveSlides(
+  translations: {
+    banners?: BannerSlide[]
+    video?: string
+    videoMobile?: string
+  },
+  isDesktop: boolean | null,
+): BannerSlide[] {
+  const cms = Array.isArray(translations.banners)
     ? translations.banners.filter((b) => typeof b?.video === 'string' && b.video.trim())
     : []
-  if (fromCms.length) return fromCms
-  if (translations.video) {
-    return [
-      {
-        video: translations.video,
-        videoMobile: translations.videoMobile || translations.video,
-      },
-    ]
+  const fromCms: BannerSlide[] = cms.length
+    ? cms
+    : translations.video
+      ? [{ video: translations.video, videoMobile: translations.videoMobile || undefined }]
+      : []
+  // Mobile shows only slides that have their own (vertical) mobile file — never the 16:9 desktop one.
+  if (isDesktop === false) {
+    return fromCms.filter((b) => typeof b.videoMobile === 'string' && b.videoMobile.trim())
   }
-  return []
+  return fromCms
 }
 
 function slideSrc(slide: BannerSlide, isDesktop: boolean | null): string | null {
   if (isDesktop === null) return null
-  return isDesktop ? slide.video : slide.videoMobile || slide.video
+  return isDesktop ? slide.video : slide.videoMobile || null
 }
 
 export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) {
@@ -352,7 +355,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
   const isRtl = locale === 'he'
   const isDesktop = useIsDesktop()
   const portfolioHref = translations.viewAllHref || '/portfolio'
-  const slides = resolveSlides(translations)
+  const slides = resolveSlides(translations, isDesktop)
   const count = slides.length
   const [index, setIndex] = useState(0)
   const safeIndex = count ? index % count : 0

@@ -51,7 +51,7 @@ export const CaseStudies: GlobalConfig = {
           relationTo: 'media',
           admin: {
             description:
-              'Mobile banner — vertical 1080×1920 (9:16) or 16:9; the frame follows the file proportions. Falls back to desktop when empty.',
+              'Mobile banner — vertical 1080×1920 (9:16) or 16:9; the frame follows the file proportions. Empty → this slide is hidden on mobile (desktop only).',
           },
         },
       ],

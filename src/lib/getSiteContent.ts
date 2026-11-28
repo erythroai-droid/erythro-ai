@@ -423,20 +423,18 @@ export async function getSiteContent(): Promise<SiteContent> {
           if (!desktop) return null
           const mobileDoc = await resolveMediaDoc(payload, row?.videoMobile)
           const mobile = mediaUrl(mobileDoc)
-          return {
-            video: desktop,
-            videoMobile: mobile || desktop,
-          }
+          // No mobile file → slide is desktop-only (mobile slider skips it, no 16:9 fallback).
+          return mobile ? { video: desktop, videoMobile: mobile } : { video: desktop }
         }),
       )
       content.caseStudies.banners = resolved.filter(
-        (b): b is { video: string; videoMobile: string } => Boolean(b?.video),
+        (b): b is { video: string; videoMobile?: string } => Boolean(b?.video),
       )
       // Keep legacy single-URL fields in sync with the first slide for older consumers.
       const first = content.caseStudies.banners[0]
       if (first) {
         content.caseStudies.video = first.video
-        content.caseStudies.videoMobile = first.videoMobile
+        content.caseStudies.videoMobile = first.videoMobile ?? ''
       }
     } else {
       // Legacy single-banner globals (pre-slider) until migrate seeds banners[].
@@ -446,13 +444,11 @@ export async function getSiteContent(): Promise<SiteContent> {
       const caseStudyVideoMobileDoc = await resolveMediaDoc(payload, caseStudiesG?.bannerVideoMobile)
       const caseStudyVideoMobile = mediaUrl(caseStudyVideoMobileDoc)
       if (caseStudyVideoMobile) content.caseStudies.videoMobile = caseStudyVideoMobile
-      else if (caseStudyVideo) content.caseStudies.videoMobile = caseStudyVideo
       if (caseStudyVideo) {
         content.caseStudies.banners = [
-          {
-            video: caseStudyVideo,
-            videoMobile: caseStudyVideoMobile || caseStudyVideo,
-          },
+          caseStudyVideoMobile
+            ? { video: caseStudyVideo, videoMobile: caseStudyVideoMobile }
+            : { video: caseStudyVideo },
         ]
       }
     }
@@ -1038,7 +1034,7 @@ export async function getShellSiteContent(): Promise<SiteContent> {
  * Invalidated via `SITE_CONTENT_TAG` when content is edited in Payload admin.
  * Prefer {@link getCachedShellSiteContent} on chrome-only routes.
  */
-export const getCachedSiteContent = unstable_cache(getSiteContent, ['site-content-v18-case-banners'], {
+export const getCachedSiteContent = unstable_cache(getSiteContent, ['site-content-v19-mobile-banners-only'], {
   tags: [SITE_CONTENT_TAG],
 })
 
