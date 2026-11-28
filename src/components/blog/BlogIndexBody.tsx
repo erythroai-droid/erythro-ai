@@ -115,14 +115,15 @@ export default function BlogIndexBody({
 
                     <div className="relative z-10">
                       {post.cover?.src ? (
-                        <div className="float-start mb-3 me-4 w-[42%] max-w-[320px] overflow-hidden rounded-[5px] sm:me-5 lg:mb-4 lg:me-6 lg:max-w-[380px]">
+                        // Mobile: edge-to-edge cover on top of the card; sm+: floated thumbnail with text wrap.
+                        <div className="-mx-6 -mt-6 mb-5 overflow-hidden sm:float-start sm:mx-0 sm:mt-0 sm:mb-3 sm:me-5 sm:w-[42%] sm:max-w-[320px] sm:rounded-[5px] lg:mb-4 lg:me-6 lg:max-w-[380px]">
                           <Image
                             src={post.cover.src}
                             alt={post.cover.alt || postTitle}
                             width={post.cover.width || 1170}
                             height={post.cover.height || 658}
                             className="h-auto w-full transition-transform duration-700 ease-out group-hover:scale-105"
-                            sizes="(max-width: 640px) 42vw, 380px"
+                            sizes="(max-width: 639px) 100vw, 380px"
                           />
                         </div>
                       ) : null}
