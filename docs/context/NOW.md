@@ -3,6 +3,12 @@
 Обновлено: 2026-11-29 (mobile banners + Performance alignment)  
 Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
 
+## 0. Blog — mobile preview cover full card width (2026-11-29)
+- **Запрос:** на мобиле в превью статей картинка на всю ширину карточки.
+- **Сделано:** `BlogIndexBody` — `<640px` cover сверху edge-to-edge (`-mx-6 -mt-6`, скругление от карточки), `sm+` — прежний float 42% с обтеканием; `sizes` 100vw на мобиле.
+- **Проверено локально:** 375px — картинка = ширина карточки; 768px — float 42%, radius 5px.
+- **Попутно:** в dev на `/blog` hydration mismatch в `SplashHost` (не связано с правкой).
+
 ## 0. Homepage — swap AI Visibility ↔ Our works (2026-11-29)
 - **Запрос:** поменять местами блоки AI Visibility и «Наши работы».
 - **Порядок теперь:** Hero → Cases («Наши работы») → AI Visibility → Services. `HomeClient`: обёртки переставлены (mobile stacking: Cases `z-10`, AI `z-[15]`), `scrollSectionIds` — `cases` перед `ai-audit`.
