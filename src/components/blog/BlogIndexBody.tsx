@@ -98,7 +98,7 @@ export default function BlogIndexBody({
                 <li key={post.slug} className="w-full">
                   <Link
                     href={`/blog/${post.slug}`}
-                    className={`group relative block w-full overflow-hidden rounded-[20px] border border-white/5 p-6 shadow-card-services-dark transition-all duration-500 lg:p-8 ${
+                    className={`group relative block w-full overflow-hidden rounded-[5px] sm:rounded-[20px] border border-white/5 p-6 shadow-card-services-dark transition-all duration-500 lg:p-8 ${
                       isLight
                         ? 'hover:border-white/70 hover:shadow-[0_0_30px_0_rgba(255,255,255,0.35)]'
                         : 'hover:border-erythro-500/30 hover:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)]'

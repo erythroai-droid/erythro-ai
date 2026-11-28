@@ -3,6 +3,11 @@
 Обновлено: 2026-11-29 (mobile banners + Performance alignment)  
 Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
 
+## 0. Blog — mobile preview card radius 5px (2026-11-29)
+- **Сделано:** `BlogIndexBody` карточка превью `rounded-[20px]` → `rounded-[5px] sm:rounded-[20px]` (на `<640px` 5px, cover сверху наследует скругление через `overflow-hidden`).
+- **Не проверено:** в браузере (по AGENTS — только по команде).
+- **Следующий шаг:** commit + Vercel site deploy.
+
 ## 0. Blog — mobile preview cover full card width (2026-11-29)
 - **Запрос:** на мобиле в превью статей картинка на всю ширину карточки.
 - **Сделано:** `BlogIndexBody` — `<640px` cover сверху edge-to-edge (`-mx-6 -mt-6`, скругление от карточки), `sm+` — прежний float 42% с обтеканием; `sizes` 100vw на мобиле.
