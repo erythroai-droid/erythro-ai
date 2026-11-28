@@ -3,6 +3,13 @@
 Обновлено: 2026-11-29 (mobile banners + Performance alignment)  
 Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
 
+## 0. Homepage — swap AI Visibility ↔ Our works (2026-11-29)
+- **Запрос:** поменять местами блоки AI Visibility и «Наши работы».
+- **Порядок теперь:** Hero → Cases («Наши работы») → AI Visibility → Services. `HomeClient`: обёртки переставлены (mobile stacking: Cases `z-10`, AI `z-[15]`), `scrollSectionIds` — `cases` перед `ai-audit`.
+- **Desktop-анимация:** lead-in 160vh переехал из `CaseStudiesSection` в `AiAuditHomeSection`. AI Visibility больше не раскрывается clip-path из Hero (+ wheel-gate settle удалён) — наезжает панелью на закреплённые Cases, контент проявляется по `top 70%`, затем `ai-audit-pin` (+=260%) держит его под Services. Cases root `z-10`, AI section `z-[15]` (< Services `z-20`).
+- **Проверено локально (dev, RU):** 1440×900 — Cases pin → AI наезжает и пинится → Services наезжает на AI; `#cases` → pin start, `/#ai-audit` → pin start; 375×812 — Cases панелью поверх Hero, AI панелью поверх Cases. Ошибок в консоли нет. EN/HE и реальные устройства не смотрел.
+- **Следующий шаг:** commit + Vercel site deploy.
+
 ## 0. Homepage — mobile slider skips slides without mobile video (2026-11-29)
 - **Запрос:** если у слайда нет mobile-видео, на мобиле он не показывается (раньше подставлялся горизонтальный desktop).
 - **Сделано:** `getSiteContent` больше не подставляет desktop в `videoMobile` (кэш `site-content-v19-mobile-banners-only`); `CaseStudiesSection.resolveSlides` на `<1024px` фильтрует слайды без `videoMobile`; описание поля в CMS. Если mobile-видео нет ни у одного слайда — на мобиле остаётся статичный постер.

@@ -446,7 +446,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
             id: 'cases-pin',
             trigger: wrapperRef.current,
             start: 'top top',
-            end: '+=260%', // Cover the Services lead-in spacer + overlap
+            end: '+=260%', // Cover the AI Visibility lead-in spacer + overlap
             pin: true,
             pinSpacing: false, // Services will slide over Case Studies
             snap: {
@@ -496,9 +496,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
   }, [])
 
   return (
-    <div className="relative z-[15] w-full lg:pointer-events-none">
-      {/* Lead-in while AI Audit finishes clip-open + settle (pinSpacing: false). */}
-      <div className="hidden lg:block h-[160vh] w-full pointer-events-none" aria-hidden />
+    <div className="relative z-10 w-full lg:pointer-events-none">
 
       <div
         ref={wrapperRef}
