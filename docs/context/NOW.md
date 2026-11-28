@@ -1,7 +1,16 @@
 # Latest changes
 
-Обновлено: 2026-11-28 (blog + portfolio localization audit)  
+Обновлено: 2026-11-29 (mobile banners + Performance alignment)  
 Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
+
+## 0. Homepage mobile banners + Performance alignment (2026-11-29)
+- **Баг 1:** на мобиле в «Наших работах» не показывались вертикальные видео-баннеры (`videoMobile`).
+- **Причина:** iOS Safari не грузит `<video>` без `play()` → `canplay/loadeddata` не приходили, скрытый слой так и оставался `opacity-0`; плюс рамка жёстко 16:9 резала портрет.
+- **Сделано (`CaseStudiesSection`):** скрытый слой стартует `play()` (muted/inline), swap ещё и по `playing`; рамка берёт пропорцию из `videoWidth/videoHeight` (до метаданных: отдельный mobile-файл → 9:16, иначе 16:9); портрет — `max-w-[420px]` по центру. Описание `videoMobile` в CMS: 1080×1920 или 16:9.
+- **Баг 2:** в кейсах Performance значения стояли с неровным шагом (ширина колонки = длина подписи).
+- **Сделано (`ProjectPerformanceScores`):** grid `auto-fill minmax(6.5rem / 7.5rem sm, 1fr)` — равные колонки; цифра `leading-none`.
+- **Проверено:** выравнивание Performance — примеркой стилей на живом `/portfolio/ember` (1024px). Мобильный баннер в браузере/на iPhone не проверен.
+- **Следующий шаг:** commit + Vercel site deploy → проверить главную на телефоне (iOS + Android) и кейс с scores на mobile/HE.
 
 ## 0. Blog + Portfolio — localization audit fixes (2026-11-28)
 - **Источник:** `docs/reports/erythro_blog_and_portfolio_audit.md` (+ Obsidian `reports/`). Решения пользователя: audit RU/HE → поддомены `ai-audit-ru/he`; противоречия «балл не приводится» убраны из текста (карточки баллов остались); HE трёх кейсов переведён заново с RU; HE «аудит» = `ביקורת AI`; бренд `Erythro.ai`; `A44` убран; пост 7 — прямые ссылки на 3 сайта; La Scala — 2016.

@@ -62,7 +62,7 @@ function Gauge({
   const tone = scoreTone(score, isLight)
   const offset = C * (1 - score / 100)
   return (
-    <li className="flex min-w-[4.5rem] flex-col items-center gap-2 text-center">
+    <li className="flex min-w-0 flex-col items-center gap-2 text-center">
       <div className="relative size-[64px]" aria-hidden>
         <svg viewBox="0 0 52 52" className="size-full -rotate-90">
           <circle
@@ -87,13 +87,13 @@ function Gauge({
         </svg>
         <span
           dir="ltr"
-          className={`absolute inset-0 flex items-center justify-center font-sans text-base font-semibold tabular-nums ${tone.text}`}
+          className={`absolute inset-0 flex items-center justify-center font-sans text-base font-semibold leading-none tabular-nums ${tone.text}`}
         >
           {score}
         </span>
       </div>
       <span
-        className={`max-w-[7.5rem] font-sans text-[11px] leading-snug ${
+        className={`w-full font-sans text-[11px] leading-snug ${
           isLight ? 'text-coal-600' : 'text-white/80'
         }`}
       >
@@ -113,7 +113,7 @@ function AgentPill({
   isLight: boolean
 }) {
   return (
-    <li className="flex min-w-[4.5rem] flex-col items-center gap-2 text-center">
+    <li className="flex min-w-0 flex-col items-center gap-2 text-center">
       <div
         className="flex h-[64px] items-center justify-center"
         aria-hidden
@@ -135,7 +135,7 @@ function AgentPill({
         </span>
       </div>
       <span
-        className={`max-w-[7.5rem] font-sans text-[11px] leading-snug ${
+        className={`w-full font-sans text-[11px] leading-snug ${
           isLight ? 'text-coal-600' : 'text-white/80'
         }`}
       >
@@ -239,7 +239,8 @@ export default function ProjectPerformanceScores({
         isLight ? 'border-coal-900/15' : 'border-white/15'
       }`}
     >
-      <ul className="m-0 flex list-none flex-wrap items-start justify-start gap-x-6 gap-y-5 p-0 sm:gap-x-8">
+      {/* Equal-width columns so every gauge sits on the same rhythm regardless of label length. */}
+      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] items-start gap-x-4 gap-y-5 p-0 sm:grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]">
         {items}
       </ul>
     </section>

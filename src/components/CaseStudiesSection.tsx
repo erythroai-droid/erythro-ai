@@ -39,6 +39,7 @@ function CaseStudyBannerPlayer({
   containerRef,
   loop = true,
   onEnded,
+  onAspect,
 }: {
   src: string
   label: string
@@ -46,6 +47,8 @@ function CaseStudyBannerPlayer({
   containerRef: React.RefObject<HTMLElement | null>
   loop?: boolean
   onEnded?: () => void
+  /** Intrinsic width / height of the loaded file (portrait mobile banners → < 1). */
+  onAspect?: (src: string, ratio: number) => void
 }) {
   const layerARef = useRef<HTMLVideoElement | null>(null)
   const layerBRef = useRef<HTMLVideoElement | null>(null)
@@ -59,6 +62,8 @@ function CaseStudyBannerPlayer({
   const inViewRef = useRef(false)
   const onEndedRef = useRef(onEnded)
   onEndedRef.current = onEnded
+  const onAspectRef = useRef(onAspect)
+  onAspectRef.current = onAspect
 
   const frontRef = frontIsA ? layerARef : layerBRef
   const backRef = frontIsA ? layerBRef : layerARef
@@ -129,11 +134,24 @@ function CaseStudyBannerPlayer({
       attachedRef.current[backKey] = null
     }
 
-    const onReady = () => {
-      if (loadingSrcRef.current !== src) return
+    const onMeta = () => {
+      if (back.videoWidth && back.videoHeight) {
+        onAspectRef.current?.(src, back.videoWidth / back.videoHeight)
+      }
+    }
+
+    const detach = () => {
+      back.removeEventListener('loadedmetadata', onMeta)
       back.removeEventListener('canplay', onReady)
       back.removeEventListener('loadeddata', onReady)
+      back.removeEventListener('playing', onReady)
       back.removeEventListener('error', onError)
+    }
+
+    const onReady = () => {
+      if (loadingSrcRef.current !== src) return
+      detach()
+      onMeta()
 
       // Swap: show buffered layer, unload the previous file.
       setFrontIsA((v) => !v)
@@ -153,9 +171,7 @@ function CaseStudyBannerPlayer({
 
     const onError = () => {
       if (loadingSrcRef.current !== src) return
-      back.removeEventListener('canplay', onReady)
-      back.removeEventListener('loadeddata', onReady)
-      back.removeEventListener('error', onError)
+      detach()
       clearBack()
       loadingSrcRef.current = null
       // Advance past a broken slide; keep the last good frame if we already had one.
@@ -170,16 +186,19 @@ function CaseStudyBannerPlayer({
       attachedRef.current[backKey] = src
       back.src = src
     }
+    back.addEventListener('loadedmetadata', onMeta)
     back.addEventListener('canplay', onReady)
     back.addEventListener('loadeddata', onReady)
+    back.addEventListener('playing', onReady)
     back.addEventListener('error', onError)
     back.load()
+    // iOS Safari ignores preload and never fires loadeddata/canplay until play() —
+    // start the hidden (muted, inline) layer so it actually buffers, then swap on `playing`.
+    void back.play().catch(() => {})
     if (back.readyState >= 3) onReady()
 
     return () => {
-      back.removeEventListener('canplay', onReady)
-      back.removeEventListener('loadeddata', onReady)
-      back.removeEventListener('error', onError)
+      detach()
     }
     // frontIsA / backRef identity is derived; intentional deps are src + view gates.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -340,6 +359,16 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
   const current = count ? slides[safeIndex] : null
   const videoSrc = current ? slideSrc(current, isDesktop) : null
   const multi = count > 1
+  const [aspectBySrc, setAspectBySrc] = useState<Record<string, number>>({})
+  const hasOwnMobile = Boolean(current?.videoMobile && current.videoMobile !== current.video)
+  // Until metadata arrives: desktop 16:9; a dedicated mobile file is assumed portrait 9:16.
+  const fallbackAspect = isDesktop === false && hasOwnMobile ? 9 / 16 : 16 / 9
+  const aspect = (videoSrc && aspectBySrc[videoSrc]) || fallbackAspect
+  const isPortrait = aspect < 1
+  const handleAspect = (src: string, ratio: number) => {
+    if (!Number.isFinite(ratio) || ratio <= 0) return
+    setAspectBySrc((m) => (m[src] === ratio ? m : { ...m, [src]: ratio }))
+  }
   const lang = (locale === 'ru' || locale === 'he' ? locale : 'en') as 'en' | 'ru' | 'he'
 
   const go = (step: number) => {
@@ -492,13 +521,18 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
           </p>
         </div>
 
-        {/* 1920×1080 (16:9) — natural height only (no flex-1 overflow over the CTA). */}
-        <div ref={mediaBlockRef} className="relative mx-auto w-full max-w-full shrink-0">
+        {/* Frame follows the file: 1920×1080 on desktop, vertical mobile banners stay portrait.
+            Natural height only (no flex-1 overflow over the CTA). */}
+        <div
+          ref={mediaBlockRef}
+          className={`relative mx-auto w-full shrink-0 ${isPortrait ? 'max-w-[420px]' : 'max-w-full'}`}
+        >
           <Link
             ref={cardRef}
             href={portfolioHref}
             aria-label={viewAllLabelText(t(translations.viewAllProjects), isRtl)}
-            className="relative block w-full aspect-video overflow-hidden bg-[#0D0D0D] transition-opacity duration-300 hover:opacity-95"
+            className="relative block w-full overflow-hidden bg-[#0D0D0D] transition-opacity duration-300 hover:opacity-95"
+            style={{ aspectRatio: String(aspect) }}
           >
             {videoSrc ? (
               <CaseStudyBannerPlayer
@@ -508,6 +542,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
                 containerRef={cardRef}
                 loop={!multi}
                 onEnded={multi ? () => go(1) : undefined}
+                onAspect={handleAspect}
               />
             ) : (
               <img
