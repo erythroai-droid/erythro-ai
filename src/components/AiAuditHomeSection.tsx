@@ -224,94 +224,40 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
       ctx = gsap.context(() => {
         const mm = gsap.matchMedia()
 
+        // Desktop: slides over the pinned Cases block (Cases → AI Visibility → Services),
+        // then pins so Services can slide over it the same way.
         mm.add('(min-width: 1024px)', () => {
-          gsap.set(wrapperRef.current, {
-            clipPath: 'inset(50% 0% 50% 0%)',
-          })
+          gsap.set(wrapperRef.current, { clipPath: 'none' })
           gsap.set([headingRef.current, bodyRowRef.current, pricingRef.current], {
             opacity: 0,
             y: 40,
           })
 
-          let settleGateProgress: number | null = null
-          let settleComplete = false
-          let settleStartTime = 0
-
-          const blockForwardWhileSettling = (event: WheelEvent) => {
-            if (settleGateProgress == null || settleComplete) return
-            if (event.deltaY > 0) event.preventDefault()
-          }
-          window.addEventListener('wheel', blockForwardWhileSettling, { passive: false })
-
-          const settleTl = gsap.timeline({
-            paused: true,
-            onComplete: () => {
-              settleComplete = true
-              settleGateProgress = null
-            },
-            onReverseComplete: () => {
-              settleComplete = false
-              settleGateProgress = null
-            },
-          })
-          settleTl
-            .to(headingRef.current, { opacity: 1, y: 0, duration: 0.55, ease: 'power2.out' }, 0)
-            .to(bodyRowRef.current, { opacity: 1, y: 0, duration: 0.55, ease: 'power2.out' }, 0.2)
-            .to(pricingRef.current, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, 0.4)
-
-          const tl = gsap.timeline({
+          gsap.to([headingRef.current, bodyRowRef.current, pricingRef.current], {
+            opacity: 1,
+            y: 0,
+            duration: 0.55,
+            stagger: 0.2,
+            ease: 'power2.out',
             scrollTrigger: {
-              id: 'ai-audit-pin',
               trigger: wrapperRef.current,
-              start: 'top top',
-              // Match cases-pin: cover Cases 160vh lead-in + overlay so AI Visibility
-              // stays put while Cases slides over (same as Cases → Services).
-              end: '+=260%',
-              pin: true,
-              pinSpacing: false,
-              scrub: 1,
-              invalidateOnRefresh: true,
-              onUpdate(self) {
-                const total = tl.duration()
-                if (!settleStartTime || total <= 0) return
-                const settleAtProgress = Math.min(0.999, settleStartTime / total)
-
-                if (self.progress >= settleAtProgress - 0.0005) {
-                  if (!settleComplete && settleTl.progress() < 1) {
-                    if (settleGateProgress == null) settleGateProgress = settleAtProgress
-                    if (!settleTl.isActive()) settleTl.play()
-                  }
-                  if (!settleComplete && self.progress > settleAtProgress) {
-                    self.scroll(self.start + settleAtProgress * (self.end - self.start))
-                  }
-                } else if (self.progress < settleAtProgress - 0.02) {
-                  if (settleTl.progress() > 0 || settleComplete || settleGateProgress != null) {
-                    settleTl.pause(0)
-                    settleComplete = false
-                    settleGateProgress = null
-                  }
-                }
-              },
+              start: 'top 70%',
+              toggleActions: 'play none none reverse',
             },
           })
 
-          tl.fromTo(
-            wrapperRef.current,
-            { clipPath: 'inset(50% 0% 50% 0%)' },
-            { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.0, ease: 'power2.inOut' },
-          )
-
-          settleStartTime = tl.duration()
-          // Scrub room for settle gate, then empty hold so clip+settle finish during
-          // the Cases lead-in and the rest of the pin is pure overlay room.
-          tl.to({}, { duration: 0.55 })
-          tl.to({}, { duration: 1.0 })
+          ScrollTrigger.create({
+            id: 'ai-audit-pin',
+            trigger: wrapperRef.current,
+            start: 'top top',
+            // Cover the Services 160vh lead-in + overlay (same as Cases → AI Visibility).
+            end: '+=260%',
+            pin: true,
+            pinSpacing: false,
+            invalidateOnRefresh: true,
+          })
 
           ScrollTrigger.sort()
-
-          return () => {
-            window.removeEventListener('wheel', blockForwardWhileSettling)
-          }
         })
 
         mm.add('(max-width: 1023px)', () => {
@@ -343,11 +289,14 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
   }, [])
 
   return (
+    <>
+    {/* Lead-in so Cases stays visible before AI Visibility slides over (Cases pin, pinSpacing: false). */}
+    <div className="hidden lg:block h-[160vh] w-full pointer-events-none" aria-hidden />
     <section
       id="ai-audit"
       ref={wrapperRef}
       data-menu-contrast="dark"
-      className="relative z-10 flex min-h-[100svh] w-full flex-col overflow-hidden dark-gradient-bg pt-14 pb-28 shadow-[0_-12px_30px_rgba(0,0,0,0.28)] max-lg:rounded-t-[28px] max-lg:pb-36 lg:h-screen lg:justify-center lg:overflow-y-auto lg:py-12"
+      className="relative z-[15] flex min-h-[100svh] w-full flex-col overflow-hidden dark-gradient-bg pt-14 pb-28 shadow-[0_-12px_30px_rgba(0,0,0,0.28)] max-lg:rounded-t-[28px] max-lg:pb-36 lg:h-screen lg:justify-center lg:overflow-y-auto lg:py-12"
     >
       <div className="solution-section-noise absolute inset-0 z-[1] pointer-events-none" aria-hidden />
 
@@ -481,5 +430,6 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
         </div>
       </div>
     </section>
+    </>
   )
 }
