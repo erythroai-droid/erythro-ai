@@ -47,6 +47,8 @@ export interface SiteContent {
   hero: typeof hero & { backgroundImage?: string; backgroundImageMobile?: string }
   services: typeof services
   homeAiAudit: typeof homeAiAudit
+  /** AI Audit plan ids (free/diagnostic/pro/manual) switched off in CMS — hidden in homepage prices. */
+  disabledAuditPlanIds?: string[]
   caseStudies: typeof caseStudies
   solutions: typeof solutions
   faq: typeof faq

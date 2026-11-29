@@ -99,6 +99,8 @@ export type AuditCheckoutMode = 'order' | 'contact'
 export interface OrderPlan {
   slug: string
   kind?: 'solution' | 'audit'
+  /** CMS switch: false = package hidden on the site (kept in admin). Missing = enabled. */
+  enabled?: boolean
   /** /audit Pricing card id: free | diagnostic | pro | manual */
   planId?: string
   /** order = Grow /order; contact = engineer modal (Manual) */

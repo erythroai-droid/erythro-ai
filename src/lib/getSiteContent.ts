@@ -216,6 +216,8 @@ export async function getSiteContent(): Promise<SiteContent> {
         overrideAccess: true,
         select: {
           kind: true,
+          enabled: true,
+          planId: true,
           slug: true,
           order: true,
           price: true,
@@ -462,8 +464,19 @@ export async function getSiteContent(): Promise<SiteContent> {
     }
 
     if (Array.isArray(plansRes?.docs) && plansRes.docs.length) {
+      // CMS `enabled` switch off → hide the package (audit ids go to the homepage price chips).
+      content.disabledAuditPlanIds = plansRes.docs
+        .filter((d: any) => d.enabled === false)
+        .filter((d: any) => d.kind === 'audit' || String(d.slug || '').startsWith('audit-'))
+        .map((d: any) =>
+          typeof d.planId === 'string' && d.planId.trim()
+            ? d.planId.trim()
+            : String(d.slug || '').trim().replace(/^audit-/, ''),
+        )
+        .filter(Boolean)
       content.solutions.cards = plansRes.docs
         .filter((d: any) => {
+          if (d.enabled === false) return false
           const kind = d.kind === 'audit' || d.kind === 'solution' ? d.kind : undefined
           const slug = typeof d.slug === 'string' ? d.slug : ''
           if (kind === 'audit') return false
@@ -772,7 +785,7 @@ export async function getShellSiteContent(): Promise<SiteContent> {
         limit: 100,
         sort: 'order',
         overrideAccess: true,
-        select: { title: true, slug: true, kind: true, order: true },
+        select: { title: true, slug: true, kind: true, enabled: true, order: true },
       }) as Promise<any>,
     ])
     if (Array.isArray(header?.navItems) && header.navItems.length) {
@@ -831,6 +844,7 @@ export async function getShellSiteContent(): Promise<SiteContent> {
     if (Array.isArray(plansRes?.docs) && plansRes.docs.length) {
       content.solutions.cards = plansRes.docs
         .filter((d: any) => {
+          if (d.enabled === false) return false
           const kind = d.kind === 'audit' || d.kind === 'solution' ? d.kind : undefined
           const slug = typeof d.slug === 'string' ? d.slug : ''
           if (kind === 'audit') return false
@@ -1034,14 +1048,14 @@ export async function getShellSiteContent(): Promise<SiteContent> {
  * Invalidated via `SITE_CONTENT_TAG` when content is edited in Payload admin.
  * Prefer {@link getCachedShellSiteContent} on chrome-only routes.
  */
-export const getCachedSiteContent = unstable_cache(getSiteContent, ['site-content-v19-mobile-banners-only'], {
+export const getCachedSiteContent = unstable_cache(getSiteContent, ['site-content-v20-plan-enabled'], {
   tags: [SITE_CONTENT_TAG],
 })
 
 /** Cached chrome/shell content — no hero/service media. */
 export const getCachedShellSiteContent = unstable_cache(
   getShellSiteContent,
-  ['site-shell-content-v5-smart-card-i18n'],
+  ['site-shell-content-v6-plan-enabled'],
   { tags: [SITE_CONTENT_TAG] },
 )
 

@@ -141,7 +141,15 @@ export async function assembleConsultantKnowledge(
   try {
     const payload = await getPayloadClient()
     const [plans, services, faq, site, auditPage, portfolio, consultant] = await Promise.all([
-      payload.find({ collection: 'solution-plans', locale, limit: 50, sort: 'order', depth: 0 }),
+      payload.find({
+        collection: 'solution-plans',
+        locale,
+        limit: 50,
+        sort: 'order',
+        depth: 0,
+        // Switched-off packages are not offered by the consultant.
+        where: { enabled: { not_equals: false } },
+      }),
       payload.find({ collection: 'services', locale, limit: 20, sort: 'order', depth: 0 }),
       payload.findGlobal({ slug: 'faq-section', locale, depth: 0 }),
       payload.findGlobal({ slug: 'site-settings', locale, depth: 0 }),

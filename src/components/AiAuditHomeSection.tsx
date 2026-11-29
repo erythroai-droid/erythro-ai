@@ -193,7 +193,9 @@ function CountUpDigit({ target }: { target: number }) {
 }
 
 export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) {
-  const fromCms = useSiteContent().homeAiAudit
+  const siteContent = useSiteContent()
+  const fromCms = siteContent.homeAiAudit
+  const disabledAuditPlanIds = siteContent.disabledAuditPlanIds ?? []
   const translations = {
     ...homeAiAuditFallback,
     ...fromCms,
@@ -209,7 +211,7 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
   const bodyRowRef = useRef<HTMLDivElement | null>(null)
   const pricingRef = useRef<HTMLDivElement | null>(null)
 
-  const plans = staticAuditPricingPlans()
+  const plans = staticAuditPricingPlans().filter((p) => !disabledAuditPlanIds.includes(p.id))
   const shekel = currencySymbol('ILS')
   const slides = translations.proofSlides
 
