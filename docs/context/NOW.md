@@ -3,6 +3,13 @@
 Обновлено: 2026-11-29 (mobile banners + Performance alignment)  
 Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
 
+## 0. Homepage — case slider stuck on poster after reload (2026-11-29)
+- **Баг:** после перезагрузки в «Наших работах» висит заглушка, слайды стартуют только после клика по стрелке.
+- **Причина:** эффект загрузки в `CaseStudyBannerPlayer` зависел от `sectionNear` и `inView` по отдельности; второй флаг перезапускал эффект посреди загрузки — cleanup снимал слушатели `canplay/playing`, а повторный запуск выходил по `loadingSrcRef === src` (PIT-180).
+- **Сделано:** один гейт `canLoad = sectionNear || inView`; cleanup сбрасывает `loadingSrcRef`; `load()` только при новом `src`.
+- **Проверено локально (dev, RU):** 1024px — перезагрузка с восстановленным скроллом на блоке и скролл к `#cases`: видео играет без клика, постер скрыт; 375px — mobile-файл 1080×1920 играет без клика. Ошибок в консоли нет. Авто-переход по `ended`, EN/HE и реальные устройства не смотрел.
+- **Следующий шаг:** commit + Vercel site deploy.
+
 ## 0. Blog — mobile preview card radius 5px (2026-11-29)
 - **Сделано:** `BlogIndexBody` карточка превью `rounded-[20px]` → `rounded-[5px] sm:rounded-[20px]` (на `<640px` 5px, cover сверху наследует скругление через `overflow-hidden`).
 - **Не проверено:** в браузере (по AGENTS — только по команде).

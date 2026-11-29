@@ -226,6 +226,21 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-180 — Home case slider: poster hangs after reload, slides start only after an arrow click
+
+**Tags:** `home`, `video`, `slider`, `react-effects`
+**Seen:** 2026-11-29 — "Our works" banner slider on reload: static poster stays, video never shows until prev/next is clicked.
+
+**Symptom:** After a page reload the case banner shows the poster forever; any arrow/dot click makes the slider work.
+
+**Cause:** `CaseStudyBannerPlayer` load effect depended on `sectionNear` and `inView` separately. `sectionNear` fired first → effect attached `canplay/playing` listeners and set `loadingSrcRef = src`. Then `inView` fired → cleanup removed the listeners, and the re-run bailed out on `loadingSrcRef.current === src`. The file buffered but nothing swapped it in. An arrow changes `src`, so a fresh run works.
+
+**Fix:** One gate `canLoad = sectionNear || inView` in deps; cleanup resets `loadingSrcRef` when it is still this `src`, so a re-run re-attaches listeners; `back.load()` only when a new `src` is attached.
+
+**Prevent:** An effect that sets an "in-flight" ref and attaches listeners must clear that ref in its cleanup, or any dependency change mid-load strands it.
+
+---
+
 ## PIT-179 — Blog `relatedLinks`: one `href` for all locales (RU/HE sent to EN audit host)
 
 **Tags:** `blog`, `cms`, `i18n`, `links`, `audit`
