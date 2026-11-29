@@ -3,6 +3,16 @@
 Обновлено: 2026-11-29 (mobile banners + Performance alignment)  
 Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
 
+## 0. Old audit LPs `audit-*` / `leak-*` → noindex (2026-11-29)
+- **Запрос:** старые аудиты (`leak-ru.erythro.ai` и т.п.) закрыть от индексации — пока не используем.
+- **Сделано:** `isIndexableAuditLpProduct` → только `leak` (= `ai-audit-*`); `proxy.ts` ставит `X-Robots-Tag: noindex, nofollow` на `audit-*` и `leak-*`; metadata `robots` noindex/nofollow в `lp/audit/[locale]` (free) и `lp/audit/calc/[locale]`. robots.txt не трогали (на LP-хостах он 308 на erythro.ai; Disallow помешал бы увидеть noindex).
+- **Проверено (dev, curl с Host):** `leak-ru/en`, `audit-ru/he` — 200, header + meta `noindex, nofollow`; `ai-audit-ru/he` — без header, meta `index, follow`. На `/`, `/audit`, `/blog`, `/llms.txt` ссылок на старые хосты нет.
+- **Реклама (по запросу):** `proxy.ts` — `/audit?utm_campaign=…` теперь 307 на `freeAuditLpUrl(locale)` = `ai-audit-{locale}` (query сохраняется). Проверено dev: `search_ru` → `ai-audit-ru/?utm_campaign=…&utm_source=…`, `brand_he&gclid` → `ai-audit-he` с gclid, `lang=en` → `ai-audit-en`; без локали в кампании и `?lang=ru` без кампании — 200 на `/audit`. Заявки с этой рекламы теперь идут как `leadChannel=leak_calc` + `lp=ai-audit` (по хосту), а не как старый free LP.
+- **Осталось:** сверить Final URL в Google Ads (прямые ссылки на `audit-*`/`leak-*` в объявлениях этим не переведены); 301 старых хостов на `ai-audit-*` — позже.
+- **Git:** noindex + рекламный редирект закоммичены в `feat/leak-lp-waiting-green` и запушены. GitHub PR не открывался.
+- **CI-фикс:** `tests/int/auditLp.int.spec.ts` ждал старое правило (free/calc indexable) → тест переписан: indexable только `leak` (ai-audit), free/calc/pro/diagnostic — false. Локально `vitest run` этого файла — 6/6.
+- **Следующий шаг:** GitHub PR → merge → Vercel site deploy → curl прод-хостов (`leak-*`/`audit-*` noindex, `/audit?utm_campaign=…_ru` → `ai-audit-ru`); в GSC — удаление/переобход старых URL при желании.
+
 ## 0. Plans — «Enabled» switch for audit & solution packages (2026-11-29)
 - **Запрос:** в админке у пакетов аудита и решений — выключение пакета (не удаление).
 - **Сделано:** `SolutionPlans` — checkbox `enabled` (sidebar, default true, колонка в списке). Migration `20261129_120000_solution_plan_enabled` (ADD COLUMN IF NOT EXISTS `enabled boolean DEFAULT true`, NULL→true) + index; `payload-types` вручную. Сайт: `OrderPlan.enabled`; `cmsPages` — `getCachedAllOrderPlans` (кэш `order-plans-v11-enabled`, выключенные остаются в списке, чтобы static ORDER_PLANS их не вернул), `getCachedOrderPlans` = только включённые, `getOrderPlanBySlug` → undefined для выключенного (`/order/{slug}` 404, `/api/payment/create` откажет), `getAllOrderSlugsCms` без них; `mergeAuditPricingPlans` — без карточки и без static-fallback для выключенного id (`planCardId` экспортирован); `getSiteContent`/shell — фильтр solutions + `disabledAuditPlanIds` (кэши `site-content-v20-plan-enabled`, `site-shell-content-v6-plan-enabled`) → чипы цен в AI Visibility на главной; consultant KB — `where enabled != false`; sitemap — выключенные вне карты и не возвращаются из static.
