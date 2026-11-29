@@ -1,7 +1,13 @@
 # Latest changes
 
-Обновлено: 2026-11-30 (Case slider mobile aspect jump)  
-Статус: фикс дерганья слайдера «Наши работы» на мобилке закоммичен в feat/locale-routes-phase-0; ждёт Vercel site deploy.
+Обновлено: 2026-11-30 (Case slider sound toggle)  
+Статус: кнопка звука в слайдере «Наши работы» закоммичена в feat/locale-routes-phase-0; ждёт Vercel site deploy.
+
+## 0. Homepage — case slider sound (2026-11-30)
+- **Запрос:** добавить звук в слайдер баннеров «Наши работы».
+- **Сделано:** старт muted (автоплей на главной без жеста); кнопка unmute/mute в контролах (EN/RU/HE); буферный слой всегда muted; preference сохраняется между слайдами; если браузер режет audible play — UI снова muted. CMS copy: audio optional. Файл: `CaseStudiesSection.tsx`, `CaseStudies.ts`.
+- **Не проверено:** в браузере (по AGENTS — только по команде). Нужны ролики с аудиодорожкой в CMS.
+- **Следующий шаг:** визуально unmute → смена слайда со звуком → Vercel site deploy.
 
 ## 0. Homepage — mobile case slider aspect jump (2026-11-30)
 - **Баг:** на мобилке в «Наших работах» при смене слайда рамка прыгает как 1080×1920, хотя баннеры 1080×1080.

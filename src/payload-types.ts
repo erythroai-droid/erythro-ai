@@ -2105,11 +2105,11 @@ export interface CaseStudy {
   banners?:
     | {
         /**
-         * Desktop banner — 1920×1080 (16:9), short muted MP4/WebM.
+         * Desktop banner — 1920×1080 (16:9), short MP4/WebM. Audio track optional; site starts muted with an unmute control.
          */
         video: number | Media;
         /**
-         * Mobile banner — 1080×1080 (1:1), short muted MP4/WebM (lighter than desktop). Empty → this slide is hidden on mobile (desktop only).
+         * Mobile banner — 1080×1080 (1:1), short MP4/WebM (lighter than desktop). Audio optional; empty → hidden on mobile.
          */
         videoMobile?: (number | null) | Media;
         id?: string | null;
