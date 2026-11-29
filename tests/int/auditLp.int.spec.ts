@@ -86,10 +86,10 @@ describe('audit LP host / path lock', () => {
     expect(auditLpTargetFromPathname('/lp/audit/pro')).toBeNull()
   })
 
-  it('marks free / calc / AI-audit as indexable; pro / diagnostic stay closed', () => {
-    expect(isIndexableAuditLpProduct('free')).toBe(true)
-    expect(isIndexableAuditLpProduct('calc')).toBe(true)
+  it('marks only the AI-audit landing as indexable; retired free / calc and pro / diagnostic stay closed', () => {
     expect(isIndexableAuditLpProduct('leak')).toBe(true)
+    expect(isIndexableAuditLpProduct('free')).toBe(false)
+    expect(isIndexableAuditLpProduct('calc')).toBe(false)
     expect(isIndexableAuditLpProduct('pro')).toBe(false)
     expect(isIndexableAuditLpProduct('diagnostic')).toBe(false)
   })

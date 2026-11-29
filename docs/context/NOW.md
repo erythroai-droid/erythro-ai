@@ -10,6 +10,7 @@
 - **Реклама (по запросу):** `proxy.ts` — `/audit?utm_campaign=…` теперь 307 на `freeAuditLpUrl(locale)` = `ai-audit-{locale}` (query сохраняется). Проверено dev: `search_ru` → `ai-audit-ru/?utm_campaign=…&utm_source=…`, `brand_he&gclid` → `ai-audit-he` с gclid, `lang=en` → `ai-audit-en`; без локали в кампании и `?lang=ru` без кампании — 200 на `/audit`. Заявки с этой рекламы теперь идут как `leadChannel=leak_calc` + `lp=ai-audit` (по хосту), а не как старый free LP.
 - **Осталось:** сверить Final URL в Google Ads (прямые ссылки на `audit-*`/`leak-*` в объявлениях этим не переведены); 301 старых хостов на `ai-audit-*` — позже.
 - **Git:** noindex + рекламный редирект закоммичены в `feat/leak-lp-waiting-green` и запушены. GitHub PR не открывался.
+- **CI-фикс:** `tests/int/auditLp.int.spec.ts` ждал старое правило (free/calc indexable) → тест переписан: indexable только `leak` (ai-audit), free/calc/pro/diagnostic — false. Локально `vitest run` этого файла — 6/6.
 - **Следующий шаг:** GitHub PR → merge → Vercel site deploy → curl прод-хостов (`leak-*`/`audit-*` noindex, `/audit?utm_campaign=…_ru` → `ai-audit-ru`); в GSC — удаление/переобход старых URL при желании.
 
 ## 0. Plans — «Enabled» switch for audit & solution packages (2026-11-29)
