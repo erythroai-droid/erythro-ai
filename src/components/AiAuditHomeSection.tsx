@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { BorderBeam } from 'border-beam'
 import { useSiteContent } from './SiteContentProvider'
 import StylizedSectionTitle from './StylizedSectionTitle'
@@ -14,6 +13,7 @@ import { staticAuditPricingPlans } from '@/lib/auditPricingPlans'
 import { currencySymbol } from '@/lib/orderPlans'
 import { isContactModalHref, navigateCtaHref, normalizeCtaHref } from '@/lib/ctaNav'
 import { homeAiAudit as homeAiAuditFallback } from '@/translations'
+import { freeAuditCtaHref, freeAuditLpUrl } from '@/lib/auditLp'
 
 interface AiAuditHomeSectionProps {
   locale: string
@@ -201,7 +201,6 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
       fromCms?.proofSlides?.length ? fromCms.proofSlides : homeAiAuditFallback.proofSlides,
   }
   const { open: openContact } = useContactModal()
-  const router = useRouter()
   const t = (field?: Record<string, string> | null) =>
     (field && (field[locale] || field.en)) || ''
 
@@ -336,7 +335,7 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
                 variant="dark-outline"
                 showArrow
                 type="button"
-                onClick={() => router.push(translations.ctaHref || '/audit')}
+                onClick={() => window.location.assign(freeAuditLpUrl(locale))}
               >
                 {t(translations.ctaLabel)}
               </Button>
@@ -364,7 +363,11 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
               const priceText = tAudit(plan.price, locale)
               const compare = plan.priceCompare ? tAudit(plan.priceCompare, locale) : ''
               const note = plan.priceNote ? tAudit(plan.priceNote, locale) : ''
-              const href = normalizeCtaHref(plan.ctaHref) || `/order/${plan.slug || plan.id}`
+              const href = freeAuditCtaHref(
+                plan.id,
+                normalizeCtaHref(plan.ctaHref) || `/order/${plan.slug || plan.id}`,
+                locale,
+              )
               const featured = Boolean(plan.featured)
               const opensContact = isContactModalHref(href)
 

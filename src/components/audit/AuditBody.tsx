@@ -1,64 +1,47 @@
 'use client'
 
-import React, { useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { BorderBeam } from 'border-beam'
 import Button from '@/components/Button'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { contactForm } from '@/translations'
-import ContactPrivacyConsent from '@/components/ContactPrivacyConsent'
-import { ContactHoneypotField } from '@/components/ContactHoneypotField'
-import { FieldOkCheck } from '@/components/FieldOkCheck'
-import {
-  FORM_SUBMIT_CLASS,
-  FormPillShell,
-  formPillFieldClass,
-  requiredPlaceholder,
-} from '@/components/form/FormPills'
-import { ContactSendSpinner } from '@/components/ContactSendingPanel'
-import { TurnstileField, isTurnstileSiteKeyConfigured, type TurnstileHandle } from '@/components/TurnstileField'
-import { CONTACT_HONEYPOT_FIELD } from '@/lib/contactHoneypot'
-import { TURNSTILE_TOKEN_FIELD } from '@/lib/turnstile'
-import {
-  contactSubmitErrorMessage,
-  isFreeAuditCooldownError,
-  postContactForm,
-  readContactSubmitErrorBody,
-} from '@/lib/contactSubmit'
-import AuditCooldownModal from '@/components/audit/AuditCooldownModal'
-import { trackFreeAuditLead } from '@/lib/adsConversion'
+import { homeAiAudit as homeAiAuditFallback } from '@/translations'
+import { useSiteContent } from '@/components/SiteContentProvider'
 import {
   auditPage,
   tAudit,
-  tAuditWebsitePlatform,
-  tAuditWebsiteUnreachable,
   type AuditPageContent,
   type AuditTabId,
 } from '@/lib/auditPage'
 import { currencySymbol } from '@/lib/orderPlans'
-import { buildAuditReportPath, withAuditReportLang } from '@/lib/auditReport'
 import { auditSampleReportHref, auditSampleReportLabel } from '@/lib/auditSampleReports'
+import { buildLeakLpSampleReportUrl, freeAuditCtaHref, freeAuditLpUrl } from '@/lib/auditLp'
 import { isContactModalHref, navigateCtaHref, normalizeCtaHref } from '@/lib/ctaNav'
 import { useContactModal } from '@/components/ContactModal'
-import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 
 function AuditSampleReportLink({
   planSlug,
+  href: hrefOverride,
   locale,
   isLight,
   className = '',
   compact = false,
 }: {
   planSlug: string
+  /** Explicit sample URL (e.g. the AI-audit landing demo) instead of the plan sample. */
+  href?: string
   locale: string
   isLight: boolean
   className?: string
   /** Smaller single-line label for pricing cards. */
   compact?: boolean
 }) {
-  const href = auditSampleReportHref(planSlug, locale)
+  const href =
+    hrefOverride ||
+    (planSlug === 'audit-free'
+      ? buildLeakLpSampleReportUrl(locale)
+      : auditSampleReportHref(planSlug, locale))
   if (!href) return null
   return (
     <a
@@ -119,19 +102,6 @@ const AuditPageContext = React.createContext<AuditPageContent>(auditPage)
 function useAuditPage(): AuditPageContent {
   return React.useContext(AuditPageContext)
 }
-import {
-  AUDIT_REPORT_LANGUAGES,
-  buildAuditContactPayload,
-  buildAuditSubmissionMessage,
-  hasAuditFieldErrors,
-  validateAuditForm,
-  type AuditField,
-  type AuditFieldErrors,
-  type AuditFormValues,
-  type AuditReportLanguage,
-} from '@/lib/auditFormValidation'
-import { useAuditFieldChecks } from '@/hooks/useAuditFieldChecks'
-
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger)
 }
@@ -142,8 +112,6 @@ interface AuditBodyProps {
   /** CMS-backed copy; falls back to static auditPage */
   page?: AuditPageContent
 }
-
-type Status = 'idle' | 'sending' | 'success' | 'error'
 
 const TAB_ORDER: AuditTabId[] = ['audit', 'how', 'pricing']
 
@@ -183,131 +151,11 @@ function AuditFormShell({ isLight, children }: { isLight: boolean; children: Rea
   )
 }
 
-function AuditFreeSuccessModal({
-  locale,
-  orderId,
-  reportHref,
-  message,
-  closeLabel,
-  onClose,
-}: {
-  locale: string
-  orderId: string | null
-  reportHref: string | null
-  message: string
-  closeLabel: string
-  onClose: () => void
-}) {
-  const titleId = useId()
-  const isRtl = locale === 'he'
-  useLockBodyScroll(true)
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  const title =
-    locale === 'ru' ? 'Заказ отправлен!' : locale === 'he' ? 'ההזמנה נשלחה!' : 'Order submitted!'
-  const statusLabel =
-    locale === 'ru'
-      ? 'Смотреть статус заказа'
-      : locale === 'he'
-        ? 'צפה בסטטוס ההזמנה'
-        : 'View order status'
-  const orderIdLabel =
-    locale === 'ru' ? 'ID заказа' : locale === 'he' ? 'מספר הזמנה' : 'Order ID'
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[220] flex items-center justify-center overflow-hidden overscroll-none p-4 sm:p-6"
-      dir={isRtl ? 'rtl' : 'ltr'}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-    >
-      <button
-        type="button"
-        aria-label={closeLabel}
-        onClick={onClose}
-        className="absolute inset-0 cursor-default bg-black/75 backdrop-blur-sm"
-      />
-      <div className="relative max-h-[90vh] min-w-0 w-full max-w-[620px] overflow-hidden rounded-[12px] border border-white/10 bg-coal-900">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={closeLabel}
-          className="absolute top-4 end-4 z-10 flex h-9 w-9 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M12 4 4 12M4 4l8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-        </button>
-        <div
-          data-modal-scroll
-          className="faq-accordion-scroll max-h-[90vh] min-w-0 w-full overflow-x-hidden overflow-y-auto overscroll-contain p-5 sm:p-8"
-        >
-          <div className="py-8 text-center" role="status" aria-live="polite">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-500 text-white">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path
-                  d="m5 13 4 4L19 7"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-            <h2
-              id={titleId}
-              className="mb-2 font-sans text-xl font-bold uppercase tracking-[0.04em] text-white"
-            >
-              {title}
-            </h2>
-            <p className="mx-auto max-w-[420px] text-sm text-white/80 leading-6">{message}</p>
-            {orderId ? (
-              <p className="mx-auto mt-3 max-w-[420px] text-sm text-white/80">
-                <span className="text-gold-500">{orderIdLabel}:</span>{' '}
-                <code className="font-mono tracking-wide text-white">{orderId}</code>
-              </p>
-            ) : null}
-            <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              {reportHref ? (
-                <a
-                  href={reportHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center rounded-[40px] border border-gold-500 bg-gold-500 px-8 py-3 text-sm font-semibold uppercase tracking-widest text-coal-900 transition-colors hover:border-gold-400 hover:bg-gold-400"
-                >
-                  {statusLabel}
-                </a>
-              ) : null}
-              <button
-                type="button"
-                onClick={onClose}
-                className="inline-flex items-center justify-center rounded-[40px] border border-white/20 px-8 py-3 text-sm uppercase tracking-widest text-white/80 transition-colors hover:border-white/40 hover:text-white"
-              >
-                {closeLabel}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>,
-    document.body,
-  )
-}
-
 export default function AuditBody({ locale, theme = 'dark', page = auditPage }: AuditBodyProps) {
   const [activeTab, setActiveTab] = useState<AuditTabId>('audit')
   const formRef = useRef<HTMLDivElement | null>(null)
 
   const isLight = theme === 'light'
-  const tForm = (field: Record<string, string>) => field[locale] || field.en
   const title = tAudit(page.title, locale)
 
   const bodyTone = isLight ? 'text-coal-900/85' : 'text-white/80'
@@ -383,11 +231,7 @@ export default function AuditBody({ locale, theme = 'dark', page = auditPage }: 
 
         <div ref={formRef}>
           {activeTab === 'audit' ? (
-            <AuditFormPanel
-              locale={locale}
-              theme={theme}
-              tForm={tForm}
-            />
+            <AuditFreePanel locale={locale} isLight={isLight} />
           ) : null}
 
           {activeTab === 'how' ? (
@@ -419,326 +263,164 @@ export default function AuditBody({ locale, theme = 'dark', page = auditPage }: 
   )
 }
 
-function AuditLanguageSelect({
-  id,
-  locale,
+type ProofSlide = (typeof homeAiAuditFallback.proofSlides)[number]
+
+function useCountUp(target: number, durationMs = 1100) {
+  const [value, setValue] = useState(target)
+  useEffect(() => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduceMotion || target <= 0) {
+      setValue(target)
+      return
+    }
+    let raf = 0
+    const start = performance.now()
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / durationMs)
+      setValue(Math.round(target * (1 - Math.pow(1 - p, 3))))
+      if (p < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [target, durationMs])
+  return value
+}
+
+function CountUpNumber({ target }: { target: number }) {
+  return <>{useCountUp(target)}</>
+}
+
+/** Same slides as the home AI Visibility carousel, without the gradient beam. */
+function AuditProofCarousel({
+  slides,
+  label,
+  t,
   isLight,
-  value,
-  invalid,
-  describedBy,
-  onChange,
+  numberTone,
+  bodyTone,
+  textTone,
+  hairline,
 }: {
-  id: string
-  locale: string
+  slides: readonly ProofSlide[]
+  label: string
+  t: (field?: Record<string, string> | null) => string
   isLight: boolean
-  value: AuditReportLanguage
-  invalid?: boolean
-  describedBy?: string
-  onChange: (language: AuditReportLanguage) => void
+  numberTone: string
+  bodyTone: string
+  textTone: string
+  hairline: string
 }) {
-  const auditPage = useAuditPage()
-  const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement | null>(null)
-  const listId = `${id}-list`
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
+    if (paused || slides.length < 2) return
+    const id = window.setInterval(() => setIndex((i) => (i + 1) % slides.length), 4200)
+    return () => window.clearInterval(id)
+  }, [paused, slides.length])
 
   return (
-    <div ref={rootRef} className="relative min-w-0 flex-1">
-      <label htmlFor={id} className="sr-only">
-        {tAudit(auditPage.form.auditLanguage, locale)}
-        <span className="ms-0.5 text-erythro-500" aria-hidden="true">
-          *
-        </span>
-      </label>
-      <button
-        id={id}
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-required="true"
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        onClick={() => setOpen((current) => !current)}
-        className={`${formPillFieldClass(isLight)} cursor-pointer pe-10 text-start`}
-      >
-        {tAudit(auditPage.form.auditLanguageOptions[value], locale)}
-      </button>
-      <svg
-        className={`pointer-events-none absolute end-4 top-1/2 h-4 w-4 -translate-y-1/2 ${
-          isLight ? 'text-coal-900/50' : 'text-white/50'
-        } ${open ? 'rotate-180' : ''}`}
-        viewBox="0 0 20 20"
-        fill="none"
-        aria-hidden
-      >
-        <path
-          d="m5 7.5 5 5 5-5"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      {open ? (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-labelledby={id}
-          className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-[16px] bg-coal-500 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
-        >
-          {AUDIT_REPORT_LANGUAGES.map((language) => {
-            const selected = language === value
-            return (
-              <li key={language} role="presentation">
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  onClick={() => {
-                    onChange(language)
-                    setOpen(false)
-                  }}
-                  className={`flex w-full cursor-pointer items-center px-4 py-2.5 text-start text-sm transition-colors ${
-                    selected ? 'text-gold-500' : 'text-white'
-                  } hover:bg-gold-500 hover:text-coal-900`}
-                >
-                  {tAudit(auditPage.form.auditLanguageOptions[language], locale)}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+    <div
+      className={`flex h-[340px] w-full flex-col rounded-[16px] border px-6 py-7 sm:h-[360px] sm:px-8 ${hairline} ${
+        isLight ? 'bg-gold-100/40' : 'bg-white/[0.03]'
+      }`}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false)
+      }}
+    >
+      {label ? (
+        <p className={`m-0 shrink-0 text-[11px] font-medium uppercase tracking-[3.2px] ${bodyTone}`}>
+          {label}
+        </p>
       ) : null}
+
+      <div className="relative min-h-0 flex-1">
+        {slides.map((item, i) => {
+          const active = i === index
+          return (
+            <div
+              key={i}
+              aria-hidden={!active}
+              className={`absolute inset-0 flex flex-col items-center justify-center gap-3 text-center transition-opacity duration-300 ease-out ${
+                active ? 'opacity-100' : 'pointer-events-none opacity-0'
+              }`}
+            >
+              <p
+                dir="ltr"
+                className={`m-0 flex w-full items-start justify-center font-bold leading-none tracking-[-2px] ${numberTone}`}
+              >
+                <span className="relative inline-block text-[64px] tabular-nums md:text-[76px]">
+                  {active ? <CountUpNumber target={item.value} /> : item.value}
+                  {t(item.suffix) ? (
+                    <span className="absolute bottom-[0.55em] start-full ms-0.5 text-[26px] leading-none md:text-[30px]">
+                      {t(item.suffix)}
+                    </span>
+                  ) : null}
+                </span>
+              </p>
+              <p className={`m-0 max-w-[18rem] text-[15px] font-light leading-[1.5] ${bodyTone}`}>
+                {t(item.support)}
+              </p>
+              <p className={`m-0 max-w-[20rem] text-[18px] font-medium leading-[1.4] md:text-[19px] ${textTone}`}>
+                {t(item.impact)}
+              </p>
+              <p className={`m-0 flex items-center justify-center gap-2 text-[15px] font-medium ${textTone}`}>
+                <span className="inline-block size-2 shrink-0 rounded-full bg-erythro-500" aria-hidden />
+                {t(item.ask)}
+              </p>
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="flex shrink-0 items-center justify-center gap-2 pt-1" role="tablist" aria-label={label}>
+        {slides.map((_, i) => {
+          const selected = i === index
+          return (
+            <button
+              key={i}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-label={`${i + 1} / ${slides.length}`}
+              onClick={() => setIndex(i)}
+              className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
+                selected
+                  ? 'w-6 bg-erythro-500'
+                  : isLight
+                    ? 'w-1.5 bg-coal-900/20 hover:bg-coal-900/40'
+                    : 'w-1.5 bg-white/25 hover:bg-white/45'
+              }`}
+            />
+          )
+        })}
+      </div>
     </div>
   )
 }
 
-function AuditFormPanel({
-  locale,
-  theme,
-  tForm,
-}: {
-  locale: string
-  theme: 'light' | 'dark'
-  tForm: (field: Record<string, string>) => string
-}) {
+/** Free tab: no form — what the free audit shows (same copy as the home AI Visibility block) + CTA to the landing. */
+function AuditFreePanel({ locale, isLight }: { locale: string; isLight: boolean }) {
   const auditPage = useAuditPage()
-  const isLight = theme === 'light'
-  const defaultAuditLanguage = (['en', 'ru', 'he'].includes(locale) ? locale : 'en') as AuditReportLanguage
-  const [status, setStatus] = useState<Status>('idle')
-  const [submitError, setSubmitError] = useState('')
-  const [cooldownNotice, setCooldownNotice] = useState<{
-    message: string
-    remainingLabel: string
-  } | null>(null)
-  const [reportHref, setReportHref] = useState<string | null>(null)
-  const [orderId, setOrderId] = useState<string | null>(null)
-  const [values, setValues] = useState<AuditFormValues>({
-    website: '',
-    name: '',
-    email: '',
-    phone: '',
-    auditLanguage: defaultAuditLanguage,
-  })
-  const [fieldErrors, setFieldErrors] = useState<AuditFieldErrors>({})
-  const [privacyConsent, setPrivacyConsent] = useState(false)
-  const [consentError, setConsentError] = useState(false)
-  const [turnstileToken, setTurnstileToken] = useState('')
-  const turnstileRef = useRef<TurnstileHandle>(null)
-  const submittingRef = useRef(false)
-  const [portalReady, setPortalReady] = useState(false)
-  const {
-    ok: fieldOk,
-    checkingWebsite,
-    onValueChange,
-    blurEmail,
-    blurWebsite,
-    ensureWebsiteOk,
-    resetChecks,
-  } = useAuditFieldChecks(values, setFieldErrors)
-
-  useEffect(() => {
-    setPortalReady(true)
-  }, [])
-
-  useEffect(() => {
-    setValues((current) => ({ ...current, auditLanguage: defaultAuditLanguage }))
-  }, [defaultAuditLanguage])
-
-  const pillFieldClass = formPillFieldClass(isLight)
-  const fieldLabelClass = isLight ? 'text-coal-900/60' : 'text-white/60'
-
-  const fieldErrorMessage = (field: AuditField) => {
-    const err = fieldErrors[field]
-    if (!err) return undefined
-    if (field === 'website' && err === 'invalid') return tAudit(auditPage.form.websiteInvalid, locale)
-    if (field === 'website' && err === 'unreachable') {
-      return tAuditWebsiteUnreachable(auditPage.form.websiteUnreachable, locale)
-    }
-    if (field === 'website' && err === 'platform') {
-      return tAuditWebsitePlatform(auditPage.form.websitePlatform, locale)
-    }
-    if (field === 'email' && err === 'invalid') return tForm(contactForm.emailInvalid)
-    return tForm(contactForm.fieldRequired)
+  const fromCms = useSiteContent().homeAiAudit
+  const copy = {
+    ...homeAiAuditFallback,
+    ...fromCms,
+    proofSlides: fromCms?.proofSlides?.length ? fromCms.proofSlides : homeAiAuditFallback.proofSlides,
   }
+  const t = (field?: Record<string, string> | null) => (field && (field[locale] || field.en)) || ''
+  const body = t(copy.body)
+  const accent = t(copy.bodyAccent)
+  const accentAt = accent ? body.indexOf(accent) : -1
 
-  const renderFieldError = (field: AuditField, id: string) => {
-    if (!fieldErrors[field]) return null
-    return (
-      <p id={id} role="alert" className="m-0 px-1 text-sm text-erythro-500">
-        {fieldErrorMessage(field)}
-      </p>
-    )
-  }
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const name = e.target.name as AuditField
-    setValues((v) => ({ ...v, [name]: e.target.value }))
-    onValueChange(name)
-    if (status === 'error') {
-      setStatus('idle')
-      setSubmitError('')
-    }
-  }
-
-  const handleLanguageChange = (language: AuditReportLanguage) => {
-    setValues((v) => ({ ...v, auditLanguage: language }))
-    if (fieldErrors.auditLanguage) {
-      setFieldErrors((prev) => {
-        const next = { ...prev }
-        delete next.auditLanguage
-        return next
-      })
-    }
-    if (status === 'error') {
-      setStatus('idle')
-      setSubmitError('')
-    }
-  }
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    if (submittingRef.current || status === 'sending') return
-
-    const nextFieldErrors = validateAuditForm(values, { requireNamePhone: false })
-    setFieldErrors(nextFieldErrors)
-    if (!privacyConsent) setConsentError(true)
-    else setConsentError(false)
-
-    if (hasAuditFieldErrors(nextFieldErrors) || !privacyConsent) return
-    if (isTurnstileSiteKeyConfigured() && !turnstileToken) {
-      setSubmitError(tForm(contactForm.captchaFailed))
-      setStatus('error')
-      return
-    }
-
-    // React nulls SyntheticEvent.currentTarget after the first await (PIT-067).
-    const honeypot =
-      (e.currentTarget.elements.namedItem(CONTACT_HONEYPOT_FIELD) as HTMLInputElement | null)?.value ??
-      ''
-
-    submittingRef.current = true
-    setStatus('sending')
-    setSubmitError('')
-    setCooldownNotice(null)
-    let posted = false
-    try {
-      const websiteOk = await ensureWebsiteOk()
-      if (!websiteOk) {
-        setStatus('idle')
-        return
-      }
-
-      posted = true
-      const res = await postContactForm({
-        ...buildAuditContactPayload({
-          values,
-          locale,
-          honeypot,
-          message: buildAuditSubmissionMessage(values.website, values.auditLanguage),
-          planSlug: 'audit-free',
-        }),
-        [TURNSTILE_TOKEN_FIELD]: turnstileToken,
-      })
-      if (!res.ok) {
-        const errPayload = await readContactSubmitErrorBody(res)
-        if (isFreeAuditCooldownError(res.status, errPayload)) {
-          setCooldownNotice({
-            message: errPayload.message.trim(),
-            remainingLabel:
-              errPayload.retryAfterLabel?.trim() ||
-              (typeof errPayload.retryAfterSec === 'number' && errPayload.retryAfterSec > 0
-                ? `${Math.max(1, Math.ceil(errPayload.retryAfterSec / 60))} min`
-                : ''),
-          })
-          setStatus('idle')
-          return
-        }
-        setSubmitError(
-          contactSubmitErrorMessage(res.status, errPayload, {
-            error: tForm(contactForm.error),
-            rateLimited: tForm(contactForm.rateLimited),
-            captchaFailed: tForm(contactForm.captchaFailed),
-          }),
-        )
-        setStatus('error')
-        return
-      }
-      const payload = (await res.json().catch(() => null)) as {
-        submissionId?: number | string
-        orderId?: string
-        reportPath?: string
-        reportAccessToken?: string
-      } | null
-      const sid = payload?.submissionId
-      const reportLang = values.auditLanguage || locale
-      const href =
-        typeof payload?.reportPath === 'string' && payload.reportPath.startsWith('/')
-          ? withAuditReportLang(payload.reportPath, reportLang)
-          : sid != null && typeof payload?.reportAccessToken === 'string'
-            ? buildAuditReportPath(sid, payload.reportAccessToken, reportLang)
-            : null
-      setReportHref(href)
-      setOrderId(
-        payload?.orderId ||
-          (sid != null ? `AUD-${sid}` : null),
-      )
-      setStatus('success')
-      if (sid != null) trackFreeAuditLead(String(sid))
-      setValues({
-        website: '',
-        name: '',
-        email: '',
-        phone: '',
-        auditLanguage: defaultAuditLanguage,
-      })
-      setFieldErrors({})
-      resetChecks()
-      setPrivacyConsent(false)
-    } catch {
-      setSubmitError(tForm(contactForm.error))
-      setStatus('error')
-    } finally {
-      submittingRef.current = false
-      if (posted) turnstileRef.current?.reset()
-    }
-  }
+  const mutedTone = isLight ? 'text-coal-900/55' : 'text-[#8a8a8a]'
+  const textTone = isLight ? 'text-coal-900' : 'text-white'
+  const bodyTone = isLight ? 'text-coal-900/80' : 'text-[#b9b9b9]'
+  const numberTone = isLight ? 'text-coal-900' : 'text-gold-500'
+  const hairline = isLight ? 'border-coal-900/10' : 'border-white/10'
 
   return (
     <div
@@ -748,224 +430,79 @@ function AuditFormPanel({
       className="w-full"
     >
       <AuditFormShell isLight={isLight}>
-              <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-12 xl:gap-16">
-                <div className="flex flex-col gap-5 lg:pe-2">
-                  <h2
-                    className={`m-0 font-sans text-xl font-medium uppercase tracking-[0.08em] md:text-2xl lg:text-[1.75rem] lg:leading-tight ${
-                      isLight ? 'text-coal-900' : 'text-gold-500'
-                    }`}
-                  >
-                    {tAudit(auditPage.form.heading, locale)}
-                  </h2>
-                  <div className="flex flex-col gap-5">
-                    <p
-                      className={`m-0 font-sans text-base font-light leading-relaxed md:text-lg ${
-                        isLight ? 'text-coal-900' : 'text-white'
-                      }`}
-                    >
-                      {tAudit(auditPage.form.intro, locale)}
-                    </p>
-                    <p className="m-0 font-sans text-[14px] font-light leading-6 text-gold-800">
-                      {tAudit(auditPage.form.introNote, locale)}
-                    </p>
-                    <p className="m-0 text-sm leading-6">
-                      <AuditSampleReportLink
-                        planSlug="audit-free"
-                        locale={locale}
-                        isLight={isLight}
-                      />
-                    </p>
-                  </div>
-                </div>
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-12 xl:gap-16">
+          <div className="flex flex-col gap-5 lg:pe-2">
+            <h2
+              className={`m-0 font-sans text-xl font-medium uppercase tracking-[0.08em] md:text-2xl lg:text-[1.75rem] lg:leading-tight ${
+                isLight ? 'text-coal-900' : 'text-gold-500'
+              }`}
+            >
+              {tAudit(auditPage.form.heading, locale)}
+            </h2>
 
-                <form
-                  onSubmit={handleSubmit}
-                  className="flex min-w-0 flex-col gap-4"
-                  noValidate
-                  aria-busy={status === 'sending' || undefined}
-                >
-                  <fieldset
-                    disabled={status === 'sending'}
-                    className={`m-0 flex min-w-0 flex-col gap-4 border-0 p-0 ${
-                      status === 'sending' ? 'opacity-70' : ''
-                    }`}
-                  >
-                    <ContactHoneypotField idPrefix="audit-page" />
+            <div className="flex flex-col gap-1">
+              <p className={`m-0 text-[22px] font-extralight leading-tight md:text-[28px] ${mutedTone}`}>
+                {t(copy.headlineMuted)}
+              </p>
+              <p className={`m-0 text-[26px] font-light leading-tight md:text-[34px] ${textTone}`}>
+                {t(copy.headlineEmph)}
+              </p>
+            </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <FormPillShell isLight={isLight} clip hasError={Boolean(fieldErrors.email)}>
-                        <div className="relative min-w-0 flex-1">
-                          <label htmlFor="audit-page-email" className="sr-only">
-                            {tForm(contactForm.email)}
-                          </label>
-                          <input
-                            id="audit-page-email"
-                            name="email"
-                            type="email"
-                            inputMode="email"
-                            required
-                            value={values.email}
-                            onChange={handleChange}
-                            onBlur={blurEmail}
-                            placeholder={requiredPlaceholder(tForm(contactForm.email))}
-                            className={`${pillFieldClass} ${fieldOk.email ? 'pe-10' : 'pe-4'}`}
-                            autoComplete="email"
-                            autoCapitalize="off"
-                            autoCorrect="off"
-                            spellCheck={false}
-                            aria-required="true"
-                            aria-invalid={Boolean(fieldErrors.email) || undefined}
-                            aria-describedby={fieldErrors.email ? 'audit-page-email-error' : undefined}
-                          />
-                          <FieldOkCheck show={Boolean(fieldOk.email)} isLight={isLight} />
-                        </div>
-                      </FormPillShell>
-                      {fieldErrors.email ? renderFieldError('email', 'audit-page-email-error') : null}
-                    </div>
+            <p className={`m-0 font-sans text-base font-light leading-[1.7] ${bodyTone}`}>
+              {accentAt < 0 ? (
+                body
+              ) : (
+                <>
+                  {body.slice(0, accentAt)}
+                  <strong className={`font-normal ${isLight ? 'text-gold-900' : 'text-gold-200'}`}>
+                    {accent}
+                  </strong>
+                  {body.slice(accentAt + accent.length)}
+                </>
+              )}
+            </p>
 
-                    <div className="flex flex-col gap-1.5">
-                      <FormPillShell isLight={isLight} clip hasError={Boolean(fieldErrors.website)}>
-                        <div className="relative min-w-0 flex-1">
-                          <label htmlFor="audit-page-website" className="sr-only">
-                            {tAudit(auditPage.form.website, locale)}
-                          </label>
-                          <input
-                            id="audit-page-website"
-                            name="website"
-                            type="url"
-                            inputMode="url"
-                            required
-                            value={values.website}
-                            onChange={handleChange}
-                            onBlur={blurWebsite}
-                            placeholder={requiredPlaceholder(tAudit(auditPage.form.website, locale))}
-                            className={`${pillFieldClass} ${fieldOk.website || checkingWebsite ? 'pe-10' : 'pe-4'}`}
-                            autoComplete="url"
-                            autoCapitalize="off"
-                            autoCorrect="off"
-                            spellCheck={false}
-                            dir="ltr"
-                            aria-required="true"
-                            aria-invalid={Boolean(fieldErrors.website) || undefined}
-                            aria-describedby={fieldErrors.website ? 'audit-page-website-error' : undefined}
-                          />
-                          <FieldOkCheck
-                            show={Boolean(fieldOk.website)}
-                            checking={checkingWebsite}
-                            isLight={isLight}
-                          />
-                        </div>
-                      </FormPillShell>
-                      {renderFieldError('website', 'audit-page-website-error')}
-                    </div>
+            <div className="flex flex-col items-start gap-3 pt-1">
+              <Button
+                variant={isLight ? 'light-outline' : 'dark-outline'}
+                showArrow
+                type="button"
+                onClick={() => window.location.assign(freeAuditLpUrl(locale))}
+              >
+                {t(copy.ctaLabel)}
+              </Button>
+              <p className="m-0 text-[12px] font-light leading-[18px] tracking-[1.2px] text-gold-800">
+                {t(copy.ctaMicro)}
+              </p>
+            </div>
 
-                    <div className="relative z-20 flex flex-col gap-1.5">
-                      <FormPillShell isLight={isLight} hasError={Boolean(fieldErrors.auditLanguage)}>
-                        <AuditLanguageSelect
-                          id="audit-page-audit-language"
-                          locale={locale}
-                          isLight={isLight}
-                          value={values.auditLanguage}
-                          invalid={Boolean(fieldErrors.auditLanguage)}
-                          describedBy={
-                            fieldErrors.auditLanguage ? 'audit-page-audit-language-error' : undefined
-                          }
-                          onChange={handleLanguageChange}
-                        />
-                      </FormPillShell>
-                      {renderFieldError('auditLanguage', 'audit-page-audit-language-error')}
-                    </div>
+            <p className="m-0 text-sm leading-6">
+              <AuditSampleReportLink
+                planSlug="audit-free"
+                href={buildLeakLpSampleReportUrl(locale)}
+                locale={locale}
+                isLight={isLight}
+              />
+            </p>
+          </div>
 
-                    {status === 'error' ? (
-                      <p id="audit-page-error" role="alert" className="m-0 text-sm text-erythro-500">
-                        {submitError || tForm(contactForm.error)}
-                      </p>
-                    ) : null}
-
-                    <ContactPrivacyConsent
-                      locale={locale}
-                      theme={theme}
-                      idPrefix="audit-page"
-                      parts="notice"
-                    />
-
-                    <TurnstileField
-                      ref={turnstileRef}
-                      action="audit"
-                      theme={isLight ? 'light' : 'dark'}
-                      locale={locale}
-                      onToken={setTurnstileToken}
-                    />
-
-                    <div className="flex flex-col gap-3 pt-1">
-                      <button type="submit" className={FORM_SUBMIT_CLASS}>
-                        {status === 'sending' ? (
-                          <>
-                            <ContactSendSpinner className="h-[18px] w-[18px] shrink-0" />
-                            <span>{tForm(contactForm.sending)}</span>
-                          </>
-                        ) : (
-                          tAudit(auditPage.form.submit, locale)
-                        )}
-                      </button>
-
-                      <ContactPrivacyConsent
-                        locale={locale}
-                        theme={theme}
-                        idPrefix="audit-page"
-                        parts="consent"
-                        checked={privacyConsent}
-                        showRequiredError={consentError}
-                        disabled={status === 'sending'}
-                        onCheckedChange={(next) => {
-                          setPrivacyConsent(next)
-                          if (next) setConsentError(false)
-                        }}
-                      />
-
-                      <p className={`m-0 px-1 text-xs ${fieldLabelClass}`}>
-                        <span className="text-erythro-500" aria-hidden="true">
-                          *
-                        </span>
-                        {' — '}
-                        {tAudit(auditPage.form.requiredNote, locale)}
-                      </p>
-                    </div>
-                  </fieldset>
-                  {status === 'sending' ? (
-                    <p className="sr-only" role="status" aria-live="polite">
-                      {tForm(contactForm.sending)}
-                    </p>
-                  ) : null}
-                </form>
-              </div>
+          <AuditProofCarousel
+            slides={copy.proofSlides}
+            label={t(copy.proofLabel)}
+            t={t}
+            isLight={isLight}
+            numberTone={numberTone}
+            bodyTone={bodyTone}
+            textTone={textTone}
+            hairline={hairline}
+          />
+        </div>
       </AuditFormShell>
-      {portalReady && status === 'success' ? (
-        <AuditFreeSuccessModal
-          locale={locale}
-          orderId={orderId}
-          reportHref={reportHref}
-          message={tAudit(auditPage.form.success, locale)}
-          closeLabel={tForm(contactForm.close)}
-          onClose={() => {
-            setStatus('idle')
-            setReportHref(null)
-            setOrderId(null)
-          }}
-        />
-      ) : null}
-      {portalReady && cooldownNotice ? (
-        <AuditCooldownModal
-          locale={locale}
-          message={cooldownNotice.message}
-          remainingLabel={cooldownNotice.remainingLabel}
-          closeLabel={tForm(contactForm.close)}
-          onClose={() => setCooldownNotice(null)}
-        />
-      ) : null}
     </div>
   )
 }
+
 
 function howSurfaceClass(isLight: boolean, featured = false) {
   if (featured) {
@@ -1221,7 +758,11 @@ function AuditPricingCard({
   const priceNote =
     'priceNote' in plan && plan.priceNote ? tAudit(plan.priceNote, locale).trim() : ''
   const shekel = currencySymbol('ILS')
-  const ctaHref = 'ctaHref' in plan ? normalizeCtaHref(plan.ctaHref) : ''
+  const ctaHref = freeAuditCtaHref(
+    plan.id,
+    'ctaHref' in plan ? normalizeCtaHref(plan.ctaHref) : '',
+    locale,
+  )
   const opensContactModal = isContactModalHref(ctaHref)
   const sampleSlug = auditPricingSampleSlug({
     id: plan.id,

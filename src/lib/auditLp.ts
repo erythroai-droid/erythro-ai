@@ -88,6 +88,20 @@ export function localizeLeakLpHref(href: string, locale: string): string {
   return `https://${LEAK_LP_HOST_BY_LOCALE[locale as AuditLpLocale]}${m[2] ?? '/'}`
 }
 
+/**
+ * Public URL of the free AI-audit landing for the reader's locale (`ai-audit-{locale}`).
+ * Every "run free audit" CTA on the main site goes here (the /audit hub has no free form).
+ */
+export function freeAuditLpUrl(locale: string): string {
+  const lang: AuditLpLocale = isAuditLpLocale(locale) ? locale : 'en'
+  return `https://${LEAK_LP_HOST_BY_LOCALE[lang]}/`
+}
+
+/** Free plan card / CTA → the landing; other hrefs pass through. */
+export function freeAuditCtaHref(planId: string, href: string, locale: string): string {
+  return planId === 'free' ? freeAuditLpUrl(locale) : href
+}
+
 /** Internal path of the AI-audit landing. */
 export function leakLpInternalPath(locale: AuditLpLocale): string {
   return `/lp/audit/leak/${locale}`
