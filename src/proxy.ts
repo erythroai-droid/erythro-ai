@@ -6,6 +6,7 @@ import {
   auditLpLocaleFromPathname,
   auditLpTargetFromHost,
   auditLpTargetFromPathname,
+  freeAuditLpUrl,
   isIndexableAuditLpProduct,
   leakLpInternalPath,
   leakLpLocaleFromHost,
@@ -73,8 +74,8 @@ export function proxy(request: NextRequest) {
       response = NextResponse.redirect(location, 308)
     }
 
-    // Indexable as separate pages: free (audit-*), calc (leak-*), AI-audit (ai-audit-*).
-    // Pro / diagnostic stay noindex. Redirects off these hosts always noindex.
+    // Indexable: only the AI-audit landing (ai-audit-*). Old free (audit-*), calc (leak-*),
+    // pro / diagnostic — noindex. Redirects off these hosts always noindex.
     const product = auditLp?.product ?? (leakLpLocale ? 'leak' : null)
     const indexablePage =
       isIndexableAuditLpProduct(product) && (isRoot || alreadyLp) && response.status < 300
@@ -96,7 +97,8 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  // Ads traffic hitting /audit with campaign tags → free LP subdomain.
+  // Ads traffic hitting /audit with campaign tags → AI-audit landing (ai-audit-{locale}),
+  // query kept. Old free LP (audit-*) is retired (2026-11-29).
   // Do NOT redirect on bare `?lang=` — LP “see all packages” links use
   // https://erythro.ai/audit?lang=… and must stay on the main pricing page.
   if (pathname === '/audit' || pathname === '/audit/') {
@@ -112,7 +114,7 @@ export function proxy(request: NextRequest) {
         targetLocale = 'he'
       }
       if (targetLocale) {
-        const targetUrl = new URL(`https://audit-${targetLocale}.erythro.ai/`)
+        const targetUrl = new URL(freeAuditLpUrl(targetLocale))
         targetUrl.search = request.nextUrl.search
         const redirect = NextResponse.redirect(targetUrl, 307)
         redirect.headers.set('X-Robots-Tag', 'noindex, nofollow')

@@ -59,16 +59,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       canonical,
       languages: auditLpLanguageAlternates('free'),
     },
+    // Old audit LP retired (2026-11-29): not in use, keep out of the index.
     robots: {
-      index: true,
-      follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        'max-image-preview': 'large',
-        'max-snippet': -1,
-        'max-video-preview': -1,
-      },
+      index: false,
+      follow: false,
+      googleBot: { index: false, follow: false },
     },
     openGraph: {
       title,

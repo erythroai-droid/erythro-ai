@@ -259,7 +259,9 @@ export function auditLpLocaleFromPathname(pathname: string): AuditLpLocale | nul
 export function isIndexableAuditLpProduct(
   product: AuditLpProduct | 'leak' | null | undefined,
 ): boolean {
-  return product === 'free' || product === 'calc' || product === 'leak'
+  // Only the AI-audit landing (ai-audit-*). Old free (audit-*) and calc (leak-*) LPs are
+  // retired for now (2026-11-29) — noindex, nofollow until they 301 to ai-audit-*.
+  return product === 'leak'
 }
 
 export function auditLpPublicOrigin(
