@@ -1,0 +1,348 @@
+# Locale URL routing (EN unprefixed + `/ru` / `/he`) — v2
+
+План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
+
+**Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
+**Статус:** план утверждён; код не начат. Старт — **Фаза 0** по команде.
+
+Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
+
+### Что изменилось относительно v1
+
+| v1 (2026-10-20) | v2 (2026-11-29) | Почему |
+|---|---|---|
+| Next 15, `middleware.ts` | **Next 16.4, `src/proxy.ts`** | Апгрейд; в Next 16 middleware = Proxy |
+| Два варианта роутинга: дубль деревьев `ru/`, `he/` **или** rewrite + header | **Один внутренний сегмент `[locale]`** + rewrite EN в proxy | header → `headers()` → динамика, теряем ISR (PIT-056); дубль деревьев не даёт SSR `lang`/`dir` (общий root `<html>`) |
+| Долгая feature-ветка, merge в конце | **Мерж по фазам в `main` за флагом `LOCALE_ROUTES`** | Ветка `feat/locale-url-routing` за месяц отстала на 176 коммитов без единой строки кода |
+| Ссылки/навигация — Фаза 6 | **Фаза 1** (вместе с каркасом) | Иначе с `/he` первый клик уводит на EN |
+| Блога нет | **Блог — отдельная фаза** | Главный контент-канал по отчёту семантики |
+| Ads LP все `noindex` | **Хаб `/{locale}/audit` + free LP `ai-audit-{locale}`** (решение 2026-11-29) | `/audit` — выбор аудита и платные; бесплатный — LP (§3.8) |
+| — | Markdown negotiation, `llms.txt`, `og:locale`, `inLanguage` | AI-поиск / GEO |
+| — | GA4 / GSC по префиксам | Иначе не измерить эффект |
+| Worktree `c:\dev\erythro-ai-locale` | **Не использовать** (занят `feat/light-theme`) | — |
+
+---
+
+## 1. Цель
+
+| Цель | Как |
+|------|-----|
+| Google индексирует RU и HE | Отдельные URL + SSR HTML на языке URL (`lang`/`dir`/контент) + hreflang + sitemap |
+| AI-ассистенты видят RU/HE | Markdown negotiation и `llms.txt` по языковым URL, `inLanguage` в JSON-LD |
+| Не ломать ссылки и Ads | EN остаётся на `/`, `/audit`, `/services/...`; LP-хосты без изменений |
+| Не терять ISR / CDN | Язык из пути, не из cookie/headers; `generateStaticParams` по локалям |
+| UX | Переключатель ведёт на URL локали; cookie/first-visit — только вспомогательно на EN-URL |
+
+**Не цель:** авторедирект `/` → `/ru` по браузеру или гео; префикс `/en/`; поддомены `ru.erythro.ai`; локализованные (ивритские/русские) slug'и.
+
+---
+
+## 2. Целевая модель URL
+
+| Locale | Публичный path | Роль в SEO |
+|--------|----------------|------------|
+| `en` | `/…` (без префикса) | `hreflang=en` и `x-default` |
+| `ru` | `/ru/…` | `hreflang=ru` |
+| `he` | `/he/…` | `hreflang=he` |
+
+| EN (без изменений) | RU | HE |
+|--------------------|----|----|
+| `/` | `/ru` | `/he` |
+| `/audit` | `/ru/audit` | `/he/audit` |
+| `/services/development` | `/ru/services/development` | `/he/services/development` |
+| `/portfolio/ember` | `/ru/portfolio/ember` | `/he/portfolio/ember` |
+| `/blog`, `/blog/page/2`, `/blog/{slug}` | `/ru/blog…` | `/he/blog…` |
+| `/about`, `/contacts`, `/privacy`, `/terms`, `/accessibility` | `/ru/…` | `/he/…` |
+
+- **Slug'и остаются английскими** во всех локалях (`/he/blog/nextjs-…`). Решение зафиксировано: локализованные slug'и не делаем.
+- **`/en/…`** → `308` на путь без префикса (не плодим дубль EN).
+- **Trailing slash:** как сейчас на сайте (без завершающего `/`); `/ru/` → `308` `/ru`. Зафиксировать тестом в Фазе 0.
+- **Каноникал:** каждая языковая страница каноникальна сама на себя. Не каноникалить `/ru/audit` на `/audit`.
+
+**hreflang** (на каждой странице набора, только для существующих переводов — §3.7):
+
+```text
+en:        https://erythro.ai{path}
+ru:        https://erythro.ai/ru{path}
+he:        https://erythro.ai/he{path}
+x-default: https://erythro.ai{path}
+```
+
+**Вне префиксов (осознанно):**
+
+- Ads / LP-хосты — без изменений: `audit-{en,ru,he}` (free), `audit-pro-*`, `audit-diag-*`, `leak-*` (calc), `ai-audit-*` (AI-audit leak LP) → `/lp/audit/...`. Политика индексации — §3.8.
+- Служебные: `/api/*`, `/admin`, `/unsubscribe`, `/order/*` return-URL платёжки — язык через cookie / `?lang=` как сейчас.
+- `/audit/report/[id]` — персональные ссылки, `noindex`; оставить `?lang=`.
+
+---
+
+## 3. Архитектурные решения
+
+### 3.1 Routing — внутренний сегмент `[locale]`
+
+Схема из официального guide Next 16 (`node_modules/next/dist/docs/01-app/02-guides/internationalization.md`), адаптированная под «EN без префикса»:
+
+```text
+src/app/(frontend)/[locale]/layout.tsx        ← root <html lang dir> из params
+src/app/(frontend)/[locale]/page.tsx          ← home
+src/app/(frontend)/[locale]/audit/page.tsx
+src/app/(frontend)/[locale]/services/[slug]/page.tsx
+src/app/(frontend)/[locale]/blog/...
+...
+```
+
+`src/proxy.ts` (публичный URL не меняется):
+
+| Входящий путь | Действие |
+|---|---|
+| `/ru/...`, `/he/...` | `next()` (сегмент уже есть) — **только если флаг `LOCALE_ROUTES` включает локаль**, иначе 404 как сейчас |
+| `/en`, `/en/...` | `308` → путь без `/en` |
+| остальные маркетинговые (`/`, `/audit`, `/blog/...`) | `rewrite` → `/en/...` (URL в адресной строке прежний) |
+| `/api`, `/admin`, `/_next`, `/lp/...`, LP-хосты, markdown negotiation | как сейчас, без rewrite |
+
+- `generateStaticParams` → `[{locale:'en'},{locale:'ru'},{locale:'he'}]` (× slug'и где есть).
+- `hasLocale(params.locale)` иначе `notFound()`.
+- Проверить в Фазе 0 `next/root-params` (Next 16) как способ читать `locale` в глубоких серверных компонентах без проброса props.
+- Текущий `(frontend)/[...slug]` (catch-all → `notFound`) переезжает под `[locale]`.
+
+**Не делать:** rewrite + `x-locale` header с чтением через `headers()` — переводит все страницы в dynamic и ломает ISR (PIT-056).
+
+### 3.2 Источник языка на сервере
+
+1. Сегмент `[locale]` (после rewrite EN всегда `en`).
+2. Cookie / browser — только клиентский UX на EN-URL (first-visit подсказка), **не** для HTML.
+3. `LOCALE_BOOTSTRAP_SCRIPT` на префиксных страницах — не переопределяет язык пути (как path-lock на LP).
+
+Итог: Googlebot на `/he/audit` получает HE HTML с `dir="rtl"` и шрифтом Heebo без cookie.
+
+### 3.3 ISR / CDN (PIT-056)
+
+- Все маркетинговые страницы: `force-static` / `revalidate`, без `cookies()` / `headers()` / `getRequestPrefs` для выбора языка.
+- Уже ISR: home, `/portfolio`, `/portfolio/[slug]`, `/services/[slug]`, `/audit`, `/blog/[slug]`.
+- **Ещё читают cookie/prefs (переделать по ходу фаз):** `about`, `accessibility`, `contacts`, `blog` (index), `not-found`, `order/success`, `order/cancel`, `audit/report/[id]`.
+- Proxy по-прежнему **не** делает `Set-Cookie` locale.
+
+### 3.4 Клиентский переключатель
+
+- `setLocale('ru')` на `/audit` → `router.push('/ru/audit')` + persist cookie.
+- `setLocale('en')` на `/ru/audit` → `/audit`.
+- На странице без перевода (блог-пост без HE) — переключатель ведёт на `/he/blog` (индекс), а не на 404.
+- LP-хосты — без изменений (host navigation).
+
+### 3.5 Ссылки
+
+`src/lib/localePath.ts`:
+
+- `SUPPORTED_LOCALES`, `parsePathLocale(pathname)`, `stripLocalePrefix`, `localePath(locale, path)`.
+- `localePath('en','/audit')` → `/audit`; `localePath('ru','/audit')` → `/ru/audit`; `localePath('he','/')` → `/he`.
+- Обёртка `LocaleLink` (над `next/link`) + `useLocalePath()` для клиентских компонентов.
+- Все внутренние `href="/..."`: Navbar, mobile menu, Footer, CTA, карточки портфолио/блога, хлебные крошки, `RelatedLinks`, CMS-ссылки в Lexical (относительные пути) — через helper.
+
+### 3.6 CMS
+
+- На префиксных страницах — `locale: params.locale` вместо `locale: 'all'` + client maps (меньше HTML).
+- `getSiteContent` / кэш-ключи — с локалью в ключе (`site-content-…-{locale}`).
+- Client LocaleMaps (PIT-007) на маркетинге после URL-switch не нужны — упростить по ходу фаз.
+
+### 3.7 Только существующие переводы (блог, портфолио)
+
+- Страница `/{ru|he}/blog/{slug}` существует, только если у поста есть title + body на этой локали. Иначе `notFound()`, не EN-фолбэк.
+- hreflang и sitemap перечисляют только реально существующие языковые версии.
+- Тот же принцип для портфолио-кейсов с неполным переводом.
+- Причина: EN-текст под `/he/` = дубль / thin content для Google.
+
+### 3.8 Схема аудитов: хаб `/audit` + LP бесплатного аудита ✅ решено 2026-11-29
+
+Решение пользователя:
+
+| Шаг | URL | Роль | Индексация |
+|---|---|---|---|
+| Выбор аудита | `/audit`, `/ru/audit`, `/he/audit` | **Хаб**: выбор аудита + платные технические аудиты (страница будет доработана) | index, hreflang между тремя языками |
+| Бесплатный аудит | `ai-audit-en` / `ai-audit-ru` / `ai-audit-he.erythro.ai` | **LP бесплатного AI-аудита** — сюда ведёт выбор «бесплатный» с хаба | index, hreflang между тремя LP (уже есть) |
+| Платные аудиты | с хаба `/{locale}/audit` → `/order/...` | Технические платные (Pro / Diagnostic и т.п.) | хаб — index; checkout — noindex |
+
+Следствия для миграции:
+
+- **Нет каннибализации хаб vs LP:** разный интент. Хаб — «какой аудит выбрать / цены», LP — «бесплатный AI-аудит сайта». Семантика из отчёта Израиля: GEO / AI-visibility / «бесплатная проверка» (`בדיקת אתר ai`, `בדיקת נראות ב-chatgpt`, `ai аудит сайта бесплатно`, `free ai website audit`) → **LP `ai-audit-{locale}`**; «аудит сайта / цена / технический аудит / website audit service israel» → **хаб `/{locale}/audit`**.
+- **CTA «бесплатный аудит» на хабе** ведёт на LP той же локали: `/audit` → `ai-audit-en`, `/ru/audit` → `ai-audit-ru`, `/he/audit` → `ai-audit-he` (helper `localizeLeakLpHref` уже маппит локаль).
+- **LP → хаб:** ссылка «все аудиты / платные» с `ai-audit-{locale}` → `https://erythro.ai/{locale-prefix}/audit` (сейчас `?lang=` — перевести на префикс в Фазе 6).
+- **Ads-редирект** `/audit?utm_campaign=…` → `audit-{locale}` (proxy) — пересмотреть вместе с доработкой хаба: целевой бесплатный LP теперь `ai-audit-{locale}`.
+
+**Старые LP бесплатного аудита — выводятся ✅ решено 2026-11-29:**
+
+- `leak-{en,ru,he}` (калькулятор утечек) — **не нужен**, дублирует новый LP.
+- `audit-{en,ru,he}` (прежний бесплатный аудит) — **входит в новый LP** `ai-audit-{locale}`.
+- Действие: оба хоста → **`301` на `ai-audit-{locale}`** той же локали с сохранением query (`utm_*`, `gclid`), чтобы не потерять Ads-трафик и атрибуцию. Убрать `free` и `calc` из `isIndexableAuditLpProduct`, из `AUDIT_LP_ALL_HOSTS`-логики индексации и из sitemap/`llms.txt`/`auditLpLanguageAlternates`.
+- Proxy-редирект `/audit?utm_campaign=…` → вести сразу на `ai-audit-{locale}` (не на `audit-{locale}`).
+- Перед 301: проверить в Google Ads, какие Final URL ещё на `audit-*` / `leak-*`, и обновить их на `ai-audit-*` (301 — страховка, не замена правки кампаний).
+- `audit-pro-*`, `audit-diag-*` — платные технические, остаются `noindex`; их судьба — вместе с доработкой хаба.
+- **Можно сделать независимо от миграции локалей** (отдельная небольшая задача в `proxy.ts` + `auditLp.ts`), раньше Фазы 0.
+
+### 3.9 AI-поиск / машиночитаемые форматы
+
+- Markdown negotiation (`/api/markdown-negotiate?path=`) — понимает префикс, отдаёт язык пути.
+- `<link rel="alternate" type="text/markdown">` — на языковой URL.
+- `llms.txt` — перечислить языковые версии ключевых страниц.
+- JSON-LD: `inLanguage`, `url` на языковой URL; FAQ на языке страницы. `og:locale` + `og:locale:alternate`.
+- `Link` header (RFC 8288) — на `/`, `/ru`, `/he`.
+
+### 3.10 Аналитика
+
+- GA4: page path уже различается; добавить параметр `page_language` (из пути) для отчётов.
+- GSC: отслеживать `/ru/` и `/he/` отдельными фильтрами / property-префиксами.
+- Ads-конверсии не затрагиваются (LP-хосты без изменений).
+
+### 3.11 Флаг выката
+
+- `LOCALE_ROUTES` (env, напр. `ru,he` | пусто). Пусто = текущее поведение: `/ru`, `/he` → 404, в sitemap их нет.
+- Sitemap/hreflang включают раздел только когда он помечен готовым (`LOCALE_ROUTES_SECTIONS` или константа в коде).
+- Откат = выключить флаг; EN-пути от флага не зависят.
+
+### 3.12 Что не ломаем
+
+| Актив | Правило |
+|-------|---------|
+| Ads Final URL `erythro.ai/audit` и т.п. | Без 301 на `/ru/...`; `/audit?utm_campaign=…` → LP-хост как сейчас |
+| LP-хосты | `ai-audit-*` — основной free LP; `audit-*`, `leak-*` → 301 на `ai-audit-*` (§3.8); `audit-pro-*`, `audit-diag-*` — без изменений |
+| Письма с `?lang=` | Работают; prefix — опционально в Фазе 7 |
+| Старые внешние EN-ссылки | 200 на тех же path |
+| `*.vercel.app` → canonical 308 | Сохранить порядок в proxy |
+
+---
+
+## 4. Фазы выполнения
+
+Каждая фаза — отдельный набор коммитов → merge в `main` (за флагом) → smoke → следующая.  
+Проверки (tsc / vitest / браузер) — по команде пользователя (AGENTS.md).
+
+### Фаза 0 — Контракт и хелперы (поведение прода не меняется)
+
+- [ ] `src/lib/localePath.ts`: `SUPPORTED_LOCALES`, `parsePathLocale`, `stripLocalePrefix`, `localePath`, `buildLocaleAlternates(path, availableLocales)`.
+- [ ] `LocaleLink` + `useLocalePath()`.
+- [ ] Флаг `LOCALE_ROUTES` (чтение + дефолт «выключено»).
+- [ ] Spike: `[locale]` root layout + proxy rewrite на одной тестовой странице локально; проверить ISR (`x-vercel-cache` / build output «○ static»), `next/root-params`, Payload admin не задет.
+- [ ] Unit-тесты path math (home, nested, strip, `/en/...`, trailing slash).
+
+**Готово когда:** хелперы с тестами; spike подтвердил static + SSR `lang`/`dir`.  
+**Риск:** низкий.
+
+### Фаза 1 — Перенос под `[locale]` + home + навигация
+
+- [ ] Перенести `(frontend)` под `(frontend)/[locale]` (EN через rewrite; URL не меняются).
+- [ ] Root layout: SSR `lang`, `dir`, font vars по `params.locale`; bootstrap-скрипт не перебивает path-locale.
+- [ ] Home `/ru`, `/he`: контент по локали, `generateMetadata` (title/description/OG) + `alternates`.
+- [ ] Navbar / mobile menu / Footer / CTA / ScrollSideButton → `LocaleLink`.
+- [ ] Переключатель языка → навигация по URL.
+- [ ] `/en/*` → 308; `/ru/` → 308 `/ru`.
+
+**Smoke:** `/` EN HTML без cookie; `/ru` RU; `/he` HE + `dir=rtl`; переключатель меняет path; клики из меню на `/he` остаются в `/he`; `/audit?utm_campaign=…` → LP как раньше; Payload `/admin` работает.  
+**Риск:** средний–высокий (перенос всего дерева, layout fonts, hero CLS — PIT-057).
+
+### Фаза 2 — SEO-сигналы (home)
+
+- [ ] Sitemap: home EN + `/ru` + `/he` с `alternates`.
+- [ ] `robots.txt` — без блокировки `/ru`, `/he`.
+- [ ] JSON-LD Organization/WebSite `inLanguage`; `og:locale`.
+- [ ] Markdown negotiation + `Link` header для `/ru`, `/he`; `llms.txt`.
+- [ ] GA4 `page_language`.
+- [ ] **Включить флаг на проде для home** → GSC: отправить sitemap, URL Inspection `/ru`, `/he`.
+
+**Риск:** низкий.
+
+### Фаза 3 — Статика: about, contacts, legal, accessibility
+
+- [ ] Префиксные версии; убрать `getRequestPrefs`/cookies для языка (ISR).
+- [ ] Metadata + hreflang + sitemap.
+
+**Риск:** низкий–средний.
+
+### Фаза 4 — Services + portfolio
+
+- [ ] `/services/[slug]`, `/portfolio`, `/portfolio/[slug]` × локали; `generateStaticParams`.
+- [ ] CMS по URL-locale; кейсы без перевода — по §3.7.
+- [ ] Metadata / hreflang / sitemap; карточки и CTA через `localePath`.
+
+**Риск:** средний.
+
+### Фаза 5 — Блог
+
+- [ ] `/blog`, `/blog/page/[page]`, `/blog/[slug]` × локали; пагинация по локали.
+- [ ] Пост существует в локали только при наличии перевода (§3.7); `BlogIndexJsonLd`/`BlogPosting` с языком страницы.
+- [ ] `relatedLinks` / Lexical-ссылки в теле → префикс по локали читателя (сейчас `localizeLeakLpHref` уже делает это для LP).
+- [ ] RSS по локалям (опционально).
+- [ ] Hreflang + sitemap только для существующих переводов.
+
+**Риск:** средний.
+
+### Фаза 6 — Audit + order (воронка)
+
+- [ ] **Предусловие:** доработанный хаб `/audit` (выбор аудита); `audit-*` / `leak-*` уже 301 на `ai-audit-*` (§3.8).
+- [ ] `/audit`, `/ru/audit`, `/he/audit` — хаб выбора: SSR copy/plans по URL-locale; CTA «бесплатный» → `ai-audit-{locale}`; платные → `/{locale}/order/...`.
+- [ ] `/order/[slug]`, success/cancel по URL-locale.
+- [ ] Формы: `locale` в payload = URL-locale.
+- [ ] Ссылки на отчёт и checkout из `/he/...` не сбрасывают язык.
+- [ ] Ссылки с `ai-audit-{locale}` на хаб → префиксный URL вместо `?lang=`.
+
+**Smoke:** `/ru/audit` → CTA бесплатного ведёт на `ai-audit-ru`; платный → `/ru/order/...` с `locale=ru`; PayPlus checkout/return из `/he/order/...`; с `ai-audit-he` ссылка на хаб → `/he/audit`; Ads Final URL без регрессии.  
+**Риск:** высокий (деньги, Turnstile, PayPlus).
+
+### Фаза 7 — Письма и handoff (опционально)
+
+- [ ] Ссылки в письмах (pro offer / report / unsubscribe) → `https://erythro.ai/ru/...` с fallback `?lang=`.
+- [ ] `mainSiteUrlWithLang` → path-aware helper.
+- [ ] **Не** менять Google Ads Final URL без отдельного решения.
+
+### Фаза 8 — Зачистка и мониторинг
+
+- [ ] Убрать «SSR всегда en + hydrate» и client LocaleMaps там, где язык задаёт путь.
+- [ ] GSC: Coverage / hreflang-ошибки через 1–2 недели; URL Inspection выборочно.
+- [ ] Обновить `AI_VISIBILITY.md`, `audit-ads-landing.md`, `PITFALLS.md` по факапам.
+- [ ] Удалить флаг `LOCALE_ROUTES`, когда всё стабильно.
+
+---
+
+## 5. Вне скоупа / non-goals
+
+- Префикс `/en/...` и редирект EN → `/en`.
+- Поддомены `ru.erythro.ai` / `he.erythro.ai` для всего сайта.
+- Локализованные slug'и.
+- Автоматический geo/browser-redirect корневых URL.
+- Изменение Ads Final URL.
+
+---
+
+## 6. Тест-матрица (на релиз каждой фазы, для её страниц)
+
+| Проверка | EN | RU | HE |
+|----------|----|----|-----|
+| curl HTML (без cookie): `lang` + текст | en | ru | he |
+| `dir` | ltr | ltr | rtl |
+| canonical | self | self | self |
+| hreflang | полный (только существующие) | полный | полный |
+| sitemap | да | да | да |
+| static / ISR (не dynamic) | да | да | да |
+| переключатель языка | path | path | path |
+| внутренние ссылки | без префикса | `/ru/…` | `/he/…` |
+| markdown negotiation | en | ru | he |
+| Ads `/audit` + `utm_campaign` | → LP-хост | — | — |
+| LP-хосты (`audit-*`, `leak-*`, `ai-audit-*`) | без регрессии | без регрессии | без регрессии |
+
+---
+
+## 7. Откат
+
+- Выключить `LOCALE_ROUTES` → `/ru`, `/he` 404, sitemap без них. EN-пути не зависят от флага.
+- Перенос под `[locale]` (Фаза 1) откатывается revert'ом коммитов фазы.
+- Никаких деструктивных 301 с EN на RU/HE.
+
+---
+
+## 8. Порядок старта
+
+1. **Фаза 0** — хелперы + тесты + spike `[locale]` (static/ISR подтвердить до переноса).
+2. Фаза 1 → ручной OK → Фаза 2 (включить home на проде).
+3. Фазы 3 → 4 → 5, каждая включается на проде после smoke.
+4. Доработка хаба `/audit` → Фаза 6. (301 `audit-*`/`leak-*` → `ai-audit-*` — отдельно, можно раньше.)
+5. Фазы 7–8 после стабилизации воронки.
+
+**Работать в `c:\dev\erythro-ai`** (новая короткая ветка от `main` на каждую фазу, напр. `feat/locale-routes-phase-0`). Старую `feat/locale-url-routing` (только docs v1, −176 коммитов) не продолжать.
