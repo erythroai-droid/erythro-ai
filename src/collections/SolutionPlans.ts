@@ -9,7 +9,7 @@ export const SolutionPlans: CollectionConfig = {
   labels: { singular: 'Plan', plural: 'Plans' },
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['title', 'kind', 'slug', 'price', 'featured', 'order'],
+    defaultColumns: ['title', 'kind', 'enabled', 'slug', 'price', 'featured', 'order'],
     group: 'Content',
     description:
       'Solution packages and AI Audit tariffs. For audits: edit Free / Diagnostic / Pro / Manual here — single source for /audit Pricing cards and /order/audit-* (except Manual contact CTA). Card name = Pricing badge; Title = order page / admin list.',
@@ -47,6 +47,17 @@ export const SolutionPlans: CollectionConfig = {
         description:
           'Solution = homepage Solutions + /order. AI Audit = /audit Pricing cards + /order/audit-* (Manual uses contact modal).',
         position: 'sidebar',
+      },
+    },
+    {
+      name: 'enabled',
+      type: 'checkbox',
+      label: 'Enabled (shown on site)',
+      defaultValue: true,
+      admin: {
+        position: 'sidebar',
+        description:
+          'Uncheck to switch the package off without deleting it: hidden from homepage Solutions, /audit Pricing, homepage AI Audit prices, sitemap and the AI consultant; /order/{slug} returns 404. Check again to bring it back.',
       },
     },
     {

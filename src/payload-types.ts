@@ -397,6 +397,10 @@ export interface SolutionPlan {
    */
   kind: 'solution' | 'audit';
   /**
+   * Uncheck to switch the package off without deleting it: hidden from homepage Solutions, /audit Pricing, homepage AI Audit prices, sitemap and the AI consultant; /order/{slug} returns 404. Check again to bring it back.
+   */
+  enabled?: boolean | null;
+  /**
    * AI Audit card id on /audit: free, diagnostic, pro, manual. Leave empty for Solution plans.
    */
   planId?: string | null;
@@ -1519,6 +1523,7 @@ export interface ServicesSelect<T extends boolean = true> {
 export interface SolutionPlansSelect<T extends boolean = true> {
   title?: T;
   kind?: T;
+  enabled?: T;
   planId?: T;
   checkoutMode?: T;
   slug?: T;

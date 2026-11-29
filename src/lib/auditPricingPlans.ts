@@ -51,7 +51,7 @@ function asLocalized(map: LocaleMap | undefined, fallback: Localized): Localized
   }
 }
 
-function planCardId(plan: OrderPlan): string {
+export function planCardId(plan: Pick<OrderPlan, 'planId' | 'slug' | 'card'>): string {
   if (plan.planId?.trim()) return plan.planId.trim()
   const slug = plan.slug || ''
   if (slug.startsWith('audit-')) return slug.slice('audit-'.length)
@@ -137,15 +137,18 @@ export function staticAuditPricingPlans(): AuditPricingCard[] {
 
 /** Prefer CMS audit plans; fall back to static when empty. */
 export function mergeAuditPricingPlans(cmsPlans: OrderPlan[]): AuditPricingCard[] {
-  const audit = cmsPlans.filter(
+  const all = cmsPlans.filter(
     (p) =>
       (p.kind === 'audit' || (p.slug || '').startsWith('audit-')) &&
       !isHiddenAuditOrderSlug(p.slug),
   )
-  if (!audit.length) return staticAuditPricingPlans()
+  // CMS-disabled plans: no card, and no static fallback card for the same id.
+  const disabledIds = new Set(all.filter((p) => p.enabled === false).map(planCardId))
+  const audit = all.filter((p) => p.enabled !== false)
+  if (!all.length) return staticAuditPricingPlans()
 
   const cards = audit.map(orderPlanToAuditPricingCard)
-  const seen = new Set(cards.map((c) => c.id))
+  const seen = new Set([...cards.map((c) => c.id), ...disabledIds])
   for (const fb of staticAuditPricingPlans()) {
     if (!seen.has(fb.id)) {
       cards.push(fb)

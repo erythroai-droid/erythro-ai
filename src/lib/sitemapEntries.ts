@@ -8,6 +8,8 @@ import type { LegalPageId } from '@/lib/legalPages'
 export type SitemapSlugEntry = {
   slug: string
   lastModified?: Date
+  /** solution-plans: CMS `enabled` switch off — dropped from the sitemap. */
+  disabled?: boolean
 }
 
 function hasDatabase(): boolean {
@@ -46,7 +48,10 @@ async function fetchCollectionSitemap(
     limit: 500,
     depth: 0,
     overrideAccess: true,
-    select: { slug: true, updatedAt: true },
+    select:
+      collection === 'solution-plans'
+        ? { slug: true, updatedAt: true, enabled: true }
+        : { slug: true, updatedAt: true },
   })
 
   const out: SitemapSlugEntry[] = []
@@ -56,6 +61,7 @@ async function fetchCollectionSitemap(
     out.push({
       slug,
       lastModified: toDate(doc.updatedAt),
+      ...(doc.enabled === false ? { disabled: true } : {}),
     })
   }
   return out
@@ -134,8 +140,11 @@ export async function getOrderSitemapEntries(): Promise<SitemapSlugEntry[]> {
   try {
     const rows = await fetchCollectionSitemap('solution-plans')
     if (rows.length) {
-      const publicRows = rows.filter((r) => !isNonSitemapOrderSlug(r.slug))
-      const existing = new Set(publicRows.map((r) => r.slug))
+      // Disabled CMS rows still count as "existing" so the static fallback can't re-add them.
+      const existing = new Set(rows.map((r) => r.slug))
+      const publicRows = rows
+        .filter((r) => !r.disabled && !isNonSitemapOrderSlug(r.slug))
+        .map(({ slug, lastModified }) => ({ slug, lastModified }))
       const missing = staticSlugs
         .filter((slug) => !existing.has(slug))
         .map((slug) => ({ slug }))

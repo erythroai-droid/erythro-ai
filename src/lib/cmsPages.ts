@@ -860,6 +860,7 @@ function mapOrderFromPlanDoc(d: any, i: number): OrderPlan {
   return {
     slug,
     kind,
+    ...(d.enabled === false ? { enabled: false } : {}),
     ...(planIdRaw ? { planId: planIdRaw } : {}),
     ...(checkoutMode ? { checkoutMode } : {}),
     ...(hasLocalizedSeo(d.ctaLabel)
@@ -1017,27 +1018,41 @@ export async function getAllServiceSlugsCms(): Promise<string[]> {
   return slugs.length ? slugs : SERVICE_PAGES.map((p) => p.slug)
 }
 
-export const getCachedOrderPlans = () =>
-  unstable_cache(() => fetchOrderPlans(), ['order-plans-v10-single-locale-all'], {
+/**
+ * Every plan incl. CMS-disabled ones (`enabled: false`). Disabled rows stay in the list so the
+ * static ORDER_PLANS fallback never brings a switched-off package back. Public callers use
+ * `getCachedOrderPlans` (enabled only).
+ */
+const getCachedAllOrderPlans = () =>
+  unstable_cache(() => fetchOrderPlans(), ['order-plans-v11-enabled'], {
     tags: [SITE_CONTENT_TAG],
     revalidate: false,
   })()
 
+export const isOrderPlanEnabled = (p: Pick<OrderPlan, 'enabled'>) => p.enabled !== false
+
+/** Plans shown on the site (CMS `enabled` switch on). */
+export const getCachedOrderPlans = async (): Promise<OrderPlan[]> =>
+  (await getCachedAllOrderPlans()).filter(isOrderPlanEnabled)
+
 export async function getOrderPlanBySlug(slug: string): Promise<OrderPlan | undefined> {
   const needle = (slug || '').trim()
   if (!needle) return undefined
-  const all = await getCachedOrderPlans()
-  return all.find((p) => p.slug === needle) || getStaticOrderPlan(needle)
+  const all = await getCachedAllOrderPlans()
+  const hit = all.find((p) => p.slug === needle)
+  if (hit) return isOrderPlanEnabled(hit) ? hit : undefined
+  return getStaticOrderPlan(needle)
 }
 
 export async function getAllOrderSlugsCms(): Promise<string[]> {
-  const all = await getCachedOrderPlans()
+  const all = await getCachedAllOrderPlans()
   // Contact-mode plans (Manual) have no public /order page — keep slug for admin/KB only.
+  // Disabled plans have no page either.
   const slugs = all
-    .filter((p) => p.checkoutMode !== 'contact')
+    .filter((p) => isOrderPlanEnabled(p) && p.checkoutMode !== 'contact')
     .map((p) => p.slug)
     .filter(Boolean)
-  if (slugs.length) return slugs
+  if (slugs.length || all.length) return slugs
   return getAllOrderSlugs().filter((slug) => {
     const p = getStaticOrderPlan(slug)
     return p?.checkoutMode !== 'contact'
@@ -1048,7 +1063,8 @@ export async function getAllOrderSlugsCms(): Promise<string[]> {
 export async function getAuditPricingPlans() {
   const { mergeAuditPricingPlans, staticAuditPricingPlans } = await import('./auditPricingPlans')
   try {
-    const plans = await getCachedOrderPlans()
+    // All plans incl. disabled — merge drops them and skips their static fallback.
+    const plans = await getCachedAllOrderPlans()
     const audit = plans.filter(
       (p) => p.kind === 'audit' || (p.slug || '').startsWith('audit-'),
     )
