@@ -1,7 +1,14 @@
 # Latest changes
 
-Обновлено: 2026-11-29 (mobile banners + Performance alignment)  
+Обновлено: 2026-11-29 (Locale routes — Фаза 0)  
 Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
+
+## 0. Locale URL routing — Фаза 0 выполнена (2026-11-29, ветка `feat/locale-routes-phase-0` от `origin/main`)
+- **Сделано:** `src/lib/localePath.ts` (path math: `parsePathLocale`, `stripLocalePrefix`, `localePath`, `isLocalizablePath`, `absoluteLocaleUrl`, `buildLocaleAlternates`), `src/lib/localeRoutes.ts` (флаг `LOCALE_ROUTES`, пусто = выкл.), `src/components/LocaleLink.tsx` (`LocaleLink`, `useLocalePath`, `usePathLocale`). Нигде не подключены — **поведение прода не меняется**. Тесты: `tests/int/localePath|localeRoutes|localeLink.int.spec.ts` (27).
+- **Spike** (отдельный worktree, в ветку не входит): `[locale]` root layout + rewrite EN — SSG/ISR HIT, SSR `lang`/`dir` по пути, `next/root-params` работает, `/admin` цел. Выводы для Фазы 1 (500 от `dynamicParams=false` в root layout, флаг только с редеплоем) — в [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 0 — результат» (+ Obsidian).
+- **Проверено (по команде пользователя «прогон всех тестов»):** unit как в CI (`--exclude api.int.spec`, без `DATABASE_URL`) — 37 файлов / 299 тестов ✓; `api.int.spec.ts` (read-only к прод-БД, как CI) — 3/3 ✓; e2e `frontend` + `mobile-nav` против dev :3000 — 3/3 ✓; `next build` (tsc внутри) в worktree ✓. **Не запускался** `admin.e2e.spec.ts`: он создаёт пользователя `dev@payloadcms.com` / пароль `test` в БД из `.env` (= прод).
+- **Git:** не закоммичено (ждёт команды). GitHub PR не открывался.
+- **Следующий шаг:** commit + push Фазы 0 → GitHub PR → merge (прод не меняется); затем по команде Фаза 1 (перенос `(frontend)` под `[locale]`, навигация, переключатель).
 
 ## 0. Old audit LPs `audit-*` / `leak-*` → noindex (2026-11-29)
 - **Запрос:** старые аудиты (`leak-ru.erythro.ai` и т.п.) закрыть от индексации — пока не используем.
@@ -49,7 +56,7 @@
 - **Сделано:** план переписан → [`docs/architecture/locale-url-routing.md`](../architecture/locale-url-routing.md) (+ Obsidian `architecture/`). Ключевое: Next 16 `proxy.ts`; внутренний `[locale]` + rewrite EN (не headers — ломает ISR); мерж по фазам в `main` за флагом `LOCALE_ROUTES`; навигация в Фазе 1; блог отдельной фазой; в hreflang только существующие переводы; markdown/llms.txt/`inLanguage`; GA4/GSC по префиксам. `PLAN-deferred.md` — строка high.
 - **Решено (пользователь, §3.8):** `/audit` (+ `/ru`, `/he`) — хаб выбора аудита и платные технические аудиты (страницу доработаем); выбор «бесплатный» → LP `ai-audit-{locale}.erythro.ai`. Оба индексируемы, разный интент.
 - **Решено:** `leak-*` не нужен (дублирует новый LP); `audit-*` (старый бесплатный) входит в новый LP → оба `301` на `ai-audit-{locale}` с сохранением query; убрать free/calc из индексируемых; `/audit?utm_campaign` → сразу `ai-audit-{locale}`. Можно сделать отдельно, до миграции локалей. Перед этим — сверить Final URL в Google Ads.
-- **Следующий шаг:** по команде — Фаза 0 (хелперы + тесты + spike `[locale]` со static/ISR) в новой ветке от `main`.
+- **Следующий шаг:** Фаза 0 сделана (см. запись выше); дальше — Фаза 1 по команде.
 
 ## 0. Blog — mobile preview cover full card width (2026-11-29)
 - **Запрос:** на мобиле в превью статей картинка на всю ширину карточки.

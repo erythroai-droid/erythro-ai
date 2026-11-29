@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** план утверждён; код не начат. Старт — **Фаза 0** по команде.
+**Статус:** Фаза 0 выполнена 2026-11-29 (ветка `feat/locale-routes-phase-0`, прод не меняет) — итоги spike в §4 «Фаза 0 — результат». Следующая — **Фаза 1** по команде.
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -217,14 +217,39 @@ src/app/(frontend)/[locale]/blog/...
 
 ### Фаза 0 — Контракт и хелперы (поведение прода не меняется)
 
-- [ ] `src/lib/localePath.ts`: `SUPPORTED_LOCALES`, `parsePathLocale`, `stripLocalePrefix`, `localePath`, `buildLocaleAlternates(path, availableLocales)`.
-- [ ] `LocaleLink` + `useLocalePath()`.
-- [ ] Флаг `LOCALE_ROUTES` (чтение + дефолт «выключено»).
-- [ ] Spike: `[locale]` root layout + proxy rewrite на одной тестовой странице локально; проверить ISR (`x-vercel-cache` / build output «○ static»), `next/root-params`, Payload admin не задет.
-- [ ] Unit-тесты path math (home, nested, strip, `/en/...`, trailing slash).
+- [x] `src/lib/localePath.ts`: `SUPPORTED_LOCALES`, `parsePathLocale`, `pathLocalePrefix`, `stripLocalePrefix`, `isLocalizablePath`, `localePath`, `absoluteLocaleUrl`, `buildLocaleAlternates(path, availableLocales, { currentLocale })`.
+- [x] `src/components/LocaleLink.tsx`: `LocaleLink` + `useLocalePath()` + `usePathLocale()` (нигде пока не подключены).
+- [x] Флаг: `src/lib/localeRoutes.ts` — `parseLocaleRoutes`, `enabledLocaleRoutes`, `isLocaleRouteEnabled`, `routableLocales`; env `LOCALE_ROUTES` пуст = выключено.
+- [x] Spike (локально, в ветку не входит): `[locale]` root layout + proxy rewrite на тестовой `/locale-spike`.
+- [x] Unit-тесты: `tests/int/localePath.int.spec.ts`, `localeRoutes.int.spec.ts`, `localeLink.int.spec.ts` (27 тестов).
 
 **Готово когда:** хелперы с тестами; spike подтвердил static + SSR `lang`/`dir`.  
 **Риск:** низкий.
+
+#### Фаза 0 — результат spike (2026-11-29, `next build` + `next start`, отдельный worktree)
+
+Схема: `src/app/(locale-spike)/[locale]/layout.tsx` (свой `<html lang dir>` из `params`, шрифты по локали, `generateStaticParams` en/ru/he, `revalidate=3600`) + `[locale]/locale-spike/page.tsx`; в proxy только для этого пути: без префикса → `rewrite` `/en/…`, `/en/…` → `308`, `/ru|he/…` при выключенном флаге → `rewrite` на несуществующий `/en/__locale-route-disabled` (404).
+
+| Проверка | Результат |
+|---|---|
+| Build output | `● /en/locale-spike`, `/ru/…`, `/he/…` — SSG, revalidate 1h; `/`, `/audit` и остальные — без изменений; `/admin` — ƒ как раньше |
+| EN через rewrite | `/locale-spike` 200, `x-nextjs-cache: HIT`, `s-maxage=3600`, `lang="en" dir="ltr"`; URL в адресной строке прежний |
+| RU/HE (флаг `ru,he`) | `/ru/…` → `lang="ru"`, `/he/…` → `lang="he" dir="rtl"`, оба HIT, текст на языке пути, без cookie |
+| Флаг выключен | `/ru/…`, `/he/…`, `/ru`, `/he` → 404 (как сейчас на проде) |
+| `/en/…` | `308` на путь без префикса, query сохраняется |
+| Trailing slash | `/locale-spike/` → 308 `/locale-spike`; `/ru/locale-spike/` → 308 `/ru/locale-spike` (делает Next, `trailingSlash:false`) |
+| `next/root-params` | `import { locale } from 'next/root-params'` во вложенном серверном компоненте → `ru`/`he`/`en` без проброса props |
+| `LocaleLink` | на `/he/…` `href="/contacts"` → `/he/contacts`; на EN — `/contacts`; гидратация без ошибок (в т.ч. на rewrite-странице) |
+| Переключение HE → RU → EN по ссылкам | работает (смена root-param = полная навигация), `lang`/`dir` корректны |
+| `/admin`, `/audit`, `/` | 200, без регрессий |
+
+**Выводы для Фазы 1 (обязательно учесть):**
+
+1. **Не ставить `dynamicParams = false` и не вызывать `notFound()` в `[locale]/layout.tsx`.** Над root layout нет 404-границы → `/xx/…` давал **500** (`Internal: NoFallbackError`). Рабочий вариант: layout для неизвестного значения рендерит `en`, страницы проверяют `isSiteLocale` и зовут `notFound()`, ловит `[locale]/not-found.tsx` → 404. Альтернатива — experimental `global-not-found.js`, не нужна.
+2. **Proxy должен пропускать в `[locale]` только `en|ru|he`.** Всё без префикса — rewrite в `/en/…`. Пути с точкой (`/foo.bar/x`) proxy не видит (matcher) — они попадают в `[locale]=foo.bar` и дают 404 по п.1. Такие 404 кэшируются ISR (`HIT`) — следить, что это не плодит мусор в кэше; при необходимости сузить matcher-исключение до известных расширений.
+3. **`LOCALE_ROUTES` читается в двух местах в разное время:** proxy — в рантайме, metadata/sitemap SSG — **при сборке**. Spike: build без флага + start с флагом → `/he/…` открылся, но hreflang только `en`/`x-default`. Значит флаг меняется **только вместе с редеплоем** (на Vercel смена env и так требует redeploy) — не переключать «на лету».
+4. RU/HE-страницы пререндерятся при любом флаге — это нормально, закрывает их proxy.
+5. `next build` в конце иногда падал с `SecurityFatalError` (уведомление Next CLI об уязвимости версии 16.4.3); повторный запуск проходил. К локалям не относится.
 
 ### Фаза 1 — Перенос под `[locale]` + home + навигация
 
