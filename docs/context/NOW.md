@@ -3,10 +3,25 @@
 Обновлено: 2026-11-29 (mobile banners + Performance alignment)  
 Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
 
+## 0. Homepage — case slider stuck on poster after reload (2026-11-29)
+- **Баг:** после перезагрузки в «Наших работах» висит заглушка, слайды стартуют только после клика по стрелке.
+- **Причина:** эффект загрузки в `CaseStudyBannerPlayer` зависел от `sectionNear` и `inView` по отдельности; второй флаг перезапускал эффект посреди загрузки — cleanup снимал слушатели `canplay/playing`, а повторный запуск выходил по `loadingSrcRef === src` (PIT-180).
+- **Сделано:** один гейт `canLoad = sectionNear || inView`; cleanup сбрасывает `loadingSrcRef`; `load()` только при новом `src`.
+- **Проверено локально (dev, RU):** 1024px — перезагрузка с восстановленным скроллом на блоке и скролл к `#cases`: видео играет без клика, постер скрыт; 375px — mobile-файл 1080×1920 играет без клика. Ошибок в консоли нет. Авто-переход по `ended`, EN/HE и реальные устройства не смотрел.
+- **Следующий шаг:** commit + Vercel site deploy.
+
 ## 0. Blog — mobile preview card radius 5px (2026-11-29)
 - **Сделано:** `BlogIndexBody` карточка превью `rounded-[20px]` → `rounded-[5px] sm:rounded-[20px]` (на `<640px` 5px, cover сверху наследует скругление через `overflow-hidden`).
 - **Не проверено:** в браузере (по AGENTS — только по команде).
 - **Следующий шаг:** commit + Vercel site deploy.
+
+## 0. Locale URL routing — план v2 (2026-11-29)
+- **Повод:** отчёт `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md` (Obsidian) — P0: `/ru` `/he` 404, 0 hreflang, sitemap 56 EN-URL.
+- **Нашли v1:** `locale-url-routing.md` от 2026-10-20; ветка `feat/locale-url-routing` — только docs, кода нет, −176 от main; worktree `erythro-ai-locale` занят `feat/light-theme`.
+- **Сделано:** план переписан → [`docs/architecture/locale-url-routing.md`](../architecture/locale-url-routing.md) (+ Obsidian `architecture/`). Ключевое: Next 16 `proxy.ts`; внутренний `[locale]` + rewrite EN (не headers — ломает ISR); мерж по фазам в `main` за флагом `LOCALE_ROUTES`; навигация в Фазе 1; блог отдельной фазой; в hreflang только существующие переводы; markdown/llms.txt/`inLanguage`; GA4/GSC по префиксам. `PLAN-deferred.md` — строка high.
+- **Решено (пользователь, §3.8):** `/audit` (+ `/ru`, `/he`) — хаб выбора аудита и платные технические аудиты (страницу доработаем); выбор «бесплатный» → LP `ai-audit-{locale}.erythro.ai`. Оба индексируемы, разный интент.
+- **Решено:** `leak-*` не нужен (дублирует новый LP); `audit-*` (старый бесплатный) входит в новый LP → оба `301` на `ai-audit-{locale}` с сохранением query; убрать free/calc из индексируемых; `/audit?utm_campaign` → сразу `ai-audit-{locale}`. Можно сделать отдельно, до миграции локалей. Перед этим — сверить Final URL в Google Ads.
+- **Следующий шаг:** по команде — Фаза 0 (хелперы + тесты + spike `[locale]` со static/ISR) в новой ветке от `main`.
 
 ## 0. Blog — mobile preview cover full card width (2026-11-29)
 - **Запрос:** на мобиле в превью статей картинка на всю ширину карточки.

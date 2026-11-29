@@ -113,9 +113,13 @@ function CaseStudyBannerPlayer({
     }
   }, [inView, frontIsA, src])
 
+  // Load gate flips once (near OR in view); depending on the two flags separately re-ran the
+  // effect mid-load, its cleanup dropped the ready listeners and the poster hung until a click.
+  const canLoad = sectionNear || inView
+
   // Load / swap when src changes. Keep the front frame until the back layer is ready.
   useEffect(() => {
-    if (!src || (!sectionNear && !inView)) return
+    if (!src || !canLoad) return
     if (frontSrcRef.current === src) return
     if (loadingSrcRef.current === src) return
 
@@ -182,16 +186,16 @@ function CaseStudyBannerPlayer({
     back.playsInline = true
     back.loop = loop
     back.preload = 'auto'
-    if (attachedRef.current[backKey] !== src) {
-      attachedRef.current[backKey] = src
-      back.src = src
-    }
     back.addEventListener('loadedmetadata', onMeta)
     back.addEventListener('canplay', onReady)
     back.addEventListener('loadeddata', onReady)
     back.addEventListener('playing', onReady)
     back.addEventListener('error', onError)
-    back.load()
+    if (attachedRef.current[backKey] !== src) {
+      attachedRef.current[backKey] = src
+      back.src = src
+      back.load()
+    }
     // iOS Safari ignores preload and never fires loadeddata/canplay until play() —
     // start the hidden (muted, inline) layer so it actually buffers, then swap on `playing`.
     void back.play().catch(() => {})
@@ -199,10 +203,12 @@ function CaseStudyBannerPlayer({
 
     return () => {
       detach()
+      // Re-run must re-attach listeners for the same in-flight src instead of bailing out.
+      if (loadingSrcRef.current === src) loadingSrcRef.current = null
     }
-    // frontIsA / backRef identity is derived; intentional deps are src + view gates.
+    // frontIsA / backRef identity is derived; intentional deps are src + load gate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, sectionNear, inView, loop, frontIsA])
+  }, [src, canLoad, loop, frontIsA])
 
   // Wire ended on whichever layer is currently front.
   useEffect(() => {
