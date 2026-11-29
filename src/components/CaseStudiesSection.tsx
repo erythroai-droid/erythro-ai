@@ -47,7 +47,7 @@ function CaseStudyBannerPlayer({
   containerRef: React.RefObject<HTMLElement | null>
   loop?: boolean
   onEnded?: () => void
-  /** Intrinsic width / height of the loaded file (portrait mobile banners → < 1). */
+  /** Intrinsic width / height of the loaded file (square mobile → 1, desktop → 16/9). */
   onAspect?: (src: string, ratio: number) => void
 }) {
   const layerARef = useRef<HTMLVideoElement | null>(null)
@@ -343,7 +343,7 @@ function resolveSlides(
     : translations.video
       ? [{ video: translations.video, videoMobile: translations.videoMobile || undefined }]
       : []
-  // Mobile shows only slides that have their own (vertical) mobile file — never the 16:9 desktop one.
+  // Mobile shows only slides that have their own mobile file — never the desktop 16:9 stand-in.
   if (isDesktop === false) {
     return fromCms.filter((b) => typeof b.videoMobile === 'string' && b.videoMobile.trim())
   }
@@ -369,15 +369,27 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
   const videoSrc = current ? slideSrc(current, isDesktop) : null
   const multi = count > 1
   const [aspectBySrc, setAspectBySrc] = useState<Record<string, number>>({})
-  const hasOwnMobile = Boolean(current?.videoMobile && current.videoMobile !== current.video)
-  // Until metadata arrives: desktop 16:9; a dedicated mobile file is assumed portrait 9:16.
-  const fallbackAspect = isDesktop === false && hasOwnMobile ? 9 / 16 : 16 / 9
-  const aspect = (videoSrc && aspectBySrc[videoSrc]) || fallbackAspect
+  // Hold the last measured ratio across slide swaps so an unknown next file does not
+  // briefly snap to the fallback (was 9:16 → tall jump on 1080×1080 mobile banners).
+  const lastAspectRef = useRef<number | null>(null)
+  const measuredAspect = videoSrc ? aspectBySrc[videoSrc] : undefined
+  // Until metadata arrives: desktop 16:9; mobile banners are 1080×1080 (1:1).
+  const fallbackAspect = isDesktop === false ? 1 : 16 / 9
+  const aspect = measuredAspect ?? lastAspectRef.current ?? fallbackAspect
   const isPortrait = aspect < 1
   const handleAspect = (src: string, ratio: number) => {
     if (!Number.isFinite(ratio) || ratio <= 0) return
+    lastAspectRef.current = ratio
     setAspectBySrc((m) => (m[src] === ratio ? m : { ...m, [src]: ratio }))
   }
+
+  useEffect(() => {
+    lastAspectRef.current = null
+  }, [isDesktop])
+
+  useEffect(() => {
+    if (measuredAspect != null) lastAspectRef.current = measuredAspect
+  }, [measuredAspect])
   const lang = (locale === 'ru' || locale === 'he' ? locale : 'en') as 'en' | 'ru' | 'he'
 
   const go = (step: number) => {
@@ -528,7 +540,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
           </p>
         </div>
 
-        {/* Frame follows the file: 1920×1080 on desktop, vertical mobile banners stay portrait.
+        {/* Frame: 1920×1080 desktop, 1080×1080 mobile (fallback); still follows file metadata.
             Natural height only (no flex-1 overflow over the CTA). */}
         <div
           ref={mediaBlockRef}

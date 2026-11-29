@@ -2109,7 +2109,7 @@ export interface CaseStudy {
          */
         video: number | Media;
         /**
-         * Mobile banner — same 16:9 crop, lighter/smaller file preferred. Falls back to desktop when empty.
+         * Mobile banner — 1080×1080 (1:1), short muted MP4/WebM (lighter than desktop). Empty → this slide is hidden on mobile (desktop only).
          */
         videoMobile?: (number | null) | Media;
         id?: string | null;

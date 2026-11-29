@@ -1,14 +1,21 @@
 # Latest changes
 
-Обновлено: 2026-11-29 (Locale routes — Фаза 0)  
-Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
+Обновлено: 2026-11-30 (Case slider mobile aspect jump)  
+Статус: фикс дерганья слайдера «Наши работы» на мобилке закоммичен в feat/locale-routes-phase-0; ждёт Vercel site deploy.
+
+## 0. Homepage — mobile case slider aspect jump (2026-11-30)
+- **Баг:** на мобилке в «Наших работах» при смене слайда рамка прыгает как 1080×1920, хотя баннеры 1080×1080.
+- **Причина:** до `loadedmetadata` fallback был `9/16`; у нового `src` ещё нет записи в `aspectBySrc` → краткий портрет, потом snap в 1:1 (PIT-181).
+- **Сделано:** mobile fallback → `1`; `lastAspectRef` держит прошлую измеренную пропорцию между слайдами; CMS `videoMobile` + `payload-types` → 1080×1080. Файлы: `CaseStudiesSection.tsx`, `CaseStudies.ts`, `payload-types.ts`, `docs/PITFALLS.md`.
+- **Не проверено:** в браузере/на телефоне (по AGENTS — только по команде).
+- **Следующий шаг:** визуально на 375px (стрелки / точки / auto-advance) → Vercel site deploy.
 
 ## 0. Locale URL routing — Фаза 0 выполнена (2026-11-29, ветка `feat/locale-routes-phase-0` от `origin/main`)
 - **Сделано:** `src/lib/localePath.ts` (path math: `parsePathLocale`, `stripLocalePrefix`, `localePath`, `isLocalizablePath`, `absoluteLocaleUrl`, `buildLocaleAlternates`), `src/lib/localeRoutes.ts` (флаг `LOCALE_ROUTES`, пусто = выкл.), `src/components/LocaleLink.tsx` (`LocaleLink`, `useLocalePath`, `usePathLocale`). Нигде не подключены — **поведение прода не меняется**. Тесты: `tests/int/localePath|localeRoutes|localeLink.int.spec.ts` (27).
 - **Spike** (отдельный worktree, в ветку не входит): `[locale]` root layout + rewrite EN — SSG/ISR HIT, SSR `lang`/`dir` по пути, `next/root-params` работает, `/admin` цел. Выводы для Фазы 1 (500 от `dynamicParams=false` в root layout, флаг только с редеплоем) — в [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 0 — результат» (+ Obsidian).
 - **Проверено (по команде пользователя «прогон всех тестов»):** unit как в CI (`--exclude api.int.spec`, без `DATABASE_URL`) — 37 файлов / 299 тестов ✓; `api.int.spec.ts` (read-only к прод-БД, как CI) — 3/3 ✓; e2e `frontend` + `mobile-nav` против dev :3000 — 3/3 ✓; `next build` (tsc внутри) в worktree ✓. **Не запускался** `admin.e2e.spec.ts`: он создаёт пользователя `dev@payloadcms.com` / пароль `test` в БД из `.env` (= прод).
-- **Git:** не закоммичено (ждёт команды). GitHub PR не открывался.
-- **Следующий шаг:** commit + push Фазы 0 → GitHub PR → merge (прод не меняется); затем по команде Фаза 1 (перенос `(frontend)` под `[locale]`, навигация, переключатель).
+- **Git / прод:** коммит `2f52fb9` → GitHub PR #475 смержен в `main` (`21ee508`); CI Unit + API Tests ✓; Vercel site deploy (Production) ✓. Smoke прода после деплоя: `/`, `/audit`, `/blog`, `/portfolio`, `/contacts` — 200 PRERENDER; `/ru`, `/he`, `/ru/audit` — 404 (как и должно при выключенном флаге); в sitemap нет `/ru`/`/he`; `/audit?utm_campaign=search_ru` → 307 `ai-audit-ru`; `ai-audit-he` 200; `leak-ru` 200 + noindex; `/admin` → Cloudflare Access.
+- **Следующий шаг:** по команде — Фаза 1 (перенос `(frontend)` под `[locale]`, навигация, переключатель) в новой ветке от `main`.
 
 ## 0. Old audit LPs `audit-*` / `leak-*` → noindex (2026-11-29)
 - **Запрос:** старые аудиты (`leak-ru.erythro.ai` и т.п.) закрыть от индексации — пока не используем.
