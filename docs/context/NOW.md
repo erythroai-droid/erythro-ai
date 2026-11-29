@@ -3,6 +3,15 @@
 Обновлено: 2026-11-29 (mobile banners + Performance alignment)  
 Статус: правки аудита Translater применены в прод-CMS; код закоммичен в feat/leak-lp-waiting-green, ждёт Vercel site deploy.
 
+## 0. Audit funnel — free CTA → ai-audit LP, form removed from /audit (2026-11-29)
+- **Запрос:** на главной в AI Visibility «Запустить бесплатный аудит» → лендинг; на `/audit` во вкладке «Бесплатный аудит сайта» убрать форму, дополнить текст как на главной, кнопка → лендинг.
+- **Сделано:** `auditLp.ts` — `freeAuditLpUrl(locale)` (`https://ai-audit-{locale}.erythro.ai/`) и `freeAuditCtaHref(planId, href, locale)` (план `free` → LP). `AiAuditHomeSection`: CTA → LP по локали (CMS `ctaHref` больше не используется), карточка цены Free → LP. `AuditBody`: форма, `AuditLanguageSelect`, success-модалка и их импорты удалены; новая `AuditFreePanel` — заголовок `form.heading` + headline/body/CTA/micro из `homeAiAudit` (CMS главной), 3 факта из `proofSlides` списком с hairline, ссылка «пример отчёта» → демо #271 на LP; карточка Free во вкладке «Цены» → LP.
+- **Не трогали:** `/order/audit-free` и API формы (остались, просто без входа с `/audit`); CMS-поля `form.intro/introNote` теперь не выводятся.
+- **Проверено локально (dev :3000, по команде):** `/audit` — формы нет; RU dark 375/800, HE light 375/768/1440 (RTL, без гориз. скролла), колонка цифр фиксированной ширины (`w-[5.75rem] md:w-[6.75rem]`) — текст фактов на одной линии; пример отчёта → `ai-audit-{ru,he}/?report=271`; клик CTA EN → `ai-audit-en.erythro.ai`. Главная RU: клик CTA → `ai-audit-ru`, карточка «Бесплатно» → `ai-audit-ru`. Консоль без ошибок. tsc не запускался.
+- **Доработка (по запросу):** факты справа — карусель как на главной (`AuditProofCarousel` в `AuditBody`: «Lab protocol», count-up цифры, support/impact/ask с красной точкой, точки-табы, автосмена 4.2 с, пауза при hover/focus), без `BorderBeam` — простая рамка hairline (`bg-gold-100/40` light / `bg-white/[0.03]` dark). Проверено: RU dark 1440 (автосмена 0→1), HE light 375 (RTL, без гориз. скролла, текст внутри карточки); консоль чистая после перезагрузки.
+- **Git:** закоммичено в `feat/leak-lp-waiting-green` (только 4 файла: `auditLp.ts`, `AiAuditHomeSection.tsx`, `AuditBody.tsx`, `NOW.md`), git push сделан. GitHub PR не открывался.
+- **Следующий шаг:** GitHub PR → merge → Vercel site deploy (VPS worker redeploy не нужен).
+
 ## 0. Homepage — case slider stuck on poster after reload (2026-11-29)
 - **Баг:** после перезагрузки в «Наших работах» висит заглушка, слайды стартуют только после клика по стрелке.
 - **Причина:** эффект загрузки в `CaseStudyBannerPlayer` зависел от `sectionNear` и `inView` по отдельности; второй флаг перезапускал эффект посреди загрузки — cleanup снимал слушатели `canplay/playing`, а повторный запуск выходил по `loadingSrcRef === src` (PIT-180).
