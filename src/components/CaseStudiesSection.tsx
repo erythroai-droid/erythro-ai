@@ -151,9 +151,12 @@ const CaseStudyBannerPlayer = forwardRef<
   }, [sectionRef, containerRef])
 
   // Pause / resume the visible layer with viewport.
+  // Do not play when `src` already moved on — that restarts the retiring clip from frame 0
+  // while the next slide is still buffering (flash of the first frame before the swap).
   useEffect(() => {
     const front = frontRef.current
     if (!front || !frontSrcRef.current) return
+    if (frontSrcRef.current !== src) return
     if (inView) {
       playAudible(front)
     } else {
@@ -168,6 +171,7 @@ const CaseStudyBannerPlayer = forwardRef<
     const back = backRef.current
     if (back) back.muted = true
     if (!front || !frontSrcRef.current) return
+    if (frontSrcRef.current !== src) return
     if (muted) {
       front.muted = true
       return
@@ -175,7 +179,7 @@ const CaseStudyBannerPlayer = forwardRef<
     if (inViewRef.current) playAudible(front)
     else front.muted = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [muted, frontIsA])
+  }, [muted, frontIsA, src])
 
   // Load gate flips once (near OR in view); depending on the two flags separately re-ran the
   // effect mid-load, its cleanup dropped the ready listeners and the poster hung until a click.
@@ -194,12 +198,25 @@ const CaseStudyBannerPlayer = forwardRef<
     loadingSrcRef.current = src
     const backKey: 'a' | 'b' = frontIsA ? 'b' : 'a'
     const frontKey: 'a' | 'b' = frontIsA ? 'a' : 'b'
+    let retireTimer: ReturnType<typeof setTimeout> | null = null
 
     const clearBack = () => {
       back.pause()
       back.removeAttribute('src')
       back.load()
       attachedRef.current[backKey] = null
+    }
+
+    const retireLayer = (el: HTMLVideoElement, key: 'a' | 'b') => {
+      el.pause()
+      el.muted = true
+      // Keep the last painted frame through the opacity crossfade, then free the buffer.
+      retireTimer = setTimeout(() => {
+        // Layer was reused for the next load — leave its new src alone.
+        if (attachedRef.current[key] != null) return
+        el.removeAttribute('src')
+        el.load()
+      }, 320)
     }
 
     const onMeta = () => {
@@ -221,18 +238,21 @@ const CaseStudyBannerPlayer = forwardRef<
       detach()
       onMeta()
 
-      // Swap: show buffered layer, unload the previous file.
+      const retiring = front
+      const retiringSrc = frontSrcRef.current
+
+      // Swap: show buffered layer; keep retiring clip paused on its last frame during fade.
       setFrontIsA((v) => !v)
       frontSrcRef.current = src
       loadingSrcRef.current = null
       setHasPlayed(true)
 
-      if (front) {
-        front.pause()
-        front.muted = true
-        front.removeAttribute('src')
-        front.load()
-        attachedRef.current[frontKey] = null
+      if (retiring) {
+        // Mark as no longer the active attachment before delayed unload.
+        if (retiringSrc && attachedRef.current[frontKey] === retiringSrc) {
+          attachedRef.current[frontKey] = null
+        }
+        retireLayer(retiring, frontKey)
       }
 
       if (inViewRef.current) playAudible(back)
@@ -270,12 +290,17 @@ const CaseStudyBannerPlayer = forwardRef<
 
     return () => {
       detach()
-      // Re-run must re-attach listeners for the same in-flight src instead of bailing out.
-      if (loadingSrcRef.current === src) loadingSrcRef.current = null
+      // Only abort an in-flight load. A completed swap's retire timer must keep running
+      // (this effect used to list `frontIsA`, so swap cleanup cleared the timer and leaked the old buffer).
+      if (loadingSrcRef.current === src) {
+        loadingSrcRef.current = null
+        if (retireTimer) clearTimeout(retireTimer)
+      }
     }
-    // frontIsA / backRef identity is derived; intentional deps are src + load gate.
+    // frontIsA / backRef are read from the render that changed `src`; do not depend on
+    // frontIsA or the post-swap re-run cancels the retire timer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, canLoad, loop, frontIsA])
+  }, [src, canLoad, loop])
 
   // Wire ended on whichever layer is currently front.
   useEffect(() => {
@@ -288,6 +313,9 @@ const CaseStudyBannerPlayer = forwardRef<
         playAudible(front)
         return
       }
+      // Freeze on the last frame while the next slide buffers — never play() here
+      // (play() seeks to 0 and flashes the opening frame before the dual-buffer swap).
+      front.pause()
       onEndedRef.current?.()
     }
 

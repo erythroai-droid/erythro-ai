@@ -1,7 +1,15 @@
 # Latest changes
 
-Обновлено: 2026-11-30 (Locale routes — Фаза 1)  
-Статус: Фаза 0 на проде; Фаза 1 сделана в ветке `feat/locale-routes-phase-1` (worktree `C:/dev/erythro-ai-locale-p1`), закоммичена и запушена, ждёт GitHub PR; флаг `LOCALE_ROUTES` выключен.
+Обновлено: 2026-11-30 (Merge main + case slider flash fix)  
+Статус: конфликты PR #479 сняты и запушены (`846c646`); PR mergeable; вспышка кадра = **PIT-183** (locale Phase 1 = PIT-182).
+
+## 0. Homepage — case slider flashes first frame on advance (2026-11-30)
+- **Баг:** ролик доходит до конца → ~1с первый кадр того же ролика → следующий баннер (PIT-183; номер сдвинут: PIT-182 занят locale Phase 1).
+- **Причина:** при смене `src` viewport-эффект вызывал `play()` на ещё видимом старом слое → seek в 0; плюс мгновенный `removeAttribute('src')` на кроссфейде.
+- **Сделано:** `play()` только если `frontSrcRef === src`; на `ended` — `pause()` и advance; выгрузка старого слоя через ~320ms (не трогать, если слой уже занят следующим). `CaseStudiesSection.tsx`, PIT-183.
+- **Merge:** `origin/main` влит в `feat/locale-routes-phase-0`; конфликты только в `NOW.md` / `PITFALLS.md`.
+- **Не проверено:** в браузере до конца (dev поднимался; проверка прервана).
+- **Следующий шаг:** push → PR #479 mergeable → Vercel site deploy → визуально досмотреть до `ended`.
 
 ## 0. Locale URL routing — Фаза 1 (2026-11-30, ветка `feat/locale-routes-phase-1` от `main`, worktree `C:/dev/erythro-ai-locale-p1`)
 - **Почему worktree:** в `C:/dev/erythro-ai` работает dev-сервер другой сессии и лежат незакоммиченные правки пользователя — перенос всего дерева там бы их задел.

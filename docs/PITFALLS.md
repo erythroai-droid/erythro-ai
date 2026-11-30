@@ -226,6 +226,21 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-183 — Home case slider flashes first frame before the next banner
+
+**Tags:** `home`, `video`, `slider`, `ended`
+**Seen:** 2026-11-30 — "Our works": after the last frame, the opening frame of the same clip shows ~1s, then the next banner.
+
+**Symptom:** Auto-advance (or any `src` change while the old clip is still front) briefly restarts the retiring video from t=0.
+
+**Cause:** Viewport `play()` effect depended on `src`. On `ended` → `go(1)` the new `src` re-ran the effect against the still-visible old layer and called `play()`, which seeks to the start. Immediate `removeAttribute('src')` on swap could also blank the fading-out layer mid-crossfade.
+
+**Fix:** Only `play()` when `frontSrcRef.current === src`; on `ended` (non-loop) `pause()` then advance; retire the old layer after the opacity transition (~320ms), and skip unload if that layer was already reattached.
+
+**Prevent:** Never restart a dual-buffer front solely because the target `src` prop changed — gate on the layer that actually holds that `src`.
+
+---
+
 ## PIT-182 — Moving `(frontend)` under `[locale]`: what silently breaks
 
 **Tags:** `i18n`, `routing`, `proxy`, `next16`, `isr`, `build`
