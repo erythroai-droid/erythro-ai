@@ -67,22 +67,24 @@ export async function generateMarkdownForRoute(
 ): Promise<{ markdown: string; status: number }> {
   const requested = (rawPath.split('?')[0] || '/').replace(/\/+$/, '') || '/'
   const { prefix, path: barePath } = parsePathLocale(requested)
-  const urlLocale = liveUrlLocale(requested)
-  if (urlLocale === null) {
+  const liveLocale = liveUrlLocale(requested)
+  if (liveLocale === null) {
     return {
       status: 404,
       markdown: generateNotFoundMarkdown(requested, resolveLocale(prefix)),
     }
   }
   const prefixedUrl = prefix != null && prefix !== DEFAULT_LOCALE
-  const locale = prefixedUrl ? resolveLocale(urlLocale) : resolveLocale(rawLocale)
+  const locale = prefixedUrl ? resolveLocale(liveLocale) : resolveLocale(rawLocale)
   const pathname = prefix ? barePath : requested
+  /** Language of the URL being described (canonical / language versions). */
+  const urlLocale: SupportedLocale = prefixedUrl ? locale : DEFAULT_LOCALE
 
   // 1. Home page
   if (pathname === '/' || pathname === '/home') {
     return {
       status: 200,
-      markdown: await generateHomeMarkdown(locale, prefixedUrl ? locale : DEFAULT_LOCALE),
+      markdown: await generateHomeMarkdown(locale, urlLocale),
     }
   }
 
@@ -90,7 +92,7 @@ export async function generateMarkdownForRoute(
   if (pathname === '/about') {
     return {
       status: 200,
-      markdown: await generateAboutMarkdown(locale),
+      markdown: await generateAboutMarkdown(locale, urlLocale),
     }
   }
 
@@ -98,7 +100,7 @@ export async function generateMarkdownForRoute(
   if (pathname === '/contacts') {
     return {
       status: 200,
-      markdown: await generateContactsMarkdown(locale),
+      markdown: await generateContactsMarkdown(locale, urlLocale),
     }
   }
 
@@ -168,7 +170,7 @@ export async function generateMarkdownForRoute(
   // 9. Legal pages
   if (pathname === '/privacy' || pathname === '/terms' || pathname === '/accessibility') {
     const pageId = pathname.slice(1) as LegalPageId
-    const md = await generateLegalMarkdown(pageId, locale)
+    const md = await generateLegalMarkdown(pageId, locale, urlLocale)
     if (md) return { status: 200, markdown: md }
     return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
   }
@@ -200,6 +202,25 @@ export async function generateMarkdownForRoute(
 /* ========================================================================= */
 
 /**
+ * Canonical URL of `path` in the URL language. EN keeps the historical form (`https://erythro.ai/`
+ * for the home page, `https://erythro.ai/about` otherwise).
+ */
+function markdownCanonical(path: string, urlLocale: SupportedLocale): string {
+  if (urlLocale === DEFAULT_LOCALE) return path === '/' ? `${SITE_URL}/` : `${SITE_URL}${path}`
+  return absoluteLocaleUrl(urlLocale, path, SITE_URL)
+}
+
+/** `- **Language versions:** …` while `path` is live in several languages, else `null`. */
+function markdownLanguageVersions(path: string): string | null {
+  const live = liveLocalesForPath(path)
+  if (live.length < 2) return null
+  const versions = live.map(
+    (code) => `[${LANGUAGE_NAMES[code]}](${markdownCanonical(path, code)})`,
+  )
+  return `- **Language versions:** ${versions.join(' · ')}`
+}
+
+/**
  * @param urlLocale language of the URL being described (`/ru` → `ru`). EN URL + `?locale=ru`
  *   stays `en` here: the canonical is still `/`.
  */
@@ -208,9 +229,8 @@ async function generateHomeMarkdown(
   urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string> {
   const content = await getCachedSiteContent()
-  const liveLocales = liveLocalesForPath('/')
-  const canonicalUrl =
-    urlLocale === DEFAULT_LOCALE ? `${SITE_URL}/` : absoluteLocaleUrl(urlLocale, '/', SITE_URL)
+  const canonicalUrl = markdownCanonical('/', urlLocale)
+  const languageVersions = markdownLanguageVersions('/')
 
   const lines: string[] = []
 
@@ -224,13 +244,7 @@ async function generateHomeMarkdown(
   lines.push(`> **${preHeading}** — ${subtext}`)
   lines.push('')
   lines.push(`- **Canonical URL:** ${canonicalUrl}`)
-  if (liveLocales.length > 1) {
-    const versions = liveLocales.map((code) => {
-      const href = code === DEFAULT_LOCALE ? `${SITE_URL}/` : absoluteLocaleUrl(code, '/', SITE_URL)
-      return `[${LANGUAGE_NAMES[code]}](${href})`
-    })
-    lines.push(`- **Language versions:** ${versions.join(' · ')}`)
-  }
+  if (languageVersions) lines.push(languageVersions)
   lines.push(`- **Official Site:** ${SITE_URL}`)
   lines.push(`- **Location:** Eilat, Israel`)
   lines.push(`- **Email:** ${content.siteSettings.email || 'order@erythro.ai'}`)
@@ -311,7 +325,10 @@ async function generateHomeMarkdown(
   return lines.join('\n').trim() + '\n'
 }
 
-async function generateAboutMarkdown(locale: SupportedLocale): Promise<string> {
+async function generateAboutMarkdown(
+  locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
+): Promise<string> {
   const content = await getCachedSiteContent()
   const title = tAbout(aboutPage.title, locale)
   const intro = tAbout(aboutPage.intro, locale)
@@ -327,7 +344,8 @@ async function generateAboutMarkdown(locale: SupportedLocale): Promise<string> {
     '',
     `> ${intro}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/about`,
+    `- **Canonical URL:** ${markdownCanonical('/about', urlLocale)}`,
+    ...[markdownLanguageVersions('/about')].filter((line): line is string => Boolean(line)),
     `- **Meta Description:** ${metaDesc}`,
     `- **Official Name:** Erythro.ai`,
     `- **Location:** Eilat, Israel`,
@@ -358,7 +376,10 @@ async function generateAboutMarkdown(locale: SupportedLocale): Promise<string> {
   return lines.join('\n').trim() + '\n'
 }
 
-async function generateContactsMarkdown(locale: SupportedLocale): Promise<string> {
+async function generateContactsMarkdown(
+  locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
+): Promise<string> {
   const content = await getCachedSiteContent()
   const title = tContacts(contactsPage.title, locale)
   const intro = tContacts(contactsPage.intro, locale)
@@ -369,7 +390,8 @@ async function generateContactsMarkdown(locale: SupportedLocale): Promise<string
     '',
     `> ${intro}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/contacts`,
+    `- **Canonical URL:** ${markdownCanonical('/contacts', urlLocale)}`,
+    ...[markdownLanguageVersions('/contacts')].filter((line): line is string => Boolean(line)),
     `- **Description:** ${metaDesc}`,
     '',
     `## Direct Contact Methods`,
@@ -737,6 +759,7 @@ async function generateServiceDetailMarkdown(
 async function generateLegalMarkdown(
   pageId: LegalPageId,
   locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string | null> {
   const page = await getCachedLegalPage(pageId)
   if (!page) return null
@@ -751,7 +774,8 @@ async function generateLegalMarkdown(
     '',
     `> ${metaDesc || intro}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/${page.slug}`,
+    `- **Canonical URL:** ${markdownCanonical(`/${page.slug}`, urlLocale)}`,
+    ...[markdownLanguageVersions(`/${page.slug}`)].filter((line): line is string => Boolean(line)),
     page.updatedAt ? `- **Effective Date:** ${page.updatedAt}` : '',
     '',
   ].filter(Boolean)

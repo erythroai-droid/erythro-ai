@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. Следующая — **Фаза 3** по команде.
+**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) написана и проверена локально 2026-12-01 в `feat/locale-routes-phase-3`, не смержена — §4 «Фаза 3 — как устроено».
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -345,10 +345,21 @@ src/app/(frontend)/[locale]/blog/...
 
 ### Фаза 3 — Статика: about, contacts, legal, accessibility
 
-- [ ] Префиксные версии; убрать `getRequestPrefs`/cookies для языка (ISR).
-- [ ] Metadata + hreflang + sitemap.
+- [x] Префиксные версии; язык из пути, без cookies (ISR).
+- [x] Metadata + hreflang + sitemap.
 
 **Риск:** низкий–средний.
+
+#### Фаза 3 — как устроено (2026-12-01, ветка `feat/locale-routes-phase-3`)
+
+- `LOCALIZED_SECTIONS` += `/about`, `/contacts`, `/privacy`, `/terms`, `/accessibility` → proxy пропускает `/ru|he/…`, sitemap (`withLocaleVersions`), hreflang, переключатель, `routeHref` / `LocaleLink` подхватывают их сами.
+- Страницы: EN как раньше (SSR `en` + `clientHydratePrefs`); RU/HE — `pathLocale` в `AboutClient` / `ContactsClient` / `LegalPageClient` → `useSitePrefs({ pathLocale })`, как главная. Юридические три страницы — общий `src/lib/legalPageRoute.tsx`.
+- Метаданные — `src/lib/localePageMetadata.ts`: title/description на языке URL, canonical на себя; hreflang и `og:locale`(+alternate) только если версий > 1 (флаг off → вывод как до фазы). `openGraph` всегда с картинками (PIT-079).
+- Ссылки на эти разделы внутри компонентов → `LocaleLink` / `useLocalePath`: privacy в cookie-баннере и в согласии форм (`ContactPrivacyConsent`), «Связаться» в `AboutBody` и `AuditBody`, заявление о доступности в `AccessibilityPanel`. Абсолютные ссылки LP (`mainSiteUrl`) не трогали — Фаза 6/7.
+- Markdown: `markdownCanonical` / `markdownLanguageVersions` — canonical и «Language versions» для home, about, contacts, legal.
+- `llms.txt`: в «Language versions» рядом с главной каждого языка — About и Contacts.
+- Переводы: RU/HE есть у всех пяти страниц (about/contacts — `aboutPage.ts` / `contactsPage.ts`, legal — CMS; проверено через markdown прода 2026-12-01).
+- Тесты: `tests/int/localeStaticPages.int.spec.ts`; обновлены `localeRoutes`, `localeLink` (`/contacts` больше не «неготовый» раздел).
 
 ### Фаза 4 — Services + portfolio
 

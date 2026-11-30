@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import LocaleLink from './LocaleLink'
 import { useSiteContent } from './SiteContentProvider'
 import Button from './Button'
 import {
@@ -120,9 +120,9 @@ export default function CookieConsent({ locale, theme, privacyHref = '/privacy' 
               {privacyLabel}
             </a>
           ) : (
-            <Link href={privacyHref} className={linkClass}>
+            <LocaleLink href={privacyHref} className={linkClass}>
               {privacyLabel}
-            </Link>
+            </LocaleLink>
           )}
         </p>
         <div className="flex shrink-0 items-center gap-2">

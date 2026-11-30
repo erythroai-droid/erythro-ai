@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
+import { useLocalePath } from '@/components/LocaleLink'
 import './accessibility.css'
 import {
   AccessibilityLabels,
@@ -257,6 +258,7 @@ export default function AccessibilityPanel({
   rtl = false,
   showPoweredBy = false,
 }: AccessibilityPanelProps) {
+  const localePath = useLocalePath()
   const titleId = useId()
   const closeBtnRef = useRef<HTMLButtonElement>(null)
   const prevFocusRef = useRef<HTMLElement | null>(null)
@@ -471,7 +473,7 @@ export default function AccessibilityPanel({
         <div className="a11y-footer">
           {t.statementLink && (
             <a
-              href="/accessibility"
+              href={localePath('/accessibility')}
               className="a11y-statement-link"
               onClick={onClose}
               tabIndex={isOpen ? 0 : -1}

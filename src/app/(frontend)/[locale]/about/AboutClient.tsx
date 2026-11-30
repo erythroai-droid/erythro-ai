@@ -19,6 +19,8 @@ interface AboutClientProps {
   initialTheme?: 'light' | 'dark'
   /** ISR pages: hydrate locale/theme from storage after mount (no SSR cookies). */
   clientHydratePrefs?: boolean
+  /** `/ru/…`, `/he/…` (LOCALE_ROUTES): SSR + UI in the URL language, never overridden. */
+  pathLocale?: 'ru' | 'he'
   content: SiteContent
 }
 
@@ -26,6 +28,7 @@ export default function AboutClient({
   initialLocale,
   initialTheme,
   clientHydratePrefs,
+  pathLocale,
   content,
 }: AboutClientProps) {
   const a11yTranslations = content.accessibility
@@ -33,7 +36,11 @@ export default function AboutClient({
     initialLocale,
     'dark',
     initialTheme,
-    clientHydratePrefs ? { clientHydratePrefs: true } : undefined,
+    pathLocale
+      ? { pathLocale }
+      : clientHydratePrefs
+        ? { clientHydratePrefs: true }
+        : undefined,
   )
   const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false)
 

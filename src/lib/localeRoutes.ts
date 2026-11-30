@@ -74,9 +74,17 @@ export function routableLocales(env?: EnvLike): SiteLocale[] {
 /**
  * Sections whose RU/HE versions are ready (SSR in the URL language, metadata, links).
  * `/` = home page only (exact). Any other entry matches itself and its sub-paths.
- * Phase 1: home only. Add sections as their phases ship (plan §4).
+ * Phase 1: home. Phase 3: about, contacts, legal (privacy / terms / accessibility).
+ * Add sections as their phases ship (plan §4).
  */
-export const LOCALIZED_SECTIONS: readonly string[] = ['/']
+export const LOCALIZED_SECTIONS: readonly string[] = [
+  '/',
+  '/about',
+  '/contacts',
+  '/privacy',
+  '/terms',
+  '/accessibility',
+]
 
 export function isLocalizedSection(
   path: string,

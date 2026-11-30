@@ -67,14 +67,19 @@ describe('flag helpers', () => {
   })
 })
 
-describe('section readiness (Phase 1: home only)', () => {
-  it('home is ready; inner sections are not', () => {
+describe('section readiness (Phase 1: home, Phase 3: about / contacts / legal)', () => {
+  it('home and the static pages are ready; other sections are not', () => {
     expect(isLocalizedSection('/')).toBe(true)
     expect(isLocalizedSection('/ru')).toBe(true)
     expect(isLocalizedSection('/#cases')).toBe(true)
     expect(isLocalizedSection('/?utm_source=x')).toBe(true)
+    for (const path of ['/about', '/contacts', '/privacy', '/terms', '/accessibility', '/he/privacy']) {
+      expect(isLocalizedSection(path)).toBe(true)
+    }
     expect(isLocalizedSection('/audit')).toBe(false)
     expect(isLocalizedSection('/he/blog/x')).toBe(false)
+    expect(isLocalizedSection('/services/development')).toBe(false)
+    expect(isLocalizedSection('/abouts')).toBe(false)
   })
 
   it('matches custom sections on whole segments', () => {
