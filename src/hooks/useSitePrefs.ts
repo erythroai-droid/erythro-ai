@@ -13,6 +13,7 @@ import {
   resolveClientLocale,
   type SiteTheme,
 } from '@/lib/sitePrefs'
+import { localeSwitchTarget } from '@/lib/localeRoutes'
 
 /**
  * Mirror layout.tsx font wiring on client locale switches.
@@ -43,6 +44,12 @@ export type UseSitePrefsOptions = {
    * `setLocale`. Theme may still hydrate from storage.
    */
   lockedLocale?: string
+  /**
+   * Locale from the URL prefix (`/ru`, `/he` — LOCALE_ROUTES). SSR already rendered it, so
+   * cookie / browser never override it; it is persisted so EN URLs follow the same language.
+   * `setLocale` still works: it navigates to the URL of the chosen locale.
+   */
+  pathLocale?: string
 }
 
 /**
@@ -63,7 +70,11 @@ export function useSitePrefs(
   const clientHydratePrefs = options?.clientHydratePrefs === true
   const lockedLocale =
     options?.lockedLocale && isSiteLocale(options.lockedLocale) ? options.lockedLocale : null
-  const [locale, setLocaleState] = useState(lockedLocale ?? initialLocale)
+  const pathLocale =
+    !lockedLocale && options?.pathLocale && isSiteLocale(options.pathLocale)
+      ? options.pathLocale
+      : null
+  const [locale, setLocaleState] = useState(lockedLocale ?? pathLocale ?? initialLocale)
   const [theme, setThemeState] = useState<SiteTheme>(initialTheme ?? defaultTheme)
 
   // useLayoutEffect: apply stored / browser locale before paint to cut CLS from
@@ -76,6 +87,16 @@ export function useSitePrefs(
       const storedTheme = readStoredTheme()
       if (storedTheme) setThemeState(storedTheme)
       else if (!initialTheme) persistTheme(defaultTheme)
+      return
+    }
+
+    if (pathLocale) {
+      const storedTheme = readStoredTheme()
+      if (storedTheme) setThemeState(storedTheme)
+      else persistTheme(defaultTheme)
+      applyDocumentLocale(pathLocale)
+      setLocaleState(pathLocale)
+      persistLocale(pathLocale)
       return
     }
 
@@ -105,10 +126,10 @@ export function useSitePrefs(
       setLocaleState(resolved)
       persistLocale(resolved)
     }
-  }, [clientHydratePrefs, initialLocale, defaultTheme, lockedLocale, initialTheme])
+  }, [clientHydratePrefs, initialLocale, defaultTheme, lockedLocale, pathLocale, initialTheme])
 
   useEffect(() => {
-    if (lockedLocale || clientHydratePrefs) return
+    if (lockedLocale || pathLocale || clientHydratePrefs) return
 
     if (initialTheme) {
       persistTheme(initialTheme)
@@ -117,7 +138,7 @@ export function useSitePrefs(
       if (stored) setThemeState(stored)
       else persistTheme(defaultTheme)
     }
-  }, [clientHydratePrefs, initialTheme, defaultTheme, lockedLocale])
+  }, [clientHydratePrefs, initialTheme, defaultTheme, lockedLocale, pathLocale])
 
   useEffect(() => {
     const root = document.documentElement
@@ -132,6 +153,17 @@ export function useSitePrefs(
   const setLocale = (next: string) => {
     if (lockedLocale) return
     if (!isSiteLocale(next)) return
+    // Locale URLs (LOCALE_ROUTES): go to the page's URL in that language when one exists
+    // (`/` ↔ `/ru` ↔ `/he`). Flag off / section not ready → null → switch in place as before.
+    const target = localeSwitchTarget(window.location.pathname, next)
+    if (target) {
+      persistLocale(next)
+      window.dispatchEvent(new Event('erythro:nav-start'))
+      // Full load on purpose: a different `[locale]` root param re-renders the root layout anyway.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`${target}${window.location.search}${window.location.hash}`)
+      return
+    }
     // Apply dir/lang/fonts before React re-renders motion/layout-sensitive UI.
     applyDocumentLocale(next)
     setLocaleState(next)

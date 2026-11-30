@@ -1,4 +1,5 @@
 import { getSectionElement } from '@/lib/domSection'
+import { routeHrefForPathname } from '@/lib/localeRoutes'
 
 /** Opens the site contact modal instead of navigating. */
 export const CONTACT_MODAL_HREF = '#contact-modal'
@@ -75,6 +76,7 @@ export function navigateCtaHref(
   }
 
   signalNavStart()
-  window.location.assign(normalizeCtaHref(raw))
+  // Same URL language when that URL is live (`/#x` → `/ru#x` on /ru); otherwise EN as before.
+  window.location.assign(routeHrefForPathname(window.location.pathname, normalizeCtaHref(raw)))
   return true
 }

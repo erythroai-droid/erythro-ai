@@ -1,6 +1,8 @@
 import { getSectionElement } from '@/lib/domSection'
 import { loadGsapAfterLcp } from '@/lib/gsapAfterLcp'
 import { skipLetsTalkSettle } from '@/lib/letsTalkScroll'
+import { stripLocalePrefix } from '@/lib/localePath'
+import { routeHrefForPathname } from '@/lib/localeRoutes'
 
 const PIN_IDS: Record<string, string> = {
   'ai-audit': 'ai-audit-pin',
@@ -14,9 +16,14 @@ type PinScrollTrigger = {
   refresh: () => void
 }
 
+/** `/`, and the RU/HE homes `/ru`, `/he` (LOCALE_ROUTES). */
 function onHomePage(): boolean {
-  const path = window.location.pathname
-  return path === '/' || path === ''
+  return stripLocalePrefix(window.location.pathname || '/') === '/'
+}
+
+/** `/#id` in the language of the current URL (`/ru#id` on `/ru` when that URL is live). */
+function homeSectionHref(sectionId: string): string {
+  return routeHrefForPathname(window.location.pathname, `/#${sectionId}`)
 }
 
 function scrollIntoSection(sectionId: string, behavior: ScrollBehavior): void {
@@ -58,11 +65,11 @@ export function scrollToHomeSection(
 
   if (!onHomePage()) {
     window.dispatchEvent(new Event('erythro:nav-start'))
-    window.location.assign(`/#${sectionId}`)
+    window.location.assign(homeSectionHref(sectionId))
     return
   }
 
-  history.replaceState(null, '', `/#${sectionId}`)
+  history.replaceState(null, '', homeSectionHref(sectionId))
 
   const pinId = PIN_IDS[sectionId]
   if (pinId) {

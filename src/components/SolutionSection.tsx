@@ -11,6 +11,7 @@ import { isContactModalHref, navigateCtaHref } from '@/lib/ctaNav'
 import StylizedSectionTitle from './StylizedSectionTitle'
 import BidiText from './BidiText'
 import { loadGsapAfterLcp } from '@/lib/gsapAfterLcp'
+import { routeHrefForPathname } from '@/lib/localeRoutes'
 
 interface SolutionSectionProps {
   locale: string
@@ -87,7 +88,7 @@ function SolutionCard({
       return
     }
     if (href.startsWith('/') && !href.startsWith('//')) {
-      router.push(href)
+      router.push(routeHrefForPathname(window.location.pathname, href))
       return
     }
     navigateCtaHref(href, { openContact: () => openContact('order') })

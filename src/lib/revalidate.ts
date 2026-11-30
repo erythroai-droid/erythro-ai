@@ -57,6 +57,9 @@ export const revalidateOnDelete: CollectionAfterDeleteHook = ({ doc }) => {
 function revalidateBlog(): void {
   try {
     revalidateTag(BLOG_CONTENT_TAG, { expire: 0 })
+    // Blog pages live under `(frontend)/[locale]/blog` (EN URLs are rewritten to /en/…):
+    // the route pattern covers every locale. `/blog` keeps covering /blog/rss.xml.
+    revalidatePath('/[locale]/blog', 'layout')
     revalidatePath('/blog', 'layout')
     revalidatePath('/sitemap.xml')
   } catch (err) {

@@ -9,7 +9,7 @@ import { isAuditLpLocale, LP_LOCALE_HEADER, type AuditLpLocale } from '@/lib/aud
 import { LOCALE_BOOTSTRAP_SCRIPT, THEME_BOOTSTRAP_SCRIPT } from '@/lib/sitePrefs'
 import { SPLASH_SKIP_BOOTSTRAP_SCRIPT } from '@/lib/splash'
 import { DEFAULT_OG_IMAGE } from '@/lib/ogImages'
-import '../(frontend)/styles.css'
+import '../(frontend)/[locale]/styles.css'
 
 /**
  * Separate root layout for ads / AI-audit LPs so SSR can emit the locked

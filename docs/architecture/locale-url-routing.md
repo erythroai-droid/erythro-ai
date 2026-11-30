@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фаза 0 выполнена 2026-11-29 (ветка `feat/locale-routes-phase-0`, прод не меняет) — итоги spike в §4 «Фаза 0 — результат». Следующая — **Фаза 1** по команде.
+**Статус:** Фаза 0 — на проде (PR #475, прод не меняет). Фаза 1 сделана 2026-11-30 в ветке `feat/locale-routes-phase-1` (worktree `c:deverythro-ai-locale-p1`), флаг выключен → поведение прода не меняется, кроме `/en/…` 404 → 308. Итоги — §4 «Фаза 1 — результат». Следующая — **Фаза 2** по команде.
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -253,15 +253,57 @@ src/app/(frontend)/[locale]/blog/...
 
 ### Фаза 1 — Перенос под `[locale]` + home + навигация
 
-- [ ] Перенести `(frontend)` под `(frontend)/[locale]` (EN через rewrite; URL не меняются).
-- [ ] Root layout: SSR `lang`, `dir`, font vars по `params.locale`; bootstrap-скрипт не перебивает path-locale.
-- [ ] Home `/ru`, `/he`: контент по локали, `generateMetadata` (title/description/OG) + `alternates`.
-- [ ] Navbar / mobile menu / Footer / CTA / ScrollSideButton → `LocaleLink`.
-- [ ] Переключатель языка → навигация по URL.
-- [ ] `/en/*` → 308; `/ru/` → 308 `/ru`.
+- [x] Перенести `(frontend)` под `(frontend)/[locale]` (`git mv`; EN через rewrite; URL не меняются). Снаружи остался только `(frontend)/blog/rss.xml` (путь с точкой proxy не видит).
+- [x] Root layout: SSR `lang`, `dir` по `params.locale` (font vars — все, как раньше: useSitePrefs переключает их сам); bootstrap-скрипт на `/ru|he` берёт язык из пути и сохраняет в cookie.
+- [x] Home `/ru`, `/he`: SSR на языке URL (`HomeClient pathLocale`), title/description/OG из layout по локали, canonical на себя + hreflang (только когда флаг включён).
+- [x] Navbar (меню + логотип + якоря) / Footer / CTA (`ctaNav`, SolutionSection) / скролл к секциям / логотип-заставка → `routeHref*` / `useLocalePath`. ScrollSideButton не трогали — он только скроллит, ссылок нет.
+- [x] Переключатель языка → навигация по URL (`localeSwitchTarget` в `useSitePrefs.setLocale`); без живого URL — переключение на месте, как раньше.
+- [x] `/en/*` → 308; `/ru/` → 308 `/ru` (делает Next, `trailingSlash:false`).
 
 **Smoke:** `/` EN HTML без cookie; `/ru` RU; `/he` HE + `dir=rtl`; переключатель меняет path; клики из меню на `/he` остаются в `/he`; `/audit?utm_campaign=…` → LP как раньше; Payload `/admin` работает.  
 **Риск:** средний–высокий (перенос всего дерева, layout fonts, hero CLS — PIT-057).
+
+#### Фаза 1 — результат (2026-11-30)
+
+**Как устроено (код):**
+
+- `src/lib/localeRoutes.ts` — флаг `LOCALE_ROUTES` **вшивается при сборке** (`next.config.ts` → `NEXT_PUBLIC_LOCALE_ROUTES`, проверено: в бандле proxy стоит литерал); `LOCALIZED_SECTIONS = ['/']` — готовые разделы; `routeHref` (ссылка: префикс только если URL живой, иначе EN), `localeSwitchTarget` (переключатель), `localeProxyDecision` (proxy), `NON_LOCALE_ROOT_SEGMENTS` (что не переписывать), `localeRevalidationPaths`.
+- `src/lib/routeLocale.ts` — `requireRouteLocale(params, section)` в **каждой** странице под `[locale]` (404 для мусорных значений и неготовых разделов); `localeStaticParams()` в layout (EN + включённые локали).
+- Proxy: EN → `rewrite /en/…`; `/en/…` → 308; `/ru|he/…` — `pass`, если флаг + раздел готов, иначе rewrite на `/en/__locale-route-unavailable` (404 как раньше).
+- Язык ссылок = язык **URL**, не UI. На EN-адресах всё как прежде (UI-язык из cookie/браузера). На `/ru`, `/he` ссылки на главную остаются в префиксе, на остальные разделы — EN-URL, язык подхватывает cookie.
+- Ревалидация: `revalidatePath('/[locale]/blog', 'layout')` (старый `/blog` не совпадает с маршрутом), `/api/revalidate?path=` бьёт все варианты `/en|ru|he`.
+
+**Проверено:**
+
+| Проверка | Результат |
+|---|---|
+| unit (как CI, без БД) | 40 файлов / 349 тестов ✓ (новые: `localeRoutes`, `localeProxy`, `localeLink`, `localeClientPaths`, `cssImports`) |
+| API (read-only прод-БД, как CI) | 3/3 ✓ |
+| `tsc` | 0 новых ошибок (88 = 88, сверка с чистым `main`) |
+| ESLint изменённых файлов | новых ошибок нет (3 ошибки — старые, те же строки в `main`) |
+| `next build`, флаг off | ✓; тот же набор страниц (22 ○ → 22 ● `/en/…`, revalidate 1h), ƒ-маршруты те же |
+| флаг off vs **прод** (22 URL, без cookie) | идентично: статус, `<html lang dir>`, title, canonical, hreflang, robots, og, JSON-LD, H1, splash-плашка; sitemap/robots/rss совпадают. Единственное отличие — `/en/audit` 404 → 308 `/audit` |
+| кэш | `/`, `/audit`, `/portfolio/ember`, `/services/development` — `HIT`, `s-maxage=3600` |
+| LP-хосты (`ai-audit-*`, `leak-*`) | 200, `lang`/`dir`/lock как раньше, стили на месте |
+| флаг off: переключатель на `/` | на месте: URL `/`, `lang=ru`, cookie `ru` (как сейчас на проде) |
+| `next build`, флаг `ru,he` | ✓; `● /ru`, `● /he` (+ пререндеры 404 для неготовых разделов) |
+| флаг on: `/ru`, `/he` | 200 HIT; `lang="ru"` / `lang="he" dir="rtl"`; текст на языке URL; canonical на себя; hreflang en/ru/he/x-default; `og:locale he_IL` |
+| флаг on: `/ru/audit`, `/he/blog`, `/ru/api/x` | 404 |
+| мусор с точкой (`/wp-login.php`, `/x.y/audit`) | 404 (без guard было бы 200) |
+| `/he` при cookie `ru` | язык из пути (he/rtl), cookie → `he`; ошибок гидратации нет |
+| переключатель `/he`→RU→EN, `/`→HE | `/ru` → `/` → `/he`; cookie и `lang` следуют |
+| `/ru` → меню «Аудит» | `/audit` (EN-URL) по-русски |
+
+**Не проверено:** анимации заставки и переходов глазами (панель браузера была скрыта — `requestAnimationFrame` стоит; на проде в том же окне то же самое), мобильные ширины визуально, реальные устройства, Vercel-сборка (`build` там ещё делает `payload migrate`).
+
+**Наблюдения сборки:** `next build` иногда завершается `SecurityFatalError` (уведомление CLI о версии Next) — повтор проходит. В одной локальной сборке пререндер `/accessibility` взял статический фолбэк: Supabase `remaining connection slots` (15 воркеров + параллельно работающий dev-сервер); в повторных сборках не повторилось, ISR обновит за час.
+
+**Правила для следующих фаз (обязательно):**
+
+1. Раздел становится RU/HE так: страница SSR'ит язык из `params` (без cookie) → metadata/hreflang → добавить путь в `LOCALIZED_SECTIONS` → тесты. Пока раздел не в списке, `/ru/{раздел}` — 404, ссылки ведут на EN.
+2. Любая проверка `pathname` — только через `stripLocalePrefix` (SSR видит `/en/…`).
+3. Новый маршрут вне `[locale]` → в `NON_LOCALE_ROOT_SEGMENTS` (тест-инвентаризация `localeProxy.int.spec.ts` упадёт, если забыть).
+4. Флаг меняется только вместе с редеплоем.
 
 ### Фаза 2 — SEO-сигналы (home)
 

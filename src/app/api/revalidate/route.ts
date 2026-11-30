@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { revalidateTag, revalidatePath } from 'next/cache'
 import { SITE_CONTENT_TAG } from '@/lib/revalidate'
+import { localeRevalidationPaths } from '@/lib/localeRoutes'
 
 /**
  * Manual cache-busting endpoint (kept as a fallback). Content edits in the
@@ -18,7 +19,8 @@ export async function POST(request: NextRequest) {
 
   try {
     revalidateTag(SITE_CONTENT_TAG, { expire: 0 })
-    if (path) revalidatePath(path)
+    // Public `/audit` is rendered as `/en/audit` (proxy rewrite) — bust every locale variant.
+    if (path) for (const p of localeRevalidationPaths(path)) revalidatePath(p)
     return NextResponse.json({ revalidated: true, tag: SITE_CONTENT_TAG, now: Date.now() })
   } catch {
     return NextResponse.json({ message: 'Error revalidating' }, { status: 500 })

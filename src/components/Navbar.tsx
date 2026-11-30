@@ -8,6 +8,8 @@ import { useSiteContent } from './SiteContentProvider'
 import { navigateHomeWithFullSplash } from '@/lib/splash'
 import { getSectionElement } from '@/lib/domSection'
 import { scrollToLetsTalk } from '@/lib/letsTalkScroll'
+import { useLocalePath } from './LocaleLink'
+import { routeHrefForPathname } from '@/lib/localeRoutes'
 
 interface NavbarProps {
   currentLocale: string
@@ -265,6 +267,8 @@ export default function Navbar({
   const [openSubmenuKey, setOpenSubmenuKey] = useState<string | null>(null)
 
   const t = (field: Record<string, string>) => field[currentLocale] || field['en']
+  /** Keep links in the URL language when that URL is live (`/` → `/ru` on /ru), else EN. */
+  const lp = useLocalePath()
 
   const logoAlt =
     currentLocale === 'ru'
@@ -297,7 +301,7 @@ export default function Navbar({
       // On inner pages, hash targets live on the home page.
       if (forceBurger) {
         window.dispatchEvent(new Event('erythro:nav-start'))
-        window.location.href = `/${href}`
+        window.location.href = routeHrefForPathname(window.location.pathname, `/${href}`)
         setMobileOpen(false)
         return
       }
@@ -364,7 +368,7 @@ export default function Navbar({
         }`}
       >
           <a
-            href={homeHref || '/'}
+            href={homeHref || lp('/')}
             aria-label={logoAlt}
             onClick={(e) => {
               setMobileOpen(false)
@@ -556,7 +560,7 @@ export default function Navbar({
                             return (
                               <li key={`${itemHref}-${childHref}`}>
                                 <a
-                                  href={childHref}
+                                  href={lp(childHref)}
                                   onClick={(e) => {
                                     handleNavClick(e, childHref)
                                     setMobileOpen(false)
@@ -577,7 +581,7 @@ export default function Navbar({
                 return (
                   <li key={itemHref}>
                     <a
-                      href={itemHref}
+                      href={lp(itemHref)}
                       onClick={(e) => handleNavClick(e, itemHref)}
                       className="group relative flex flex-col items-start gap-1.5 ps-5 text-start"
                     >

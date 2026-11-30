@@ -226,6 +226,24 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-182 — Moving `(frontend)` under `[locale]`: what silently breaks
+
+**Tags:** `i18n`, `routing`, `proxy`, `next16`, `isr`, `build`
+**Seen:** 2026-11-30 — locale routes Phase 1 (`docs/architecture/locale-url-routing.md`), caught locally before merge.
+
+**Symptoms (each one found while moving the tree):**
+1. `next build` → `Module not found: Can't resolve '../(frontend)/styles.css'` in `(audit-lp)/layout.tsx` — the ads/AI-audit LPs import the main stylesheet by relative path. `tsc` and `grep "from '…(frontend)"` did not see it (side-effect import, no `from`).
+2. `notFound()` or `dynamicParams = false` in the `[locale]` **root** layout → `/xx/…` answers **500** (`Internal: NoFallbackError`): there is no 404 boundary above a root layout.
+3. Paths with a dot skip the proxy matcher (`/wp-login.php`, `/x.y/audit`) and land in `[locale] = 'x.y'` → without a guard they render the home / section page with **200**.
+4. Pathname logic stops agreeing between SSR and the browser: the page is prerendered as `/en/audit` (proxy rewrite) while the client sees `/audit`. `path === '/audit'` / `path === '/'` checks (splash skip, home-section scroll) flip → orphaned splash plate (PIT-126) and `/#id` scroll jumping off `/ru`.
+5. `revalidatePath('/blog', 'layout')` no longer matches the rendered route `/[locale]/blog`; `/api/revalidate?path=/audit` misses `/en/audit`.
+
+**Fix:** (1) import `../(frontend)/[locale]/styles.css` + test `tests/int/cssImports.int.spec.ts` (every relative `.css` import must exist). (2) Root layout never 404s: unknown value renders as `en`; every page calls `requireRouteLocale(params, section)` (`src/lib/routeLocale.ts`) → `[locale]/not-found.tsx`. (3) same guard. (4) `stripLocalePrefix()` before every path comparison (`splash.ts`, bootstrap scripts, `homeSectionScroll.ts`); links/navigation via `routeHref*` (`src/lib/localeRoutes.ts`). (5) `revalidatePath('/[locale]/blog', 'layout')` + `localeRevalidationPaths()` in `/api/revalidate`.
+
+**Prevent:** After any move of route folders: grep for the old folder name in **all** files (`.css` side-effect imports, configs), run `next build` (not only `tsc`), and keep `tests/int/localeProxy.int.spec.ts` (route inventory vs proxy exclusions) green. Any new pathname check must go through `stripLocalePrefix`.
+
+---
+
 ## PIT-180 — Home case slider: poster hangs after reload, slides start only after an arrow click
 
 **Tags:** `home`, `video`, `slider`, `react-effects`
