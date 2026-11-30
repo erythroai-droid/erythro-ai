@@ -9,6 +9,8 @@ import { openConsentSettings } from '@/lib/privacyConsent'
 import PurchaseTermsNotice from './PurchaseTermsNotice'
 import Button from './Button'
 import { loadGsapAfterLcp } from '@/lib/gsapAfterLcp'
+import { useLocalePath } from './LocaleLink'
+import { routeHrefForPathname } from '@/lib/localeRoutes'
 
 interface FooterSectionProps {
   locale: string
@@ -94,6 +96,8 @@ export default function FooterSection({ locale, pinSpacer = true, animate = true
   const site = content.siteSettings
   const { open: openContact } = useContactModal()
   const t = (field?: Record<string, string> | null) => field?.[locale] || field?.en || ''
+  /** Keep links in the URL language when that URL is live (`/` → `/ru` on /ru), else EN. */
+  const lp = useLocalePath()
   const cookieSettingsLabel =
     t(cookieConsent.manage) ||
     (locale === 'ru' ? 'Настройки Cookie' : locale === 'he' ? 'הגדרות Cookie' : 'Cookie Settings')
@@ -136,7 +140,7 @@ export default function FooterSection({ locale, pinSpacer = true, animate = true
         return
       }
       window.dispatchEvent(new Event('erythro:nav-start'))
-      window.location.href = `/${href}`
+      window.location.href = routeHrefForPathname(window.location.pathname, `/${href}`)
     }
   }
 
@@ -461,7 +465,7 @@ export default function FooterSection({ locale, pinSpacer = true, animate = true
               {translations.companyLinks.map((link) => (
                 <FooterLinkItem
                   key={link.href}
-                  href={link.href}
+                  href={lp(link.href)}
                   onClick={(e) => handleNavClick(e, link.href)}
                 >
                   {t(link.label)}
@@ -513,7 +517,7 @@ export default function FooterSection({ locale, pinSpacer = true, animate = true
               {translations.legalLinks.map((link) => (
                 <a
                   key={link.id}
-                  href={link.href}
+                  href={lp(link.href)}
                   className="text-xs uppercase leading-[1.5] text-white transition-colors duration-300 hover:text-gold-500 active:text-gold-500"
                 >
                   {t(link.label)}

@@ -1,22 +1,32 @@
 /**
- * Rollout switch for prefixed locale routes (`/ru/…`, `/he/…`).
+ * Rollout switch + routing rules for prefixed locale routes (`/ru/…`, `/he/…`).
+ * Plan: docs/architecture/locale-url-routing.md (§3.1, §3.11).
  *
  * Env `LOCALE_ROUTES` — comma/space separated prefixed locales, e.g. `ru,he` or `he`.
- * Empty / unset / anything unknown = off: `/ru`, `/he` keep 404-ing, sitemap and hreflang
- * do not list them. EN paths never depend on this flag. Rollback = clear the env + redeploy.
+ * Empty / unset / unknown = off: `/ru`, `/he` keep 404-ing, nothing links to them.
+ * EN paths never depend on this flag. Rollback = clear the env + redeploy.
  *
- * Server-side only by intent (proxy, layouts, sitemap). Not `NEXT_PUBLIC_*`: client code
- * learns the current locale from the URL, which can only be prefixed when the flag allows it.
+ * The value is baked in at BUILD time: `next.config.ts` maps `LOCALE_ROUTES` to
+ * `NEXT_PUBLIC_LOCALE_ROUTES`, which Next inlines into the proxy, server and client bundles.
+ * So proxy, SSG output (hreflang, static params) and the language switcher always agree;
+ * changing the flag needs a redeploy (spike finding, Phase 0).
+ *
+ * Isomorphic: no Next imports, safe in proxy / server / client / tests.
  */
 import {
   DEFAULT_LOCALE,
   PREFIXED_LOCALES,
+  isLocalizablePath,
   isPrefixedLocale,
+  localePath,
+  parsePathLocale,
+  stripLocalePrefix,
   type PrefixedLocale,
   type SiteLocale,
 } from '@/lib/localePath'
 
 export const LOCALE_ROUTES_ENV = 'LOCALE_ROUTES'
+export const LOCALE_ROUTES_PUBLIC_ENV = 'NEXT_PUBLIC_LOCALE_ROUTES'
 
 type EnvLike = Record<string, string | undefined>
 
@@ -32,22 +42,182 @@ export function parseLocaleRoutes(raw: string | null | undefined): PrefixedLocal
   return PREFIXED_LOCALES.filter((locale) => wanted.has(locale))
 }
 
-/** Prefixed locales switched on for this deployment. Default: none. */
-export function enabledLocaleRoutes(env: EnvLike = process.env): PrefixedLocale[] {
-  return parseLocaleRoutes(env[LOCALE_ROUTES_ENV])
+/**
+ * Build-time flag value. Literal `process.env.NEXT_PUBLIC_…` access on purpose — Next only
+ * inlines literal references (dynamic `process.env[name]` stays empty in the browser).
+ */
+function bakedLocaleRoutes(): string | undefined {
+  return process.env.NEXT_PUBLIC_LOCALE_ROUTES
+}
+
+/**
+ * Prefixed locales switched on for this deployment. Default: none.
+ * Pass `env` only in tests / scripts (reads `LOCALE_ROUTES`, then the public mirror).
+ */
+export function enabledLocaleRoutes(env?: EnvLike): PrefixedLocale[] {
+  if (env) return parseLocaleRoutes(env[LOCALE_ROUTES_ENV] ?? env[LOCALE_ROUTES_PUBLIC_ENV])
+  return parseLocaleRoutes(bakedLocaleRoutes())
 }
 
 /** EN is always routable; RU/HE only when listed in `LOCALE_ROUTES`. */
-export function isLocaleRouteEnabled(
-  locale: string | null | undefined,
-  env: EnvLike = process.env,
-): boolean {
+export function isLocaleRouteEnabled(locale: string | null | undefined, env?: EnvLike): boolean {
   if (locale === DEFAULT_LOCALE) return true
   if (!isPrefixedLocale(locale)) return false
   return enabledLocaleRoutes(env).includes(locale)
 }
 
-/** Locales that have live URLs right now: `['en', …enabled]`. Use for sitemap / hreflang. */
-export function routableLocales(env: EnvLike = process.env): SiteLocale[] {
+/** Locales that have live URLs right now: `['en', …enabled]`. */
+export function routableLocales(env?: EnvLike): SiteLocale[] {
   return [DEFAULT_LOCALE, ...enabledLocaleRoutes(env)]
+}
+
+/**
+ * Sections whose RU/HE versions are ready (SSR in the URL language, metadata, links).
+ * `/` = home page only (exact). Any other entry matches itself and its sub-paths.
+ * Phase 1: home only. Add sections as their phases ship (plan §4).
+ */
+export const LOCALIZED_SECTIONS: readonly string[] = ['/']
+
+export function isLocalizedSection(
+  path: string,
+  sections: readonly string[] = LOCALIZED_SECTIONS,
+): boolean {
+  const bare = stripLocalePrefix(path.split(/[?#]/)[0] || '/')
+  return sections.some((section) =>
+    section === '/' ? bare === '/' : bare === section || bare.startsWith(`${section}/`),
+  )
+}
+
+/** True when `/{locale}{path}` is a live URL (flag on for the locale + section ready). */
+export function hasLocaleRoute(
+  locale: string | null | undefined,
+  path: string,
+  env?: EnvLike,
+  sections: readonly string[] = LOCALIZED_SECTIONS,
+): boolean {
+  if (locale === DEFAULT_LOCALE) return true
+  return isLocaleRouteEnabled(locale, env) && isLocalizedSection(path, sections)
+}
+
+/**
+ * Link target for a reader on a `locale` page: prefixed when that URL is live, otherwise the
+ * EN (unprefixed) URL — the UI language then follows the locale cookie as before.
+ * Non-site hrefs (external, `/api`, files, `#…`) pass through unchanged.
+ */
+export function routeHref(
+  locale: SiteLocale,
+  href: string,
+  env?: EnvLike,
+  sections: readonly string[] = LOCALIZED_SECTIONS,
+): string {
+  if (!isLocalizablePath(href)) return href
+  const target = hasLocaleRoute(locale, href, env, sections) ? locale : DEFAULT_LOCALE
+  return localePath(target, href)
+}
+
+/** `routeHref` for the locale of the URL the reader is on (`/he/…` → he, else en). */
+export function routeHrefForPathname(
+  pathname: string,
+  href: string,
+  env?: EnvLike,
+  sections: readonly string[] = LOCALIZED_SECTIONS,
+): string {
+  return routeHref(parsePathLocale(pathname).locale, href, env, sections)
+}
+
+/**
+ * Language switcher: URL to navigate to when the reader picks `next` on `pathname`,
+ * or `null` when the URL stays the same (switch UI language in place, as today).
+ */
+export function localeSwitchTarget(
+  pathname: string,
+  next: SiteLocale,
+  env?: EnvLike,
+  sections: readonly string[] = LOCALIZED_SECTIONS,
+): string | null {
+  const { locale: current, path } = parsePathLocale(pathname)
+  const currentUrl = localePath(current, path)
+  const targetUrl = hasLocaleRoute(next, path, env, sections)
+    ? localePath(next, path)
+    : localePath(DEFAULT_LOCALE, path)
+  return targetUrl === currentUrl ? null : targetUrl
+}
+
+/**
+ * First path segments that are NOT part of the `(frontend)/[locale]` tree and must never be
+ * rewritten to `/en/…`. Keep in sync with `src/app` (guarded by tests/int/localeProxy).
+ * Segments starting with `_` or `.` (`/_next`, `/_vercel`, `/__nextjs_*`, `/.well-known`) are
+ * skipped as well.
+ */
+export const NON_LOCALE_ROOT_SEGMENTS = [
+  'api',
+  'admin',
+  'lp',
+  'my-route',
+  'openapi.json',
+  'robots.txt',
+  'sitemap.xml',
+  'llms.txt',
+  'favicon.ico',
+] as const
+
+/** Paths inside the frontend tree that live outside `[locale]` (file-like routes). */
+export const NON_LOCALE_PATHS = ['/blog/rss.xml'] as const
+
+export function isLocaleRoutedPath(pathname: string): boolean {
+  const path = pathname || '/'
+  if ((NON_LOCALE_PATHS as readonly string[]).includes(path)) return false
+  const first = path.split('/')[1] ?? ''
+  if (!first) return true
+  if (first.startsWith('_') || first.startsWith('.')) return false
+  return !(NON_LOCALE_ROOT_SEGMENTS as readonly string[]).includes(first)
+}
+
+/** Internal path that renders the 404 page (`[locale]/[...slug]` → notFound()). */
+export const LOCALE_NOT_FOUND_PATH = '/en/__locale-route-unavailable'
+
+export type LocaleProxyDecision =
+  | { type: 'pass' }
+  | { type: 'rewrite'; pathname: string }
+  | { type: 'redirect'; pathname: string }
+  | { type: 'not-found'; pathname: string }
+
+/**
+ * What the proxy does with a main-site path (query is kept by the caller):
+ * - not part of the frontend tree → `pass`
+ * - `/en`, `/en/…` → `redirect` 308 to the unprefixed path (no EN duplicate)
+ * - `/ru|he/…` live (flag + section ready) → `pass`; otherwise → `not-found` (404 as before)
+ * - everything else → `rewrite` to `/en/…` (public URL unchanged)
+ */
+export function localeProxyDecision(
+  pathname: string,
+  env?: EnvLike,
+  sections: readonly string[] = LOCALIZED_SECTIONS,
+): LocaleProxyDecision {
+  if (!isLocaleRoutedPath(pathname)) return { type: 'pass' }
+  const { prefix, path } = parsePathLocale(pathname)
+  if (prefix === DEFAULT_LOCALE) return { type: 'redirect', pathname: path }
+  if (prefix) {
+    if (isLocaleRoutedPath(path) && hasLocaleRoute(prefix, path, env, sections)) {
+      return { type: 'pass' }
+    }
+    return { type: 'not-found', pathname: LOCALE_NOT_FOUND_PATH }
+  }
+  return { type: 'rewrite', pathname: path === '/' ? '/en' : `/en${path}` }
+}
+
+/**
+ * Concrete paths to `revalidatePath()` for a public path: the path itself plus its rendered
+ * `[locale]` variants (`/audit` → `/audit`, `/en/audit`, `/ru/audit`, `/he/audit`).
+ * Non-frontend paths (`/sitemap.xml`, `/api/…`) are returned as-is.
+ */
+export function localeRevalidationPaths(path: string): string[] {
+  const clean = path.split(/[?#]/)[0] || '/'
+  if (!isLocaleRoutedPath(clean)) return [clean]
+  const bare = stripLocalePrefix(clean)
+  const out = new Set<string>([clean])
+  for (const locale of [DEFAULT_LOCALE, ...PREFIXED_LOCALES]) {
+    out.add(bare === '/' ? `/${locale}` : `/${locale}${bare}`)
+  }
+  return [...out]
 }

@@ -182,14 +182,17 @@ describe('proxy markdown content negotiation', () => {
     expect(res.headers.get('x-middleware-rewrite')).toContain('/api/markdown-negotiate?path=%2Fabout')
   })
 
-  it('does not rewrite standard browser requests with Accept: text/html', () => {
+  it('does not rewrite standard browser requests with Accept: text/html to markdown', () => {
     const req = new NextRequest('https://erythro.ai/about', {
       headers: {
         accept: 'text/html,application/xhtml+xml',
       },
     })
     const res = proxy(req)
-    expect(res.headers.get('x-middleware-rewrite')).toBeNull()
+    const rewrite = res.headers.get('x-middleware-rewrite') ?? ''
+    expect(rewrite).not.toContain('/api/markdown-negotiate')
+    // Locale routing: EN URLs render from the internal `/en/…` tree (address bar unchanged).
+    expect(new URL(rewrite).pathname).toBe('/en/about')
   })
 
   it('does not rewrite /api or /admin routes even if Accept: text/markdown is present', () => {

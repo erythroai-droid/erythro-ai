@@ -14,6 +14,7 @@ import {
   type AuditLpLocale,
 } from '@/lib/auditLp'
 import { shouldServeMarkdown } from '@/lib/markdownAccept'
+import { localeProxyDecision } from '@/lib/localeRoutes'
 import {
   canonicalUrlForPath,
   isVercelAppHost,
@@ -36,7 +37,13 @@ function isAuditLpInternalPath(pathname: string): boolean {
 
 /**
  * Proxy (Next 16 name for middleware; runs on the Node.js runtime) for markdown negotiation
- * + discovery Link header + audit LP host rewrites.
+ * + discovery Link header + audit LP host rewrites + locale URL routing.
+ *
+ * Locale routing (docs/architecture/locale-url-routing.md): the marketing tree lives under
+ * `(frontend)/[locale]`. EN URLs (`/audit`) are rewritten to `/en/audit` (address bar unchanged),
+ * `/en/…` → 308 to the unprefixed URL, `/ru|he/…` pass only when LOCALE_ROUTES + section
+ * readiness allow, otherwise 404 exactly as before. Locale comes from the path, never from a
+ * cookie/header, so pages stay static (PIT-056).
  *
  * Do NOT set NEXT_LOCALE here. A Set-Cookie on the response prevents Vercel/CDN
  * HTML cache (no s-maxage HIT). Locale is applied client-side via bootstrap +
@@ -143,7 +150,21 @@ export function proxy(request: NextRequest) {
       request: { headers: withLpLocale(request, pathLocale) },
     })
   } else {
-    response = NextResponse.next()
+    const decision = localeProxyDecision(pathname)
+    if (decision.type === 'redirect') {
+      const url = request.nextUrl.clone()
+      url.pathname = decision.pathname
+      const redirect = NextResponse.redirect(url, 308)
+      redirect.headers.delete('x-powered-by')
+      return redirect
+    }
+    if (decision.type === 'rewrite' || decision.type === 'not-found') {
+      const url = request.nextUrl.clone()
+      url.pathname = decision.pathname
+      response = NextResponse.rewrite(url)
+    } else {
+      response = NextResponse.next()
+    }
   }
 
   if (isVercelAppHost(host) || isAuditLpInternalPath(pathname)) {

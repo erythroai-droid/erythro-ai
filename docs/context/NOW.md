@@ -1,7 +1,15 @@
 # Latest changes
 
-Обновлено: 2026-11-30 (Case slider sound toggle)  
-Статус: кнопка звука в слайдере «Наши работы» закоммичена в feat/locale-routes-phase-0; ждёт Vercel site deploy.
+Обновлено: 2026-11-30 (Locale routes — Фаза 1)  
+Статус: Фаза 0 на проде; Фаза 1 сделана в ветке `feat/locale-routes-phase-1` (worktree `C:/dev/erythro-ai-locale-p1`), закоммичена и запушена, ждёт GitHub PR; флаг `LOCALE_ROUTES` выключен.
+
+## 0. Locale URL routing — Фаза 1 (2026-11-30, ветка `feat/locale-routes-phase-1` от `main`, worktree `C:/dev/erythro-ai-locale-p1`)
+- **Почему worktree:** в `C:/dev/erythro-ai` работает dev-сервер другой сессии и лежат незакоммиченные правки пользователя — перенос всего дерева там бы их задел.
+- **Сделано:** `(frontend)/*` → `(frontend)/[locale]/*` (`git mv`); proxy: EN → rewrite `/en/…`, `/en/…` → 308, `/ru|he` только при флаге + готовом разделе (иначе 404); root layout `lang`/`dir` из пути; главная `/ru`, `/he` — SSR на языке URL + canonical/hreflang; ссылки меню/футера/CTA/якорей/логотипа и переключатель — по URL (`src/lib/localeRoutes.ts`); guard `requireRouteLocale` во всех страницах; заставка/скролл/bootstrap без учёта префикса; ревалидация блога и `/api/revalidate` под `[locale]`; флаг вшивается при сборке (`next.config` → `NEXT_PUBLIC_LOCALE_ROUTES`). Готовые разделы — только `/`.
+- **Нашли и исправили по ходу:** `(audit-lp)/layout.tsx` импортировал `../(frontend)/styles.css` (сломало бы LP-сборку) → PIT-182 (+ Obsidian) + тест `cssImports`.
+- **Проверено:** unit 40/349 ✓, API 3/3 ✓, tsc 0 новых, ESLint 0 новых ошибок; `next build` флаг off и `ru,he` ✓; флаг off vs прод на 22 URL — идентично, кроме `/en/audit` 404 → 308; флаг on — `/ru`, `/he` SSR/hreflang/переключатель/ссылки ✓. Подробно — [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 1 — результат».
+- **Не проверено:** анимации глазами (панель браузера скрыта), мобильные ширины, Vercel-сборка. `admin.e2e` не запускался (пишет пользователя в прод-БД).
+- **Следующий шаг:** commit + push → GitHub PR → merge → Vercel site deploy → smoke прода (EN как раньше, `/ru`/`/he` 404, `/en/audit` 308). Затем по команде — Фаза 2 (sitemap, JSON-LD `inLanguage`, markdown/llms, GA4, включение флага для главной).
 
 ## 0. Homepage — case slider sound (2026-11-30)
 - **Запрос:** добавить звук в слайдер баннеров «Наши работы».
@@ -21,7 +29,7 @@
 - **Spike** (отдельный worktree, в ветку не входит): `[locale]` root layout + rewrite EN — SSG/ISR HIT, SSR `lang`/`dir` по пути, `next/root-params` работает, `/admin` цел. Выводы для Фазы 1 (500 от `dynamicParams=false` в root layout, флаг только с редеплоем) — в [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 0 — результат» (+ Obsidian).
 - **Проверено (по команде пользователя «прогон всех тестов»):** unit как в CI (`--exclude api.int.spec`, без `DATABASE_URL`) — 37 файлов / 299 тестов ✓; `api.int.spec.ts` (read-only к прод-БД, как CI) — 3/3 ✓; e2e `frontend` + `mobile-nav` против dev :3000 — 3/3 ✓; `next build` (tsc внутри) в worktree ✓. **Не запускался** `admin.e2e.spec.ts`: он создаёт пользователя `dev@payloadcms.com` / пароль `test` в БД из `.env` (= прод).
 - **Git / прод:** коммит `2f52fb9` → GitHub PR #475 смержен в `main` (`21ee508`); CI Unit + API Tests ✓; Vercel site deploy (Production) ✓. Smoke прода после деплоя: `/`, `/audit`, `/blog`, `/portfolio`, `/contacts` — 200 PRERENDER; `/ru`, `/he`, `/ru/audit` — 404 (как и должно при выключенном флаге); в sitemap нет `/ru`/`/he`; `/audit?utm_campaign=search_ru` → 307 `ai-audit-ru`; `ai-audit-he` 200; `leak-ru` 200 + noindex; `/admin` → Cloudflare Access.
-- **Следующий шаг:** по команде — Фаза 1 (перенос `(frontend)` под `[locale]`, навигация, переключатель) в новой ветке от `main`.
+- **Следующий шаг:** Фаза 1 — см. запись выше.
 
 ## 0. Old audit LPs `audit-*` / `leak-*` → noindex (2026-11-29)
 - **Запрос:** старые аудиты (`leak-ru.erythro.ai` и т.п.) закрыть от индексации — пока не используем.

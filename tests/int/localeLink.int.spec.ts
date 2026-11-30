@@ -32,7 +32,16 @@ function hrefOf(pathname: string, element: React.ReactElement): string | null {
   return container.querySelector('a')?.getAttribute('href') ?? null
 }
 
-afterEach(() => cleanup())
+const prevBaked = process.env.NEXT_PUBLIC_LOCALE_ROUTES
+function setFlag(value: string | undefined) {
+  if (value === undefined) delete process.env.NEXT_PUBLIC_LOCALE_ROUTES
+  else process.env.NEXT_PUBLIC_LOCALE_ROUTES = value
+}
+
+afterEach(() => {
+  cleanup()
+  setFlag(prevBaked)
+})
 
 describe('usePathLocale', () => {
   it('reads the locale from the URL (public or rewritten EN path)', () => {
@@ -51,13 +60,24 @@ describe('usePathLocale', () => {
 })
 
 describe('useLocalePath', () => {
-  it('localizes to the current URL locale or an explicit target', () => {
-    pathnameRef.current = '/he/audit'
+  it('flag on: prefixes only live URLs (home), unready sections stay EN', () => {
+    setFlag('ru,he')
+    pathnameRef.current = '/he'
     const { result } = renderHook(() => useLocalePath())
-    expect(result.current('/contacts')).toBe('/he/contacts')
-    expect(result.current('/he/audit', 'en')).toBe('/audit')
-    expect(result.current('/he/audit', 'ru')).toBe('/ru/audit')
+    expect(result.current('/')).toBe('/he')
+    expect(result.current('/#cases')).toBe('/he#cases')
+    expect(result.current('/contacts')).toBe('/contacts')
+    expect(result.current('/he', 'en')).toBe('/')
+    expect(result.current('/he', 'ru')).toBe('/ru')
     expect(result.current('https://example.com')).toBe('https://example.com')
+  })
+
+  it('flag off: never prefixes', () => {
+    setFlag(undefined)
+    pathnameRef.current = '/he'
+    const { result } = renderHook(() => useLocalePath())
+    expect(result.current('/')).toBe('/')
+    expect(result.current('/', 'ru')).toBe('/')
   })
 })
 
@@ -68,30 +88,48 @@ describe('LocaleLink', () => {
     )
   })
 
-  it('prefixes links on RU/HE pages', () => {
-    expect(hrefOf('/ru/audit', React.createElement(LocaleLink, { href: '/contacts' }, 'x'))).toBe(
-      '/ru/contacts',
-    )
+  it('flag on: keeps home links in the URL locale, other sections on EN URLs', () => {
+    setFlag('ru,he')
+    expect(hrefOf('/ru', React.createElement(LocaleLink, { href: '/' }, 'x'))).toBe('/ru')
     expect(hrefOf('/he', React.createElement(LocaleLink, { href: '/#cases' }, 'x'))).toBe(
       '/he#cases',
+    )
+    expect(hrefOf('/ru', React.createElement(LocaleLink, { href: '/contacts' }, 'x'))).toBe(
+      '/contacts',
+    )
+  })
+
+  it('flag off: same hrefs as plain next/link', () => {
+    setFlag(undefined)
+    expect(hrefOf('/ru', React.createElement(LocaleLink, { href: '/' }, 'x'))).toBe('/')
+    expect(hrefOf('/he', React.createElement(LocaleLink, { href: '/#cases' }, 'x'))).toBe(
+      '/#cases',
     )
   })
 
   it('honours an explicit locale (switcher) and leaves service links alone', () => {
+    setFlag('ru,he')
     expect(
-      hrefOf('/he/audit', React.createElement(LocaleLink, { href: '/he/audit', locale: 'en' }, 'x')),
-    ).toBe('/audit')
+      hrefOf('/he', React.createElement(LocaleLink, { href: '/he', locale: 'en' }, 'x')),
+    ).toBe('/')
     expect(hrefOf('/ru', React.createElement(LocaleLink, { href: '/api/contact' }, 'x'))).toBe(
       '/api/contact',
     )
   })
 
   it('localizes UrlObject pathnames', () => {
+    setFlag('ru,he')
+    expect(
+      hrefOf(
+        '/ru',
+        React.createElement(LocaleLink, { href: { pathname: '/', search: '?x=1' } }, 'x'),
+      ),
+    ).toBe('/ru?x=1')
     expect(
       hrefOf(
         '/ru',
         React.createElement(LocaleLink, { href: { pathname: '/blog', search: '?page=2' } }, 'x'),
       ),
-    ).toBe('/ru/blog?page=2')
+    ).toBe('/blog?page=2')
   })
 })

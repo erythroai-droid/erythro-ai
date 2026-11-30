@@ -112,6 +112,9 @@ const nextConfig: NextConfig = {
   },
   env: {
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: turnstileSiteKey,
+    // Locale URL routes (/ru, /he): baked in at build so proxy, SSG and client agree.
+    // Empty = off. Changing it needs a redeploy. See src/lib/localeRoutes.ts.
+    NEXT_PUBLIC_LOCALE_ROUTES: process.env.LOCALE_ROUTES ?? process.env.NEXT_PUBLIC_LOCALE_ROUTES ?? '',
   },
   async redirects() {
     return [
