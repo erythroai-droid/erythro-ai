@@ -226,6 +226,21 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-185 — AI consultant launcher covers the cookie bar's Accept button
+
+**Tags:** `cookie-consent`, `consultant`, `z-index`, `analytics`, `floating-ui`
+**Seen:** 2026-11-30 — prod `erythro.ai/ru`, 1280×800 and ~324px: clicking the middle of «Принять» opened the AI consultant; consent was not saved. `elementFromPoint` over Accept: only the left edge belonged to the button.
+
+**Symptom:** Visitors who try to accept cookies open the chat instead → no `analytics_storage: granted`, no GA4 / Ads / Meta for them.
+
+**Cause:** Two independent `fixed` layers in the same corner: cookie bar `bottom-0 z-[60]` (full width, buttons at the inline end) and the consultant launcher `bottom-[18px] end-[18px] z-[70]` (+ `p-4 -m-4` hit area). Higher z-index wins the click. The LP rule `html:has([data-cookie-consent]) .lk-wa-fab` relied on `--lk-cookie-h`, which nothing ever set (always the 44px fallback).
+
+**Fix:** `CookieConsent` publishes its real height as `--cookie-consent-h` on `<html>` while shown (ResizeObserver; removed on close). `ChatButton` launchers use `bottom-[calc(18px+var(--cookie-consent-h,0px))]`; the LP WhatsApp FAB uses the same variable.
+
+**Prevent:** Any new `fixed` bottom element on pages with `CookieConsent` must add `var(--cookie-consent-h,0px)` to its bottom offset. Check with `elementFromPoint` across the bar's buttons at 375 / 768 / 1280 / 1440, EN/RU and HE (RTL puts the launcher on the left).
+
+---
+
 ## PIT-184 — Local `next start`: `Accept: text/markdown` returns the home page for every path
 
 **Tags:** `markdown`, `proxy`, `local-testing`, `locale-routes`

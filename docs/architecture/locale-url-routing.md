@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фаза 0 и Фаза 1 — в `main` (PR #475, #478), флаг на проде выключен. Фаза 2 (SEO-сигналы home) сделана 2026-11-30 в ветке `feat/locale-routes-phase-2` (worktree `C:/dev/erythro-ai-locale-p2`), проверена локально (unit, tsc, `next build` off и `ru,he`), не смержена — §4 «Фаза 2 — как устроено». Затем — включение флага для home на проде.
+**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. Следующая — **Фаза 3** по команде.
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -312,7 +312,8 @@ src/app/(frontend)/[locale]/blog/...
 - [x] JSON-LD `WebPage` home с `inLanguage` (Organization/WebSite уже `['en','ru','he']`); `og:locale` + `og:locale:alternate`.
 - [x] Markdown negotiation + `Link` header для `/ru`, `/he`; `llms.txt`.
 - [x] GA4 `page_language`.
-- [ ] **Включить флаг на проде для home** → GSC: отправить sitemap, URL Inspection `/ru`, `/he`.
+- [x] **Включить флаг на проде для home** (2026-11-30: Vercel Production env `LOCALE_ROUTES=ru,he`, тип Config, + Vercel site deploy без build cache; smoke ✓).
+- [x] GSC: sitemap переотправлен (58 страниц), URL Inspection `/ru`, `/he` + запрос индексирования; GA4 Admin — custom dimension `page_language` (event) — 2026-11-30.
 
 **Риск:** низкий.
 
