@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фаза 0 — на проде (PR #475, прод не меняет). Фаза 1 сделана 2026-11-30 в ветке `feat/locale-routes-phase-1` (worktree `C:/dev/erythro-ai-locale-p1`), флаг выключен → поведение прода не меняется, кроме `/en/…` 404 → 308. Итоги — §4 «Фаза 1 — результат». Следующая — **Фаза 2** по команде.
+**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. Следующая — **Фаза 3** по команде.
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -307,14 +307,41 @@ src/app/(frontend)/[locale]/blog/...
 
 ### Фаза 2 — SEO-сигналы (home)
 
-- [ ] Sitemap: home EN + `/ru` + `/he` с `alternates`.
-- [ ] `robots.txt` — без блокировки `/ru`, `/he`.
-- [ ] JSON-LD Organization/WebSite `inLanguage`; `og:locale`.
-- [ ] Markdown negotiation + `Link` header для `/ru`, `/he`; `llms.txt`.
-- [ ] GA4 `page_language`.
-- [ ] **Включить флаг на проде для home** → GSC: отправить sitemap, URL Inspection `/ru`, `/he`.
+- [x] Sitemap: home EN + `/ru` + `/he` с `alternates`.
+- [x] `robots.txt` — без блокировки `/ru`, `/he` (уже так; закреплено тестом).
+- [x] JSON-LD `WebPage` home с `inLanguage` (Organization/WebSite уже `['en','ru','he']`); `og:locale` + `og:locale:alternate`.
+- [x] Markdown negotiation + `Link` header для `/ru`, `/he`; `llms.txt`.
+- [x] GA4 `page_language`.
+- [x] **Включить флаг на проде для home** (2026-11-30: Vercel Production env `LOCALE_ROUTES=ru,he`, тип Config, + Vercel site deploy без build cache; smoke ✓).
+- [x] GSC: sitemap переотправлен (58 страниц), URL Inspection `/ru`, `/he` + запрос индексирования; GA4 Admin — custom dimension `page_language` (event) — 2026-11-30.
 
 **Риск:** низкий.
+
+#### Фаза 2 — как устроено (2026-11-30, ветка `feat/locale-routes-phase-2`)
+
+Всё ниже зависит от одного источника — `liveLocalesForPath(path)` / `liveUrlLocale(pathname)` / `isLiveHomePath(pathname)` в `src/lib/localeRoutes.ts` (флаг `LOCALE_ROUTES` × `LOCALIZED_SECTIONS`). **Флаг выключен → вывод как до фазы**, кроме нового `WebPage`-узла JSON-LD на EN-главной.
+
+| Сигнал | Где | Флаг off | Флаг `ru,he` |
+|---|---|---|---|
+| Sitemap | `src/app/sitemap.ts` → `withLocaleVersions()` | EN URL, без `alternates` | `/`, `/ru`, `/he` — отдельные `<url>`, у каждого `xhtml:link` en/ru/he/x-default; остальные разделы EN-only, пока не в `LOCALIZED_SECTIONS` |
+| `og:locale:alternate` | home `generateMetadata` (`src/lib/siteMetadata.ts` — общие title/description/OG с layout) | нет | другие живые локали (`en_US`, `ru_RU`, `he_IL`) |
+| JSON-LD `WebPage` | home page (`buildWebPageSchema` в `brandSchema.ts`) | `inLanguage: en`, `url` = `/` | `inLanguage` = язык URL; EN → `workTranslation`, RU/HE → `translationOfWork` |
+| `<link rel=alternate type=text/markdown>` | root layout | `/` | `/ru`, `/he` на своих версиях |
+| Markdown negotiation | `generateMarkdownForRoute` | `/ru` → 404 (как HTML) | язык из префикса (сильнее cookie/`Accept-Language`), canonical на себя, строка «Language versions»; `/ru/audit` → 404 |
+| `Link` header (RFC 8288) | `src/proxy.ts` | только `/` | `/`, `/ru`, `/he` |
+| `llms.txt` | `src/lib/llmsTxt.ts` + route `src/app/llms.txt/route.ts` (был `public/llms.txt`) | тот же текст байт-в-байт | + раздел «Language versions» |
+| GA4 `page_language` | `src/lib/analyticsPageLanguage.ts` → все `gtag('config')` | `en` / язык LP-хоста (`data-locale-lock`) | язык префикса URL |
+
+**Решения:**
+
+- `llms.txt` перенесён в код: статический файл не может зависеть от флага, а флаг вшивается при сборке — route `force-static` собирается вместе с ним.
+- `page_language` = язык **версии страницы** (префикс URL; на LP — `data-locale-lock` хоста), а не UI-язык: на EN-URL UI может быть по cookie. Чтобы видеть параметр в отчётах, в GA4 Admin нужно создать event-scoped custom dimension `page_language`.
+- Organization/WebSite остались общими сущностями (описание EN): язык страницы несёт `WebPage`.
+- Тесты: `tests/int/localeSeo.int.spec.ts`.
+
+**Проверено (2026-11-30):** unit 41/367 ✓, API 3/3 ✓, tsc без новых ошибок (идентично `main`), ESLint без новых. Флаг off: `llms.txt`, `sitemap.xml`, `robots.txt` байт-в-байт с продом, HTML `/` отличается только узлом `WebPage`. Флаг `ru,he`: все строки таблицы выше подтверждены curl'ом против `next start`. Markdown через proxy локально проверять нельзя (PIT-184) — вызывать `/api/markdown-negotiate?path=` напрямую. GA4 `page_language` — только после деплоя (DebugView).
+
+**Включение на проде (после merge):** Vercel → Production env `LOCALE_ROUTES=ru,he` → Vercel site deploy (флаг вшивается при сборке — без редеплоя не работает) → smoke: `/ru`, `/he` 200 + `lang`/`dir`, canonical/hreflang, `/sitemap.xml` с `xhtml:link`, `/llms.txt` с «Language versions», `curl -H 'Accept: text/markdown' /ru` → RU, `Link` header на `/ru`; EN без регрессий. Затем GSC: отправить sitemap, URL Inspection `/ru`, `/he`. Откат — убрать env + редеплой.
 
 ### Фаза 3 — Статика: about, contacts, legal, accessibility
 

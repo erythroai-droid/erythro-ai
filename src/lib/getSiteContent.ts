@@ -727,7 +727,7 @@ export async function getSiteContent(): Promise<SiteContent> {
     content.cookieConsent.accept = L(settings?.cookieAccept, content.cookieConsent.accept)
     content.cookieConsent.decline = L(settings?.cookieDecline, content.cookieConsent.decline)
   } catch (err) {
-    // Re-throw so unstable_cache does not store defaults (PIT-185). Callers that
+    // Re-throw so unstable_cache does not store defaults (PIT-186). Callers that
     // need a soft fallback use getCachedSiteContent.
     console.error('[getSiteContent] Payload/DB read failed:', err)
     throw err
@@ -1021,7 +1021,7 @@ export async function getShellSiteContent(): Promise<SiteContent> {
     content.cookieConsent.accept = L(settings?.cookieAccept, content.cookieConsent.accept)
     content.cookieConsent.decline = L(settings?.cookieDecline, content.cookieConsent.decline)
   } catch (err) {
-    // Re-throw so unstable_cache does not store defaults (PIT-185). Soft fallback
+    // Re-throw so unstable_cache does not store defaults (PIT-186). Soft fallback
     // lives in getCachedShellSiteContent only.
     console.error('[getShellSiteContent] Payload/DB read failed:', err)
     throw err
@@ -1053,7 +1053,7 @@ export async function getShellSiteContent(): Promise<SiteContent> {
  * Prefer {@link getCachedShellSiteContent} on chrome-only routes.
  *
  * Failures are not cached: the inner read throws, and only this wrapper returns
- * static defaults for the current request (PIT-185).
+ * static defaults for the current request (PIT-186).
  */
 const cachedSiteContent = unstable_cache(getSiteContent, ['site-content-v21-no-fallback-cache'], {
   tags: [SITE_CONTENT_TAG],
@@ -1092,7 +1092,7 @@ export interface SeoSettings {
 
 /**
  * Fetches only the SEO-related fields from the Site Settings global.
- * Throws on Payload/DB failure (PIT-185). Soft empty fallback is in
+ * Throws on Payload/DB failure (PIT-186). Soft empty fallback is in
  * {@link getCachedSeoSettings}.
  */
 export async function getSeoSettings(): Promise<SeoSettings> {

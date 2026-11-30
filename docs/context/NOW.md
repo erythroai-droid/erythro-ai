@@ -1,20 +1,24 @@
 # Latest changes
 
-Обновлено: 2026-12-01 (бургер /blog+/portfolio = дефолты из отравленного shell-кэша)  
-Статус: код правки локально; на прод — после deploy + soft-save Header (или `/api/revalidate`).
+Обновлено: 2026-12-01 (merge main → PIT-186 shell burger; Фаза 2 + cookie PIT-185 уже в main)
+Статус: конфликты PR #482 сняты; shell-фикс = **PIT-186** (PIT-185 занят cookie/consultant). На прод — после merge/deploy + soft-save Header.
 
 ## 0. Blog + Portfolio — burger menu ≠ rest of site (2026-12-01)
 - **Баг:** на `/blog` и `/portfolio` в бургере старое меню (КЕЙСЫ/CASE STUDIES, без Главная/Ai-Аудит/аккордеонов) и старый телефон; на `/` и `/about` — актуальный Header из CMS.
-- **Причина:** list-страницы берут `getCachedShellSiteContent`; после Postgres `EAUTHTIMEOUT` лоадер вернул `defaultSiteContent`, и `unstable_cache` это закэшировал (PIT-185). Full `getCachedSiteContent` остался живым.
-- **Сделано:** при ошибке DB лоадеры бросают; soft-fallback только в обёртках `getCached*`; ключи кэша `site-content-v21-…`, `site-shell-content-v7-…`, `seo-settings-v2-…`. PIT-185 (+ Obsidian).
+- **Причина:** list-страницы берут `getCachedShellSiteContent`; после Postgres `EAUTHTIMEOUT` лоадер вернул `defaultSiteContent`, и `unstable_cache` это закэшировал (PIT-186; номер сдвинут: PIT-185 = cookie/consultant). Full `getCachedSiteContent` остался живым.
+- **Сделано:** при ошибке DB лоадеры бросают; soft-fallback только в обёртках `getCached*`; ключи кэша `site-content-v21-…`, `site-shell-content-v7-…`, `seo-settings-v2-…`. PIT-186.
+- **Merge:** `origin/main` влит в `feat/locale-routes-phase-0`; конфликты в `NOW.md` / `PITFALLS.md` (оба PIT-185).
 - **Не проверено:** прод после деплоя (нужен Vercel site deploy → Soft-save Header или `POST /api/revalidate`, чтобы ISR `/blog`/`/portfolio` пересобрались).
-- **Следующий шаг:** commit/PR → deploy → soft-save → сверить бургер на `/blog`, `/portfolio`, `/about`.
+- **Следующий шаг:** push → PR #482 mergeable → deploy → soft-save → сверить бургер на `/blog`, `/portfolio`, `/about`.
 
-## 0. Locale URL routing — Фаза 2: GSC + GA4 Admin (2026-11-30)
-- **GSC** (`https://erythro.ai/`): sitemap `/sitemap.xml` переотправлен → **Успешно**, **58** страниц (было 56). URL Inspection `/ru` и `/he` — «Обнаружена, не проиндексирована» (из sitemap); **запрос индексирования** отправлен для обоих.
-- **GA4** (`G-F3BTVWGDRS`): custom dimension **Page language** → event scope, parameter `page_language` (создан 30 нояб. 2026; рядом Lead Source / Plan Slug).
-- **Осталось опционально:** живой DebugView `page_language` после Accept cookies на `erythro.ai/ru|/he|/` (нужен Google Analytics Debugger или `debug_mode: true` в консоли).
-- **Следующий шаг:** Фаза 3 по команде (about/contacts/legal/accessibility).
+## 0. Cookie bar — AI consultant covered «Принять» (2026-11-30, ветка `fix/consultant-cookie-overlap`)
+- **Баг (прод):** лаунчер консультанта лежал поверх «Принять» → клик открывал чат, согласие не сохранялось (PIT-185).
+- **Сделано:** `--cookie-consent-h` на `<html>`; `ChatButton` / LP WhatsApp FAB поднимаются на высоту баннера.
+- **Git / прод:** смержено в `main` (PR #481, `09a96f5`).
+
+## 0. Locale URL routing — Фаза 2: SEO-сигналы главной (2026-11-30)
+- **На проде:** флаг `LOCALE_ROUTES=ru,he`; `/ru`, `/he` живые; sitemap 58; GSC переотправка + запрос индексирования; GA4 `page_language` подтверждён вживую.
+- **Следующий шаг:** через 1–2 недели — GSC Coverage `/ru`/`/he`. Фаза 3 (about/contacts/legal/accessibility) — по команде.
 
 ## 0. Homepage — case slider flashes first frame on advance (2026-11-30)
 - **Баг:** ролик доходит до конца → ~1с первый кадр того же ролика → следующий баннер (PIT-183; номер сдвинут: PIT-182 занят locale Phase 1).
@@ -22,7 +26,8 @@
 - **Сделано:** `play()` только если `frontSrcRef === src`; на `ended` — `pause()` и advance; выгрузка старого слоя через ~320ms (не трогать, если слой уже занят следующим). `CaseStudiesSection.tsx`, PIT-183.
 - **Merge:** `origin/main` влит в `feat/locale-routes-phase-0`; конфликты только в `NOW.md` / `PITFALLS.md`.
 - **Не проверено:** в браузере до конца (dev поднимался; проверка прервана).
-- **Следующий шаг:** push → PR #479 mergeable → Vercel site deploy → визуально досмотреть до `ended`.
+- **Git:** смержено в `main` (PR #479, `cba960d`).
+- **Следующий шаг:** после Vercel site deploy (если ещё не было) — визуально досмотреть до `ended`.
 
 ## 0. Locale URL routing — Фаза 1 (2026-11-30, ветка `feat/locale-routes-phase-1` от `main`, worktree `C:/dev/erythro-ai-locale-p1`)
 - **Почему worktree:** в `C:/dev/erythro-ai` работает dev-сервер другой сессии и лежат незакоммиченные правки пользователя — перенос всего дерева там бы их задел.
@@ -30,7 +35,7 @@
 - **Нашли и исправили по ходу:** `(audit-lp)/layout.tsx` импортировал `../(frontend)/styles.css` (сломало бы LP-сборку) → PIT-182 (+ Obsidian) + тест `cssImports`.
 - **Проверено:** unit 40/349 ✓, API 3/3 ✓, tsc 0 новых, ESLint 0 новых ошибок; `next build` флаг off и `ru,he` ✓; флаг off vs прод на 22 URL — идентично, кроме `/en/audit` 404 → 308; флаг on — `/ru`, `/he` SSR/hreflang/переключатель/ссылки ✓. Подробно — [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 1 — результат».
 - **Не проверено:** анимации глазами (панель браузера скрыта), мобильные ширины, Vercel-сборка. `admin.e2e` не запускался (пишет пользователя в прод-БД).
-- **Следующий шаг:** commit + push → GitHub PR → merge → Vercel site deploy → smoke прода (EN как раньше, `/ru`/`/he` 404, `/en/audit` 308). Затем по команде — Фаза 2 (sitemap, JSON-LD `inLanguage`, markdown/llms, GA4, включение флага для главной).
+- **Git:** смержено в `main` (PR #478, `c015e5b`). Фаза 2 — запись выше.
 
 ## 0. Homepage — case slider sound (2026-11-30)
 - **Запрос:** добавить звук в слайдер баннеров «Наши работы».

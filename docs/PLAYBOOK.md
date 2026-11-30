@@ -575,7 +575,7 @@ Legal / contacts / page heroes — **§9.15**. Формы и адресная к
 
 | Компонент | Путь |
 |---|---|
-| llms.txt | `public/llms.txt` |
+| llms.txt | `src/lib/llmsTxt.ts` (route `src/app/llms.txt/route.ts`) |
 | MCP manifest | `src/app/.well-known/mcp/route.ts` |
 | Brand API | `src/app/api/mcp/route.ts` |
 | About / Brand Facts | `/about` |

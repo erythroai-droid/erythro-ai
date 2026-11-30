@@ -3937,7 +3937,8 @@ html .lk-wa-fab[data-away] {
   pointer-events: none;
 }
 html:has([data-cookie-consent]) .lk-wa-fab {
-  bottom: calc(var(--lk-cookie-h, 44px) + 16px);
+  /* --cookie-consent-h: real bar height, set by CookieConsent (PIT-185). */
+  bottom: calc(var(--cookie-consent-h, 44px) + 16px);
 }
 
 /* ===== Report on phones (20.11.2026): text to the start edge, KPI and protocol tiles stacked,

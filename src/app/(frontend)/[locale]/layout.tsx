@@ -13,6 +13,7 @@ import { SPLASH_SKIP_BOOTSTRAP_SCRIPT } from '@/lib/splash'
 import { DEFAULT_OG_IMAGE } from '@/lib/ogImages'
 import { isSiteLocale, localePath, type SiteLocale } from '@/lib/localePath'
 import { localeStaticParams, type LocaleRouteParams } from '@/lib/routeLocale'
+import { SITE_NAME, siteDescription, siteOpenGraph, siteTitle } from '@/lib/siteMetadata'
 import './styles.css'
 
 /**
@@ -39,29 +40,9 @@ async function layoutLocale(params: LocaleRouteParams): Promise<Locale> {
   return isSiteLocale(locale) ? locale : 'en'
 }
 
-const SITE_NAME = 'Erythro.ai'
-
-const SITE_TITLES: Record<Locale, string> = {
-  en: 'Erythro.ai - digital agency',
-  ru: 'Erythro.ai — цифровое агентство',
-  he: 'Erythro.ai - סוכנות דיגיטל',
-}
-
 // Used to resolve absolute URLs for Open Graph / canonical. Override in prod
 // via NEXT_PUBLIC_SITE_URL (e.g. https://erythro.ai).
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://erythro.ai'
-
-const DESCRIPTIONS: Record<Locale, string> = {
-  en: 'Erythro.ai is a digital agency building high-performance websites, brand identity, and AI automation — from strategy to launch.',
-  ru: 'Erythro.ai — цифровое агентство: высокопроизводительные сайты, брендинг и AI-автоматизация бизнес-процессов. От стратегии до запуска.',
-  he: 'Erythro.ai היא סוכנות דיגיטל לבניית אתרים בעלי ביצועים גבוהים, מיתוג ואוטומציה מבוססת בינה מלאכותית — מאסטרטגיה ועד השקה.',
-}
-
-const OG_LOCALE: Record<Locale, string> = {
-  en: 'en_US',
-  ru: 'ru_RU',
-  he: 'he_IL',
-}
 
 const KEYWORDS = [
   'Erythro.ai',
@@ -104,8 +85,8 @@ export async function generateMetadata({
   // SEO is editable from the Payload "Site Settings" global; fall back to
   // the static values below when a field is left empty (or DB is unavailable).
   const seo = await getCachedSeoSettings()
-  const title = seo.title?.[locale] || SITE_TITLES[locale]
-  const description = seo.description?.[locale] || DESCRIPTIONS[locale]
+  const title = siteTitle(locale, seo)
+  const description = siteDescription(locale, seo)
   // Prefer CMS OG when set; otherwise logo on red (same asset as DEFAULT_OG_IMAGE).
   const ogImage = seo.ogImage || DEFAULT_OG_IMAGE
 
@@ -135,22 +116,7 @@ export async function generateMetadata({
         { url: '/images/favicon/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
       ],
     },
-    openGraph: {
-      type: 'website',
-      siteName: SITE_NAME,
-      title,
-      description,
-      url: homePath,
-      locale: OG_LOCALE[locale],
-      images: [
-        {
-          url: ogImage,
-          width: 1200,
-          height: 630,
-          alt: title,
-        },
-      ],
-    },
+    openGraph: siteOpenGraph({ locale, title, description, url: homePath, ogImage }),
     twitter: {
       card: 'summary_large_image',
       title,
@@ -200,7 +166,8 @@ export default async function RootLayout(props: {
         <AnalyticsBootstrap />
         <link rel="preconnect" href="https://challenges.cloudflare.com" />
         <link rel="describedby" href="/llms.txt" type="text/plain" />
-        <link rel="alternate" type="text/markdown" href="/" />
+        {/* Markdown twin of the home page in this URL language (`/`, `/ru`, `/he`). */}
+        <link rel="alternate" type="text/markdown" href={localePath(locale, '/')} />
       </head>
       <body>
         <StructuredData />

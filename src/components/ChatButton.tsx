@@ -188,7 +188,8 @@ export default function ChatButton({
     return (
       <>
         <div
-          className={`pointer-events-auto fixed bottom-[18px] end-[18px] z-[70] overflow-visible p-4 -m-4 lg:end-[32px] ${
+          // Lifted above the cookie bar while it is shown (`--cookie-consent-h`, PIT-185).
+          className={`pointer-events-auto fixed bottom-[calc(18px+var(--cookie-consent-h,0px))] end-[18px] z-[70] overflow-visible p-4 -m-4 transition-[bottom] duration-300 lg:end-[32px] ${
             consultOpen ? 'invisible' : ''
           }`}
         >
@@ -231,7 +232,7 @@ export default function ChatButton({
       <div
         ref={containerRef}
         data-contrast-ignore
-        className="pointer-events-auto hidden lg:inline-flex fixed bottom-[18px] end-[32px] z-[70] h-[44px] w-[44px] items-center justify-center select-none"
+        className="pointer-events-auto hidden lg:inline-flex fixed bottom-[calc(18px+var(--cookie-consent-h,0px))] end-[32px] z-[70] h-[44px] w-[44px] items-center justify-center select-none transition-[bottom] duration-300"
       >
         <Liquid
           blur={5}

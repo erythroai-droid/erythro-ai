@@ -226,7 +226,7 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
-## PIT-185 — Shell site-content fallback poisons burger menu on /blog and /portfolio
+## PIT-186 — Shell site-content fallback poisons burger menu on /blog and /portfolio
 
 **Tags:** `cache`, `navbar`, `blog`, `portfolio`, `unstable_cache`, `supabase`
 **Seen:** 2026-11-30 — burger on `/blog` and `/portfolio` showed static defaults (КЕЙСЫ / CASE STUDIES, old phone) while `/`, `/about` kept the CMS Header menu.
@@ -238,6 +238,36 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 **Fix:** Cached loaders throw on Payload/DB failure; `getCachedSiteContent` / `getCachedShellSiteContent` / `getCachedSeoSettings` catch and return defaults for the current request only. Cache keys bumped to `site-content-v21-no-fallback-cache`, `site-shell-content-v7-no-fallback-cache`, `seo-settings-v2-no-fallback-cache`.
 
 **Prevent:** Never return a soft fallback from inside a function wrapped by `unstable_cache`. Soft-fallback only in the wrapper after the cache call. After a pooler blip, soft-save Header (or `POST /api/revalidate`) so ISR pages rebuild.
+
+---
+
+## PIT-185 — AI consultant launcher covers the cookie bar's Accept button
+
+**Tags:** `cookie-consent`, `consultant`, `z-index`, `analytics`, `floating-ui`
+**Seen:** 2026-11-30 — prod `erythro.ai/ru`, 1280×800 and ~324px: clicking the middle of «Принять» opened the AI consultant; consent was not saved. `elementFromPoint` over Accept: only the left edge belonged to the button.
+
+**Symptom:** Visitors who try to accept cookies open the chat instead → no `analytics_storage: granted`, no GA4 / Ads / Meta for them.
+
+**Cause:** Two independent `fixed` layers in the same corner: cookie bar `bottom-0 z-[60]` (full width, buttons at the inline end) and the consultant launcher `bottom-[18px] end-[18px] z-[70]` (+ `p-4 -m-4` hit area). Higher z-index wins the click. The LP rule `html:has([data-cookie-consent]) .lk-wa-fab` relied on `--lk-cookie-h`, which nothing ever set (always the 44px fallback).
+
+**Fix:** `CookieConsent` publishes its real height as `--cookie-consent-h` on `<html>` while shown (ResizeObserver; removed on close). `ChatButton` launchers use `bottom-[calc(18px+var(--cookie-consent-h,0px))]`; the LP WhatsApp FAB uses the same variable.
+
+**Prevent:** Any new `fixed` bottom element on pages with `CookieConsent` must add `var(--cookie-consent-h,0px)` to its bottom offset. Check with `elementFromPoint` across the bar's buttons at 375 / 768 / 1280 / 1440, EN/RU and HE (RTL puts the launcher on the left).
+
+---
+
+## PIT-184 — Local `next start`: `Accept: text/markdown` returns the home page for every path
+
+**Tags:** `markdown`, `proxy`, `local-testing`, `locale-routes`
+**Seen:** 2026-11-30 — locale Phase 2 smoke: `curl -H 'Accept: text/markdown' localhost:3100/about` (and `/ru`, `/xyz`) all returned the home markdown with 200.
+
+**Symptom:** Locally, markdown negotiation through the proxy ignores the path; production (same proxy code) answers correctly (`/about` → About, `/xyz` → 404).
+
+**Cause:** The proxy rewrites to `/api/markdown-negotiate?path=…`. Under local `next start` the route handler does not see the `?path=` added by the rewrite (`x-middleware-rewrite` has it), so `path` defaults to `/`. Not a code bug: on Vercel the query reaches the handler.
+
+**Fix / how to test:** Check markdown logic locally by calling the handler directly: `curl 'localhost:3100/api/markdown-negotiate?path=/ru&locale=en'`. Check the proxy part with unit tests (`x-middleware-rewrite`) and on production with `curl -H 'Accept: text/markdown'`.
+
+**Prevent:** Never read a local "home markdown on every path" as a regression of `generateMarkdownForRoute`; compare with prod first.
 
 ---
 
