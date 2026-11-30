@@ -27,7 +27,7 @@ API Catalog, OpenAPI, Markdown negotiation, ACP discovery.
 
 | Артефакт | Путь | Назначение |
 |---|---|---|
-| llms.txt | `public/llms.txt` → `/llms.txt` | Визитка для LLM ([llmstxt.org](https://llmstxt.org)) |
+| llms.txt | `src/lib/llmsTxt.ts` → `/llms.txt` (route `src/app/llms.txt/route.ts`; до 2026-11-30 был `public/llms.txt`) | Визитка для LLM ([llmstxt.org](https://llmstxt.org)) |
 | MCP manifest | `src/app/.well-known/mcp/route.ts` | Discovery endpoint `/.well-known/mcp` (SEP-1960 style) |
 | Brand API | `src/app/api/mcp/route.ts` | Read-only JSON с фактами о бренде |
 | About / Brand Facts | `src/app/(frontend)/about/` | Каноническая страница `/about` |
@@ -139,7 +139,7 @@ curl -s -H "Accept: text/markdown" https://erythro.ai/
 ## Связанные файлы
 
 ```
-public/llms.txt
+src/lib/llmsTxt.ts            (+ src/app/llms.txt/route.ts)
 src/app/.well-known/mcp/route.ts
 src/app/.well-known/api-catalog/route.ts
 src/app/.well-known/acp.json/route.ts
@@ -167,7 +167,7 @@ next.config.ts
 
 ## Чеклист при изменении бренда
 
-- [ ] Обновить факты в `public/llms.txt` (телефон, email, услуги)
+- [ ] Обновить факты в `src/lib/llmsTxt.ts` (телефон, email, услуги)
 - [ ] Проверить `/about` (контент из CMS через `getCachedSiteContent`)
 - [ ] Organization schema подтянет `SiteSettings` и канонические профили — проверить `sameAs` (GitHub, LinkedIn person, Instagram, YouTube, Facebook vanity, Telegram) и `founder` (Vadym Kovalenko)
 - [ ] При смене публичных API — обновить `src/lib/agentDiscovery.ts` (Link header, catalog, OpenAPI)

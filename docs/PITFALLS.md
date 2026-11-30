@@ -226,6 +226,21 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-184 — Local `next start`: `Accept: text/markdown` returns the home page for every path
+
+**Tags:** `markdown`, `proxy`, `local-testing`, `locale-routes`
+**Seen:** 2026-11-30 — locale Phase 2 smoke: `curl -H 'Accept: text/markdown' localhost:3100/about` (and `/ru`, `/xyz`) all returned the home markdown with 200.
+
+**Symptom:** Locally, markdown negotiation through the proxy ignores the path; production (same proxy code) answers correctly (`/about` → About, `/xyz` → 404).
+
+**Cause:** The proxy rewrites to `/api/markdown-negotiate?path=…`. Under local `next start` the route handler does not see the `?path=` added by the rewrite (`x-middleware-rewrite` has it), so `path` defaults to `/`. Not a code bug: on Vercel the query reaches the handler.
+
+**Fix / how to test:** Check markdown logic locally by calling the handler directly: `curl 'localhost:3100/api/markdown-negotiate?path=/ru&locale=en'`. Check the proxy part with unit tests (`x-middleware-rewrite`) and on production with `curl -H 'Accept: text/markdown'`.
+
+**Prevent:** Never read a local "home markdown on every path" as a regression of `generateMarkdownForRoute`; compare with prod first.
+
+---
+
 ## PIT-183 — Home case slider flashes first frame before the next banner
 
 **Tags:** `home`, `video`, `slider`, `ended`

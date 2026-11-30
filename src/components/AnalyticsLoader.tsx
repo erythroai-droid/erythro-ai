@@ -5,6 +5,7 @@ import Script from 'next/script'
 import { Analytics } from '@vercel/analytics/next'
 import { pushAiReferralToDataLayer } from '@/lib/aiReferral'
 import { readCampaignConfigParams } from '@/lib/adsConversion'
+import { PAGE_LANGUAGE_INLINE_EXPR, readPageLanguageConfigParams } from '@/lib/analyticsPageLanguage'
 import { ANALYTICS_GA_ID, requestAnalyticsScripts } from '@/lib/analyticsEager'
 import { isProductionAnalyticsHost } from '@/lib/vercelHost'
 import {
@@ -104,6 +105,7 @@ export default function AnalyticsLoader() {
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
         send_page_view: true,
+        ...readPageLanguageConfigParams(),
         ...readCampaignConfigParams(),
       })
     }
@@ -126,7 +128,8 @@ export default function AnalyticsLoader() {
               anonymize_ip: true,
               allow_google_signals: false,
               allow_ad_personalization_signals: false,
-              send_page_view: true
+              send_page_view: true,
+              page_language: ${PAGE_LANGUAGE_INLINE_EXPR}
             }, window.__ERYTHRO_INITIAL_UTM__ || {}));
           }
         `}

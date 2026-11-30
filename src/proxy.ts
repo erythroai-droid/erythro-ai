@@ -14,7 +14,7 @@ import {
   type AuditLpLocale,
 } from '@/lib/auditLp'
 import { shouldServeMarkdown } from '@/lib/markdownAccept'
-import { localeProxyDecision } from '@/lib/localeRoutes'
+import { isLiveHomePath, localeProxyDecision } from '@/lib/localeRoutes'
 import {
   canonicalUrlForPath,
   isVercelAppHost,
@@ -171,8 +171,9 @@ export function proxy(request: NextRequest) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow')
   }
 
-  // RFC 8288 / RFC 9727 — advertise machine-readable discovery on the homepage.
-  if (pathname === '/') {
+  // RFC 8288 / RFC 9727 — advertise machine-readable discovery on the homepage
+  // (`/` and the live `/ru`, `/he` versions; a not-live prefix 404s and gets nothing).
+  if (isLiveHomePath(pathname)) {
     response.headers.set('Link', HOMEPAGE_LINK_HEADER)
   }
 

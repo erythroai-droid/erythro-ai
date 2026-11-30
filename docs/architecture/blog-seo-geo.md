@@ -58,7 +58,7 @@ src/components/blog/
 src/lib/markdownNegotiation.ts
 src/lib/sitemapEntries.ts
 src/app/sitemap.ts
-public/llms.txt
+src/lib/llmsTxt.ts            (+ src/app/llms.txt/route.ts)
 docs/AI_VISIBILITY.md
 ```
 

@@ -100,6 +100,48 @@ export function hasLocaleRoute(
 }
 
 /**
+ * Locales in which `path` is a live URL right now (`['en']` while the flag is off, the section
+ * is not ready or the path is not part of the frontend tree). Feeds hreflang / sitemap / llms.txt.
+ * Pages with per-item translations (blog, portfolio — plan §3.7) must intersect this with the
+ * translations that really exist.
+ */
+export function liveLocalesForPath(
+  path: string,
+  env?: EnvLike,
+  sections: readonly string[] = LOCALIZED_SECTIONS,
+): SiteLocale[] {
+  const bare = stripLocalePrefix(path.split(/[?#]/)[0] || '/')
+  if (!isLocaleRoutedPath(bare)) return [DEFAULT_LOCALE]
+  return routableLocales(env).filter((locale) => hasLocaleRoute(locale, bare, env, sections))
+}
+
+/**
+ * Locale of a live prefixed URL (`/ru` → `ru` while RU home is live), `en` for unprefixed and
+ * `/en/…` paths, `null` for a prefixed path that is not live (it 404s as HTML too).
+ * Used where the proxy's rewrite does not apply (markdown negotiation, Link header).
+ */
+export function liveUrlLocale(
+  pathname: string,
+  env?: EnvLike,
+  sections: readonly string[] = LOCALIZED_SECTIONS,
+): SiteLocale | null {
+  const { prefix, path } = parsePathLocale(pathname)
+  if (!prefix || prefix === DEFAULT_LOCALE) return DEFAULT_LOCALE
+  return hasLocaleRoute(prefix, path, env, sections) ? prefix : null
+}
+
+/** `/` always; `/ru`, `/he` only while their home is live. Not `/en` (that one 308s). */
+export function isLiveHomePath(
+  pathname: string,
+  env?: EnvLike,
+  sections: readonly string[] = LOCALIZED_SECTIONS,
+): boolean {
+  if (pathname === '/') return true
+  const { prefix, path } = parsePathLocale(pathname)
+  return isPrefixedLocale(prefix) && path === '/' && hasLocaleRoute(prefix, '/', env, sections)
+}
+
+/**
  * Link target for a reader on a `locale` page: prefixed when that URL is live, otherwise the
  * EN (unprefixed) URL — the UI language then follows the locale cookie as before.
  * Non-site hrefs (external, `/api`, files, `#…`) pass through unchanged.
