@@ -190,6 +190,68 @@ export function buildWebSiteSchema(description: string = DEFAULT_ORGANIZATION_DE
   }
 }
 
+export type WebPageSchemaInput = {
+  /** Absolute URL of this language version (`https://erythro.ai/ru`). */
+  url: string
+  name: string
+  description: string
+  locale: string
+  /**
+   * Absolute URLs of the other live language versions, keyed by locale (hreflang set without
+   * this page and `x-default`). EN links to its translations, RU/HE point back to EN.
+   */
+  translations?: Record<string, string>
+}
+
+/** `https://erythro.ai` → `https://erythro.ai/#webpage` (like `/#faq`), `…/ru` → `…/ru#webpage`. */
+function webPageId(url: string): string {
+  const clean = url.replace(/\/+$/, '')
+  try {
+    if (new URL(clean).pathname === '/') return `${clean}/#webpage`
+  } catch {
+    /* relative / malformed — fall through */
+  }
+  return `${clean}#webpage`
+}
+
+/**
+ * WebPage node for one language version of a page: `inLanguage` = URL language, `url` = the
+ * language URL. Links to the site/organization entities and to the other language versions
+ * (`workTranslation` on EN, `translationOfWork` on RU/HE).
+ */
+export function buildWebPageSchema(input: WebPageSchemaInput) {
+  const lang = schemaLocale(input.locale)
+  const url = input.url.replace(/\/+$/, '') || SITE_URL
+  const name = input.name.trim()
+  if (!name) return null
+
+  const others = Object.entries(input.translations ?? {}).filter(
+    ([locale, href]) => locale !== lang && locale !== 'x-default' && Boolean(href),
+  )
+  const translationLinks: Record<string, unknown> = {}
+  if (others.length) {
+    if (lang === 'en') {
+      translationLinks.workTranslation = others.map(([, href]) => ({ '@id': webPageId(href) }))
+    } else {
+      const en = others.find(([locale]) => locale === 'en')
+      if (en) translationLinks.translationOfWork = { '@id': webPageId(en[1]) }
+    }
+  }
+
+  return {
+    '@type': 'WebPage',
+    '@id': webPageId(url),
+    url,
+    name,
+    description: input.description.trim(),
+    inLanguage: lang,
+    isPartOf: { '@id': `${SITE_URL}/#website` },
+    about: { '@id': `${SITE_URL}/#organization` },
+    publisher: { '@id': `${SITE_URL}/#organization` },
+    ...translationLinks,
+  }
+}
+
 /** Plain-text answer for FAQPage: the lead, then any detail lines, in the page language. */
 export function faqSchemaAnswerText(item: FaqSchemaItem, locale: string): string {
   const lead = localeText(item.answer, locale)

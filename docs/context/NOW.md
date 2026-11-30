@@ -1,7 +1,16 @@
 # Latest changes
 
-Обновлено: 2026-11-30 (Merge main + case slider flash fix)  
-Статус: конфликты PR #479 сняты и запушены (`846c646`); PR mergeable; вспышка кадра = **PIT-183** (locale Phase 1 = PIT-182).
+Обновлено: 2026-11-30 (Locale routing — Фаза 2, SEO-сигналы home)  
+Статус: Фаза 2 в `feat/locale-routes-phase-2` (worktree `C:/dev/erythro-ai-locale-p2`, от `main` `cba960d`) проверена (unit/API/tsc/ESLint/`next build` off и `ru,he` + smoke); не закоммичено.
+
+## 0. Locale URL routing — Фаза 2: SEO-сигналы главной (2026-11-30, ветка `feat/locale-routes-phase-2`, worktree `C:/dev/erythro-ai-locale-p2`)
+- **Почему worktree:** в `C:/dev/erythro-ai` лежат незакоммиченные правки пользователя (ветка `feat/locale-routes-phase-0`).
+- **Сделано:** sitemap — `/`, `/ru`, `/he` отдельными `<url>` с hreflang-`alternates` (`withLocaleVersions`); home — `og:locale:alternate` + JSON-LD `WebPage` с `inLanguage`/`workTranslation`/`translationOfWork` (`siteMetadata.ts`, `buildWebPageSchema`); `<link rel=alternate type=text/markdown>` на языковой URL; markdown negotiation берёт язык из префикса (`/ru` не живой → 404); `Link` header на `/ru`, `/he`; `llms.txt` перенесён из `public/` в route + `src/lib/llmsTxt.ts` (флаг off — тот же текст) с разделом «Language versions»; GA4 `page_language` во всех `gtag('config')` (`analyticsPageLanguage.ts`; на LP — `data-locale-lock`). robots.txt `/ru`, `/he` и так не блокировал. Общий источник — `liveLocalesForPath` / `liveUrlLocale` / `isLiveHomePath` в `localeRoutes.ts`. Ссылки на `public/llms.txt` в docs обновлены (+ Obsidian). Подробно — [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 2 — как устроено».
+- **Флаг off:** вывод как до фазы, кроме нового `WebPage`-узла JSON-LD на EN-главной.
+- **Проверено (2026-11-30, по команде):** unit как CI (без БД) — 41 файл / 367 тестов ✓ (новый `tests/int/localeSeo.int.spec.ts`, 18); API (read-only) 3/3 ✓; tsc — 128 = 128, список идентичен чистому `main`; ESLint изменённых файлов — 0 ошибок (1 старый warning `AnalyticsLoader`, есть и в `main`). `next build` флаг off ✓: против прода байт-в-байт `llms.txt`, `sitemap.xml` (без lastmod), `robots.txt`; HTML `/` — те же title/canonical/og/meta, отличие только новый `WebPage`; `/ru`,`/he` 404, `/en` 308; `/`, `/audit` HIT. `next build` `ru,he` ✓: `/ru`, `/he` 200 HIT, `lang`/`dir`, canonical на себя, hreflang en/ru/he/x-default, `og:locale:alternate`, `WebPage` (`inLanguage`, `workTranslation`/`translationOfWork`), FAQ на языке URL, markdown-link `/ru`/`/he`; sitemap — 3 home-URL × 4 `xhtml:link`, других `/ru|he/` нет; `llms.txt` с «Language versions»; `Link` на `/`, `/ru`, `/he`, не на `/ru/audit`; markdown API `/he` при `locale=ru` → иврит, canonical `/he`; `/ru/audit` 404.
+- **Нашли:** локально `next start` через proxy отдаёт markdown главной на любой путь (rewrite теряет `?path=`), на проде тот же код работает → PIT-184 (+ Obsidian), проверять API напрямую. Сборка: `SecurityFatalError` CLI на первой попытке обеих сборок, повтор ✓ (как в Фазе 1).
+- **Не проверено:** GA4 `page_language` вживую (скрипт только на прод-хосте после согласия; покрыто unit-тестом) — после деплоя через GA4 DebugView; markdown через proxy на проде с флагом.
+- **Следующий шаг:** commit + push → GitHub PR (создаёт пользователь) → merge → Vercel site deploy. Затем включение: Vercel env `LOCALE_ROUTES=ru,he` → Vercel site deploy → smoke → GSC (sitemap, URL Inspection `/ru`, `/he`); в GA4 Admin — custom dimension `page_language`.
 
 ## 0. Homepage — case slider flashes first frame on advance (2026-11-30)
 - **Баг:** ролик доходит до конца → ~1с первый кадр того же ролика → следующий баннер (PIT-183; номер сдвинут: PIT-182 занят locale Phase 1).
@@ -9,7 +18,8 @@
 - **Сделано:** `play()` только если `frontSrcRef === src`; на `ended` — `pause()` и advance; выгрузка старого слоя через ~320ms (не трогать, если слой уже занят следующим). `CaseStudiesSection.tsx`, PIT-183.
 - **Merge:** `origin/main` влит в `feat/locale-routes-phase-0`; конфликты только в `NOW.md` / `PITFALLS.md`.
 - **Не проверено:** в браузере до конца (dev поднимался; проверка прервана).
-- **Следующий шаг:** push → PR #479 mergeable → Vercel site deploy → визуально досмотреть до `ended`.
+- **Git:** смержено в `main` (PR #479, `cba960d`).
+- **Следующий шаг:** после Vercel site deploy (если ещё не было) — визуально досмотреть до `ended`.
 
 ## 0. Locale URL routing — Фаза 1 (2026-11-30, ветка `feat/locale-routes-phase-1` от `main`, worktree `C:/dev/erythro-ai-locale-p1`)
 - **Почему worktree:** в `C:/dev/erythro-ai` работает dev-сервер другой сессии и лежат незакоммиченные правки пользователя — перенос всего дерева там бы их задел.
@@ -17,7 +27,7 @@
 - **Нашли и исправили по ходу:** `(audit-lp)/layout.tsx` импортировал `../(frontend)/styles.css` (сломало бы LP-сборку) → PIT-182 (+ Obsidian) + тест `cssImports`.
 - **Проверено:** unit 40/349 ✓, API 3/3 ✓, tsc 0 новых, ESLint 0 новых ошибок; `next build` флаг off и `ru,he` ✓; флаг off vs прод на 22 URL — идентично, кроме `/en/audit` 404 → 308; флаг on — `/ru`, `/he` SSR/hreflang/переключатель/ссылки ✓. Подробно — [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 1 — результат».
 - **Не проверено:** анимации глазами (панель браузера скрыта), мобильные ширины, Vercel-сборка. `admin.e2e` не запускался (пишет пользователя в прод-БД).
-- **Следующий шаг:** commit + push → GitHub PR → merge → Vercel site deploy → smoke прода (EN как раньше, `/ru`/`/he` 404, `/en/audit` 308). Затем по команде — Фаза 2 (sitemap, JSON-LD `inLanguage`, markdown/llms, GA4, включение флага для главной).
+- **Git:** смержено в `main` (PR #478, `c015e5b`). Фаза 2 — запись выше.
 
 ## 0. Homepage — case slider sound (2026-11-30)
 - **Запрос:** добавить звук в слайдер баннеров «Наши работы».

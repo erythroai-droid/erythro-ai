@@ -23,6 +23,8 @@ import {
 import { tLocale, tLocaleList } from './servicePages'
 import { localizeLeakLpHref } from './auditLp'
 import { formatPageFaqBlock, formatPageFaqMarkdown } from './pageFaq'
+import { DEFAULT_LOCALE, absoluteLocaleUrl, parsePathLocale } from './localePath'
+import { liveLocalesForPath, liveUrlLocale } from './localeRoutes'
 
 export { shouldServeMarkdown } from './markdownAccept'
 
@@ -46,21 +48,41 @@ export function estimateMarkdownTokens(markdown: string): number {
   return Math.max(1, Math.ceil(markdown.length / 4))
 }
 
+const LANGUAGE_NAMES: Record<SupportedLocale, string> = {
+  en: 'English',
+  ru: 'Русский',
+  he: 'עברית',
+}
+
 /**
  * Generates clean, structured Markdown representation for any site route.
+ *
+ * Locale URL routing (docs/architecture/locale-url-routing.md §3.9): a live prefixed path
+ * (`/ru`, `/he`) fixes the language and wins over `rawLocale` (cookie / Accept-Language);
+ * a prefixed path that is not live yet 404s, like its HTML. `/en/…` is treated as EN.
  */
 export async function generateMarkdownForRoute(
   rawPath: string,
   rawLocale?: string | null,
 ): Promise<{ markdown: string; status: number }> {
-  const locale = resolveLocale(rawLocale)
-  const pathname = (rawPath.split('?')[0] || '/').replace(/\/+$/, '') || '/'
+  const requested = (rawPath.split('?')[0] || '/').replace(/\/+$/, '') || '/'
+  const { prefix, path: barePath } = parsePathLocale(requested)
+  const urlLocale = liveUrlLocale(requested)
+  if (urlLocale === null) {
+    return {
+      status: 404,
+      markdown: generateNotFoundMarkdown(requested, resolveLocale(prefix)),
+    }
+  }
+  const prefixedUrl = prefix != null && prefix !== DEFAULT_LOCALE
+  const locale = prefixedUrl ? resolveLocale(urlLocale) : resolveLocale(rawLocale)
+  const pathname = prefix ? barePath : requested
 
   // 1. Home page
   if (pathname === '/' || pathname === '/home') {
     return {
       status: 200,
-      markdown: await generateHomeMarkdown(locale),
+      markdown: await generateHomeMarkdown(locale, prefixedUrl ? locale : DEFAULT_LOCALE),
     }
   }
 
@@ -177,8 +199,18 @@ export async function generateMarkdownForRoute(
 /* Generators                                                                */
 /* ========================================================================= */
 
-async function generateHomeMarkdown(locale: SupportedLocale): Promise<string> {
+/**
+ * @param urlLocale language of the URL being described (`/ru` → `ru`). EN URL + `?locale=ru`
+ *   stays `en` here: the canonical is still `/`.
+ */
+async function generateHomeMarkdown(
+  locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
+): Promise<string> {
   const content = await getCachedSiteContent()
+  const liveLocales = liveLocalesForPath('/')
+  const canonicalUrl =
+    urlLocale === DEFAULT_LOCALE ? `${SITE_URL}/` : absoluteLocaleUrl(urlLocale, '/', SITE_URL)
 
   const lines: string[] = []
 
@@ -191,7 +223,14 @@ async function generateHomeMarkdown(locale: SupportedLocale): Promise<string> {
   lines.push('')
   lines.push(`> **${preHeading}** — ${subtext}`)
   lines.push('')
-  lines.push(`- **Canonical URL:** ${SITE_URL}/`)
+  lines.push(`- **Canonical URL:** ${canonicalUrl}`)
+  if (liveLocales.length > 1) {
+    const versions = liveLocales.map((code) => {
+      const href = code === DEFAULT_LOCALE ? `${SITE_URL}/` : absoluteLocaleUrl(code, '/', SITE_URL)
+      return `[${LANGUAGE_NAMES[code]}](${href})`
+    })
+    lines.push(`- **Language versions:** ${versions.join(' · ')}`)
+  }
   lines.push(`- **Official Site:** ${SITE_URL}`)
   lines.push(`- **Location:** Eilat, Israel`)
   lines.push(`- **Email:** ${content.siteSettings.email || 'order@erythro.ai'}`)

@@ -2,6 +2,7 @@ import { ANALYTICS_GA_ID, requestAnalyticsScripts } from '@/lib/analyticsEager'
 import { setConsentValue, CONSENT_ACCEPTED } from '@/lib/privacyConsent'
 import type { AuditLeadChannel } from '@/lib/auditLp'
 import { metaLeadContentName } from '@/lib/metaLead'
+import { readPageLanguageConfigParams } from '@/lib/analyticsPageLanguage'
 
 const GA_ID = ANALYTICS_GA_ID
 const PURCHASE_SEND_TO = 'AW-18453652197/-mcPCMys6Z0dEOXFsd9E'
@@ -96,6 +97,7 @@ export function ensureAnalyticsConsentAndGaConfig() {
         allow_google_signals: false,
         allow_ad_personalization_signals: false,
         send_page_view: true,
+        ...readPageLanguageConfigParams(),
         ...readCampaignConfigParams(),
       })
     }

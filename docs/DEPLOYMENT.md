@@ -608,7 +608,7 @@ pnpm cf:contact-rate-limit
 
 **В коде (Next.js):**
 
-- `public/llms.txt` — канонические факты о бренде для LLM
+- `src/lib/llmsTxt.ts` (route `/llms.txt`) — канонические факты о бренде для LLM
 - `/.well-known/mcp` — MCP discovery manifest (`src/app/.well-known/mcp/route.ts`)
 - `/api/mcp` — read-only JSON с фактами о бренде
 - `/about` — Brand Facts page
