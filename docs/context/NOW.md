@@ -1,7 +1,14 @@
 # Latest changes
 
-Обновлено: 2026-11-30 (Case slider sound toggle)  
-Статус: кнопка звука в слайдере «Наши работы» закоммичена в feat/locale-routes-phase-0; ждёт Vercel site deploy.
+Обновлено: 2026-11-30 (Case slider end-frame flash)  
+Статус: фикс вспышки первого кадра при смене баннера закоммичен в feat/locale-routes-phase-0; ждёт Vercel site deploy.
+
+## 0. Homepage — case slider flashes first frame on advance (2026-11-30)
+- **Баг:** ролик доходит до конца → ~1с первый кадр того же ролика → следующий баннер (PIT-182).
+- **Причина:** при смене `src` viewport-эффект вызывал `play()` на ещё видимом старом слое → seek в 0; плюс мгновенный `removeAttribute('src')` на кроссфейде.
+- **Сделано:** `play()` только если `frontSrcRef === src`; на `ended` — `pause()` и advance; выгрузка старого слоя через ~320ms (не трогать, если слой уже занят следующим). `CaseStudiesSection.tsx`, PIT-182.
+- **Не проверено:** в браузере до конца (dev поднимался; проверка прервана).
+- **Следующий шаг:** визуально досмотреть до `ended` на деплое.
 
 ## 0. Homepage — case slider sound (2026-11-30)
 - **Запрос:** добавить звук в слайдер баннеров «Наши работы».
