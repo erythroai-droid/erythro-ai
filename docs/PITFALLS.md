@@ -226,7 +226,7 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
-## PIT-186 — Hydration mismatch on every inner page below 1024px (splash) — OPEN
+## PIT-187 — Hydration mismatch on every inner page below 1024px (splash) — OPEN
 
 **Tags:** `splash`, `hydration`, `mobile`, `react-418`
 **Seen:** 2026-12-01 — locale Phase 3 smoke (`next start`) and prod `erythro.ai/privacy`: React #418 «server rendered HTML didn't match the client» on `/privacy`, `/he/privacy`, `/ru/about`… at widths ≤ 1023px; none at 1280.
@@ -238,6 +238,21 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 **Fix (not done):** decide on the client after hydration (render the same thing on both sides, then hide via effect / CSS `@media (max-width: 1023px)`), not in the first render.
 
 **Prevent:** Never branch the first render on `window` / `matchMedia`; check the console at a phone width after splash changes.
+
+---
+
+## PIT-186 — Shell site-content fallback poisons burger menu on /blog and /portfolio
+
+**Tags:** `cache`, `navbar`, `blog`, `portfolio`, `unstable_cache`, `supabase`
+**Seen:** 2026-11-30 — burger on `/blog` and `/portfolio` showed static defaults (КЕЙСЫ / CASE STUDIES, old phone) while `/`, `/about` kept the CMS Header menu.
+
+**Symptom:** Blog/portfolio list chrome differs from the rest of the site: shorter nav, no Home / Ai-Аудит, no Services/Solutions accordions, default phone in the open burger.
+
+**Cause:** Those routes use `getCachedShellSiteContent`. On a Postgres timeout (`EAUTHTIMEOUT`) the loader returned `defaultSiteContent`, and `unstable_cache` stored that fallback with no TTL. Full `getCachedSiteContent` stayed healthy, so only shell pages looked wrong until the tag/key was cleared.
+
+**Fix:** Cached loaders throw on Payload/DB failure; `getCachedSiteContent` / `getCachedShellSiteContent` / `getCachedSeoSettings` catch and return defaults for the current request only. Cache keys bumped to `site-content-v21-no-fallback-cache`, `site-shell-content-v7-no-fallback-cache`, `seo-settings-v2-no-fallback-cache`.
+
+**Prevent:** Never return a soft fallback from inside a function wrapped by `unstable_cache`. Soft-fallback only in the wrapper after the cache call. After a pooler blip, soft-save Header (or `POST /api/revalidate`) so ISR pages rebuild.
 
 ---
 
