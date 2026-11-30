@@ -727,8 +727,10 @@ export async function getSiteContent(): Promise<SiteContent> {
     content.cookieConsent.accept = L(settings?.cookieAccept, content.cookieConsent.accept)
     content.cookieConsent.decline = L(settings?.cookieDecline, content.cookieConsent.decline)
   } catch (err) {
-    console.error('[getSiteContent] Falling back to default content:', err)
-    return structuredClone(defaultSiteContent)
+    // Re-throw so unstable_cache does not store defaults (PIT-186). Callers that
+    // need a soft fallback use getCachedSiteContent.
+    console.error('[getSiteContent] Payload/DB read failed:', err)
+    throw err
   }
 
   // Keep newly added static keys (e.g. statementLink, privacyLink) even if a
@@ -1019,8 +1021,10 @@ export async function getShellSiteContent(): Promise<SiteContent> {
     content.cookieConsent.accept = L(settings?.cookieAccept, content.cookieConsent.accept)
     content.cookieConsent.decline = L(settings?.cookieDecline, content.cookieConsent.decline)
   } catch (err) {
-    console.error('[getShellSiteContent] Falling back to default content:', err)
-    return structuredClone(defaultSiteContent)
+    // Re-throw so unstable_cache does not store defaults (PIT-186). Soft fallback
+    // lives in getCachedShellSiteContent only.
+    console.error('[getShellSiteContent] Payload/DB read failed:', err)
+    throw err
   }
 
   content.accessibility = {
@@ -1047,17 +1051,38 @@ export async function getShellSiteContent(): Promise<SiteContent> {
  * Cached variant of {@link getSiteContent}. Locale-independent (all locales).
  * Invalidated via `SITE_CONTENT_TAG` when content is edited in Payload admin.
  * Prefer {@link getCachedShellSiteContent} on chrome-only routes.
+ *
+ * Failures are not cached: the inner read throws, and only this wrapper returns
+ * static defaults for the current request (PIT-186).
  */
-export const getCachedSiteContent = unstable_cache(getSiteContent, ['site-content-v20-plan-enabled'], {
+const cachedSiteContent = unstable_cache(getSiteContent, ['site-content-v21-no-fallback-cache'], {
   tags: [SITE_CONTENT_TAG],
 })
 
+export async function getCachedSiteContent(): Promise<SiteContent> {
+  try {
+    return await cachedSiteContent()
+  } catch (err) {
+    console.error('[getCachedSiteContent] Falling back to default content:', err)
+    return structuredClone(defaultSiteContent)
+  }
+}
+
 /** Cached chrome/shell content — no hero/service media. */
-export const getCachedShellSiteContent = unstable_cache(
+const cachedShellSiteContent = unstable_cache(
   getShellSiteContent,
-  ['site-shell-content-v6-plan-enabled'],
+  ['site-shell-content-v7-no-fallback-cache'],
   { tags: [SITE_CONTENT_TAG] },
 )
+
+export async function getCachedShellSiteContent(): Promise<SiteContent> {
+  try {
+    return await cachedShellSiteContent()
+  } catch (err) {
+    console.error('[getCachedShellSiteContent] Falling back to default content:', err)
+    return structuredClone(defaultSiteContent)
+  }
+}
 
 export interface SeoSettings {
   title?: Partial<Record<(typeof LOCALES)[number], string>>
@@ -1067,8 +1092,8 @@ export interface SeoSettings {
 
 /**
  * Fetches only the SEO-related fields from the Site Settings global.
- * Returns an empty object on any failure so the layout can fall back
- * to its static defaults.
+ * Throws on Payload/DB failure (PIT-186). Soft empty fallback is in
+ * {@link getCachedSeoSettings}.
  */
 export async function getSeoSettings(): Promise<SeoSettings> {
   try {
@@ -1101,12 +1126,21 @@ export async function getSeoSettings(): Promise<SeoSettings> {
     if (og) out.ogImage = og
     return out
   } catch (err) {
-    console.error('[getSeoSettings] Falling back to static SEO:', err)
-    return {}
+    console.error('[getSeoSettings] Payload/DB read failed:', err)
+    throw err
   }
 }
 
 /** Cached variant of {@link getSeoSettings}; shares the site-content tag. */
-export const getCachedSeoSettings = unstable_cache(getSeoSettings, ['seo-settings'], {
+const cachedSeoSettings = unstable_cache(getSeoSettings, ['seo-settings-v2-no-fallback-cache'], {
   tags: [SITE_CONTENT_TAG],
 })
+
+export async function getCachedSeoSettings(): Promise<SeoSettings> {
+  try {
+    return await cachedSeoSettings()
+  } catch (err) {
+    console.error('[getCachedSeoSettings] Falling back to static SEO:', err)
+    return {}
+  }
+}
