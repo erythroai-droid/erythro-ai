@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSiteContent } from './SiteContentProvider'
 import Button from './Button'
@@ -11,6 +11,9 @@ import {
   setConsentValue,
   type ConsentValue,
 } from '@/lib/privacyConsent'
+
+/** CSS custom property with the visible cookie bar height (`0px`/unset when hidden). */
+export const COOKIE_BAR_HEIGHT_VAR = '--cookie-consent-h'
 
 interface CookieConsentProps {
   locale: string
@@ -38,6 +41,24 @@ export default function CookieConsent({ locale, theme, privacyHref = '/privacy' 
     return () => window.removeEventListener(CONSENT_OPEN_EVENT, onOpen)
   }, [])
 
+  // Publish the bar's real height as `--cookie-consent-h` on <html> while it is shown, so
+  // floating launchers (AI consultant, LP WhatsApp FAB) sit above it instead of covering
+  // the Accept button (PIT-185). Removed when the bar closes → launchers drop back.
+  const barRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = barRef.current
+    if (!visible || !el) return
+    const root = document.documentElement
+    const publish = () => root.style.setProperty(COOKIE_BAR_HEIGHT_VAR, `${Math.ceil(el.getBoundingClientRect().height)}px`)
+    publish()
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(publish) : null
+    observer?.observe(el)
+    return () => {
+      observer?.disconnect()
+      root.style.removeProperty(COOKIE_BAR_HEIGHT_VAR)
+    }
+  }, [visible])
+
   const handleConsent = (value: ConsentValue) => {
     setConsentValue(value)
     if (value === 'declined') {
@@ -60,6 +81,7 @@ export default function CookieConsent({ locale, theme, privacyHref = '/privacy' 
 
   return (
     <div
+      ref={barRef}
       data-cookie-consent=""
       className="fixed inset-x-0 bottom-0 z-[60] w-full pointer-events-none"
       role="region"
