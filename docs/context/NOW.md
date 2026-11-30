@@ -1,7 +1,20 @@
 # Latest changes
 
-Обновлено: 2026-11-30 (Merge main + case slider flash fix)  
-Статус: конфликты PR #479 сняты и запушены (`846c646`); PR mergeable; вспышка кадра = **PIT-183** (locale Phase 1 = PIT-182).
+Обновлено: 2026-12-01 (бургер /blog+/portfolio = дефолты из отравленного shell-кэша)  
+Статус: код правки локально; на прод — после deploy + soft-save Header (или `/api/revalidate`).
+
+## 0. Blog + Portfolio — burger menu ≠ rest of site (2026-12-01)
+- **Баг:** на `/blog` и `/portfolio` в бургере старое меню (КЕЙСЫ/CASE STUDIES, без Главная/Ai-Аудит/аккордеонов) и старый телефон; на `/` и `/about` — актуальный Header из CMS.
+- **Причина:** list-страницы берут `getCachedShellSiteContent`; после Postgres `EAUTHTIMEOUT` лоадер вернул `defaultSiteContent`, и `unstable_cache` это закэшировал (PIT-185). Full `getCachedSiteContent` остался живым.
+- **Сделано:** при ошибке DB лоадеры бросают; soft-fallback только в обёртках `getCached*`; ключи кэша `site-content-v21-…`, `site-shell-content-v7-…`, `seo-settings-v2-…`. PIT-185 (+ Obsidian).
+- **Не проверено:** прод после деплоя (нужен Vercel site deploy → Soft-save Header или `POST /api/revalidate`, чтобы ISR `/blog`/`/portfolio` пересобрались).
+- **Следующий шаг:** commit/PR → deploy → soft-save → сверить бургер на `/blog`, `/portfolio`, `/about`.
+
+## 0. Locale URL routing — Фаза 2: GSC + GA4 Admin (2026-11-30)
+- **GSC** (`https://erythro.ai/`): sitemap `/sitemap.xml` переотправлен → **Успешно**, **58** страниц (было 56). URL Inspection `/ru` и `/he` — «Обнаружена, не проиндексирована» (из sitemap); **запрос индексирования** отправлен для обоих.
+- **GA4** (`G-F3BTVWGDRS`): custom dimension **Page language** → event scope, parameter `page_language` (создан 30 нояб. 2026; рядом Lead Source / Plan Slug).
+- **Осталось опционально:** живой DebugView `page_language` после Accept cookies на `erythro.ai/ru|/he|/` (нужен Google Analytics Debugger или `debug_mode: true` в консоли).
+- **Следующий шаг:** Фаза 3 по команде (about/contacts/legal/accessibility).
 
 ## 0. Homepage — case slider flashes first frame on advance (2026-11-30)
 - **Баг:** ролик доходит до конца → ~1с первый кадр того же ролика → следующий баннер (PIT-183; номер сдвинут: PIT-182 занят locale Phase 1).
