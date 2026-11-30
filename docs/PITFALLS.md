@@ -244,6 +244,21 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-181 — Home case slider jumps tall on mobile when switching slides (1080×1080 banners)
+
+**Tags:** `home`, `video`, `slider`, `mobile`, `aspect-ratio`
+**Seen:** 2026-11-30 — "Our works" on mobile: frame jerks like 1080×1920 on every slide change even though banners are 1080×1080.
+
+**Symptom:** Mobile banner frame briefly stretches to portrait height on prev/next / auto-advance, then snaps back to square.
+
+**Cause:** Before `loadedmetadata`, `CaseStudiesSection` used fallback `9/16` whenever the next slide’s `src` was not yet in `aspectBySrc`. Crossfade kept the old frame, but `aspectRatio` on the Link jumped to portrait until the new file reported `videoWidth/videoHeight`.
+
+**Fix:** Mobile fallback → `1` (1080×1080); keep `lastAspectRef` across slide swaps so an unknown next file reuses the previous measured ratio instead of the fallback. CMS `videoMobile` copy → 1080×1080.
+
+**Prevent:** Do not assume a dedicated mobile file is 9:16. Until metadata arrives, reuse the last measured aspect (or a fallback that matches the current asset spec).
+
+---
+
 ## PIT-180 — Home case slider: poster hangs after reload, slides start only after an arrow click
 
 **Tags:** `home`, `video`, `slider`, `react-effects`

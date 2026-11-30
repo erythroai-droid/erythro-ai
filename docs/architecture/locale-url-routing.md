@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фаза 0 — на проде (PR #475, прод не меняет). Фаза 1 сделана 2026-11-30 в ветке `feat/locale-routes-phase-1` (worktree `c:deverythro-ai-locale-p1`), флаг выключен → поведение прода не меняется, кроме `/en/…` 404 → 308. Итоги — §4 «Фаза 1 — результат». Следующая — **Фаза 2** по команде.
+**Статус:** Фаза 0 — на проде (PR #475, прод не меняет). Фаза 1 сделана 2026-11-30 в ветке `feat/locale-routes-phase-1` (worktree `C:/dev/erythro-ai-locale-p1`), флаг выключен → поведение прода не меняется, кроме `/en/…` 404 → 308. Итоги — §4 «Фаза 1 — результат». Следующая — **Фаза 2** по команде.
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 

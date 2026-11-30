@@ -1,15 +1,28 @@
 # Latest changes
 
 Обновлено: 2026-11-30 (Locale routes — Фаза 1)  
-Статус: Фаза 0 на проде; Фаза 1 сделана в ветке `feat/locale-routes-phase-1` (worktree `c:deverythro-ai-locale-p1`), не закоммичена, флаг `LOCALE_ROUTES` выключен.
+Статус: Фаза 0 на проде; Фаза 1 сделана в ветке `feat/locale-routes-phase-1` (worktree `C:/dev/erythro-ai-locale-p1`), закоммичена и запушена, ждёт GitHub PR; флаг `LOCALE_ROUTES` выключен.
 
-## 0. Locale URL routing — Фаза 1 (2026-11-30, ветка `feat/locale-routes-phase-1` от `main`, worktree `c:deverythro-ai-locale-p1`)
-- **Почему worktree:** в `c:deverythro-ai` работает dev-сервер другой сессии и лежат незакоммиченные правки пользователя — перенос всего дерева там бы их задел.
+## 0. Locale URL routing — Фаза 1 (2026-11-30, ветка `feat/locale-routes-phase-1` от `main`, worktree `C:/dev/erythro-ai-locale-p1`)
+- **Почему worktree:** в `C:/dev/erythro-ai` работает dev-сервер другой сессии и лежат незакоммиченные правки пользователя — перенос всего дерева там бы их задел.
 - **Сделано:** `(frontend)/*` → `(frontend)/[locale]/*` (`git mv`); proxy: EN → rewrite `/en/…`, `/en/…` → 308, `/ru|he` только при флаге + готовом разделе (иначе 404); root layout `lang`/`dir` из пути; главная `/ru`, `/he` — SSR на языке URL + canonical/hreflang; ссылки меню/футера/CTA/якорей/логотипа и переключатель — по URL (`src/lib/localeRoutes.ts`); guard `requireRouteLocale` во всех страницах; заставка/скролл/bootstrap без учёта префикса; ревалидация блога и `/api/revalidate` под `[locale]`; флаг вшивается при сборке (`next.config` → `NEXT_PUBLIC_LOCALE_ROUTES`). Готовые разделы — только `/`.
 - **Нашли и исправили по ходу:** `(audit-lp)/layout.tsx` импортировал `../(frontend)/styles.css` (сломало бы LP-сборку) → PIT-182 (+ Obsidian) + тест `cssImports`.
 - **Проверено:** unit 40/349 ✓, API 3/3 ✓, tsc 0 новых, ESLint 0 новых ошибок; `next build` флаг off и `ru,he` ✓; флаг off vs прод на 22 URL — идентично, кроме `/en/audit` 404 → 308; флаг on — `/ru`, `/he` SSR/hreflang/переключатель/ссылки ✓. Подробно — [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 1 — результат».
 - **Не проверено:** анимации глазами (панель браузера скрыта), мобильные ширины, Vercel-сборка. `admin.e2e` не запускался (пишет пользователя в прод-БД).
 - **Следующий шаг:** commit + push → GitHub PR → merge → Vercel site deploy → smoke прода (EN как раньше, `/ru`/`/he` 404, `/en/audit` 308). Затем по команде — Фаза 2 (sitemap, JSON-LD `inLanguage`, markdown/llms, GA4, включение флага для главной).
+
+## 0. Homepage — case slider sound (2026-11-30)
+- **Запрос:** добавить звук в слайдер баннеров «Наши работы».
+- **Сделано:** старт muted (автоплей на главной без жеста); кнопка unmute/mute в контролах (EN/RU/HE); буферный слой всегда muted; preference сохраняется между слайдами; если браузер режет audible play — UI снова muted. CMS copy: audio optional. Файл: `CaseStudiesSection.tsx`, `CaseStudies.ts`.
+- **Не проверено:** в браузере (по AGENTS — только по команде). Нужны ролики с аудиодорожкой в CMS.
+- **Следующий шаг:** визуально unmute → смена слайда со звуком → Vercel site deploy.
+
+## 0. Homepage — mobile case slider aspect jump (2026-11-30)
+- **Баг:** на мобилке в «Наших работах» при смене слайда рамка прыгает как 1080×1920, хотя баннеры 1080×1080.
+- **Причина:** до `loadedmetadata` fallback был `9/16`; у нового `src` ещё нет записи в `aspectBySrc` → краткий портрет, потом snap в 1:1 (PIT-181).
+- **Сделано:** mobile fallback → `1`; `lastAspectRef` держит прошлую измеренную пропорцию между слайдами; CMS `videoMobile` + `payload-types` → 1080×1080. Файлы: `CaseStudiesSection.tsx`, `CaseStudies.ts`, `payload-types.ts`, `docs/PITFALLS.md`.
+- **Не проверено:** в браузере/на телефоне (по AGENTS — только по команде).
+- **Следующий шаг:** визуально на 375px (стрелки / точки / auto-advance) → Vercel site deploy.
 
 ## 0. Locale URL routing — Фаза 0 выполнена (2026-11-29, ветка `feat/locale-routes-phase-0` от `origin/main`)
 - **Сделано:** `src/lib/localePath.ts` (path math: `parsePathLocale`, `stripLocalePrefix`, `localePath`, `isLocalizablePath`, `absoluteLocaleUrl`, `buildLocaleAlternates`), `src/lib/localeRoutes.ts` (флаг `LOCALE_ROUTES`, пусто = выкл.), `src/components/LocaleLink.tsx` (`LocaleLink`, `useLocalePath`, `usePathLocale`). Нигде не подключены — **поведение прода не меняется**. Тесты: `tests/int/localePath|localeRoutes|localeLink.int.spec.ts` (27).

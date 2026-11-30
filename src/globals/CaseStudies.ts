@@ -42,7 +42,8 @@ export const CaseStudies: GlobalConfig = {
           relationTo: 'media',
           required: true,
           admin: {
-            description: 'Desktop banner — 1920×1080 (16:9), short muted MP4/WebM.',
+            description:
+              'Desktop banner — 1920×1080 (16:9), short MP4/WebM. Audio track optional; site starts muted with an unmute control.',
           },
         },
         {
@@ -51,7 +52,7 @@ export const CaseStudies: GlobalConfig = {
           relationTo: 'media',
           admin: {
             description:
-              'Mobile banner — vertical 1080×1920 (9:16) or 16:9; the frame follows the file proportions. Empty → this slide is hidden on mobile (desktop only).',
+              'Mobile banner — 1080×1080 (1:1), short MP4/WebM (lighter than desktop). Audio optional; empty → hidden on mobile.',
           },
         },
       ],

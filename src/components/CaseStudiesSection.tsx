@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSiteContent } from './SiteContentProvider'
 import StylizedSectionTitle from './StylizedSectionTitle'
@@ -32,24 +32,41 @@ type BannerSlide = { video: string; videoMobile?: string }
  * Dual-buffer player: keep the current frame visible while the next slide buffers,
  * then crossfade. Only the active (and optionally next) file is attached — not all.
  */
-function CaseStudyBannerPlayer({
-  src,
-  label,
-  sectionRef,
-  containerRef,
-  loop = true,
-  onEnded,
-  onAspect,
-}: {
-  src: string
-  label: string
-  sectionRef: React.RefObject<HTMLElement | null>
-  containerRef: React.RefObject<HTMLElement | null>
-  loop?: boolean
-  onEnded?: () => void
-  /** Intrinsic width / height of the loaded file (portrait mobile banners → < 1). */
-  onAspect?: (src: string, ratio: number) => void
-}) {
+type CaseStudyBannerPlayerHandle = {
+  /** Apply mute immediately inside the click gesture (autoplay policies). */
+  applyMuted: (next: boolean) => void
+}
+
+const CaseStudyBannerPlayer = forwardRef<
+  CaseStudyBannerPlayerHandle,
+  {
+    src: string
+    label: string
+    sectionRef: React.RefObject<HTMLElement | null>
+    containerRef: React.RefObject<HTMLElement | null>
+    loop?: boolean
+    /** Front layer follows this; the buffering layer stays muted so autoplay/preload keeps working. */
+    muted?: boolean
+    onEnded?: () => void
+    /** Intrinsic width / height of the loaded file (square mobile → 1, desktop → 16/9). */
+    onAspect?: (src: string, ratio: number) => void
+    /** Browser refused audible play — caller should flip UI back to muted. */
+    onAutoplayBlocked?: () => void
+  }
+>(function CaseStudyBannerPlayer(
+  {
+    src,
+    label,
+    sectionRef,
+    containerRef,
+    loop = true,
+    muted = true,
+    onEnded,
+    onAspect,
+    onAutoplayBlocked,
+  },
+  ref,
+) {
   const layerARef = useRef<HTMLVideoElement | null>(null)
   const layerBRef = useRef<HTMLVideoElement | null>(null)
   const [frontIsA, setFrontIsA] = useState(true)
@@ -60,13 +77,44 @@ function CaseStudyBannerPlayer({
   const frontSrcRef = useRef<string | null>(null)
   const loadingSrcRef = useRef<string | null>(null)
   const inViewRef = useRef(false)
+  const mutedRef = useRef(muted)
+  mutedRef.current = muted
   const onEndedRef = useRef(onEnded)
   onEndedRef.current = onEnded
   const onAspectRef = useRef(onAspect)
   onAspectRef.current = onAspect
+  const onAutoplayBlockedRef = useRef(onAutoplayBlocked)
+  onAutoplayBlockedRef.current = onAutoplayBlocked
 
   const frontRef = frontIsA ? layerARef : layerBRef
   const backRef = frontIsA ? layerBRef : layerARef
+
+  const playAudible = (el: HTMLVideoElement) => {
+    el.muted = mutedRef.current
+    void el.play().catch(() => {
+      if (!mutedRef.current) {
+        el.muted = true
+        onAutoplayBlockedRef.current?.()
+        void el.play().catch(() => {})
+      }
+    })
+  }
+
+  useImperativeHandle(ref, () => ({
+    applyMuted: (next: boolean) => {
+      mutedRef.current = next
+      const front = frontRef.current
+      const back = backRef.current
+      if (back) back.muted = true
+      if (!front || !frontSrcRef.current) return
+      if (next) {
+        front.muted = true
+        return
+      }
+      if (inViewRef.current) playAudible(front)
+      else front.muted = false
+    },
+  }))
 
   useEffect(() => {
     const section = sectionRef.current
@@ -107,11 +155,27 @@ function CaseStudyBannerPlayer({
     const front = frontRef.current
     if (!front || !frontSrcRef.current) return
     if (inView) {
-      void front.play().catch(() => {})
+      playAudible(front)
     } else {
       front.pause()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inView, frontIsA, src])
+
+  // Keep the visible layer in sync with the mute toggle; off-layer stays silent.
+  useEffect(() => {
+    const front = frontRef.current
+    const back = backRef.current
+    if (back) back.muted = true
+    if (!front || !frontSrcRef.current) return
+    if (muted) {
+      front.muted = true
+      return
+    }
+    if (inViewRef.current) playAudible(front)
+    else front.muted = false
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [muted, frontIsA])
 
   // Load gate flips once (near OR in view); depending on the two flags separately re-ran the
   // effect mid-load, its cleanup dropped the ready listeners and the poster hung until a click.
@@ -165,12 +229,14 @@ function CaseStudyBannerPlayer({
 
       if (front) {
         front.pause()
+        front.muted = true
         front.removeAttribute('src')
         front.load()
         attachedRef.current[frontKey] = null
       }
 
-      if (inViewRef.current) void back.play().catch(() => {})
+      if (inViewRef.current) playAudible(back)
+      else back.muted = mutedRef.current
     }
 
     const onError = () => {
@@ -182,6 +248,7 @@ function CaseStudyBannerPlayer({
       if (!loop || !frontSrcRef.current) onEndedRef.current?.()
     }
 
+    // Buffer muted so autoplay policies allow the hidden layer to start (iOS needs play()).
     back.muted = true
     back.playsInline = true
     back.loop = loop
@@ -218,7 +285,7 @@ function CaseStudyBannerPlayer({
     const handleEnded = () => {
       if (loop) {
         front.currentTime = 0
-        void front.play().catch(() => {})
+        playAudible(front)
         return
       }
       onEndedRef.current?.()
@@ -227,6 +294,7 @@ function CaseStudyBannerPlayer({
     front.loop = loop
     front.addEventListener('ended', handleEnded)
     return () => front.removeEventListener('ended', handleEnded)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frontIsA, loop, src])
 
   const layerClass = (isFront: boolean) =>
@@ -251,7 +319,7 @@ function CaseStudyBannerPlayer({
       <video
         ref={layerARef}
         className={layerClass(frontIsA)}
-        muted
+        muted={frontIsA ? muted : true}
         playsInline
         preload="none"
         aria-label={frontIsA ? label : undefined}
@@ -260,7 +328,7 @@ function CaseStudyBannerPlayer({
       <video
         ref={layerBRef}
         className={layerClass(!frontIsA)}
-        muted
+        muted={!frontIsA ? muted : true}
         playsInline
         preload="none"
         aria-label={!frontIsA ? label : undefined}
@@ -268,7 +336,7 @@ function CaseStudyBannerPlayer({
       />
     </>
   )
-}
+})
 
 const TRAILING_VIEW_ALL_CHEVRONS = /(?:[\s\u00A0\u202F])*(?:<<|>>|‹‹|››|«|»|＞＞|≫)+$/u
 const STRAY_RIGHT_ARROWS = /[>›»＞≫]+/g
@@ -310,7 +378,22 @@ const SLIDER_COPY = {
   prev: { en: 'Previous banner', ru: 'Предыдущий баннер', he: 'באנר קודם' },
   next: { en: 'Next banner', ru: 'Следующий баннер', he: 'באנר הבא' },
   slide: { en: 'Banner', ru: 'Баннер', he: 'באנר' },
+  soundOn: { en: 'Turn sound on', ru: 'Включить звук', he: 'הפעלת סאונד' },
+  soundOff: { en: 'Turn sound off', ru: 'Выключить звук', he: 'השתקת סאונד' },
 } as const
+
+function SoundIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 5 6 9H3v6h3l5 4V5z" />
+      {muted ? (
+        <path d="m22 9-6 6M16 9l6 6" />
+      ) : (
+        <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+      )}
+    </svg>
+  )
+}
 
 // Brand logos path mappings
 const brandLogos = [
@@ -343,7 +426,7 @@ function resolveSlides(
     : translations.video
       ? [{ video: translations.video, videoMobile: translations.videoMobile || undefined }]
       : []
-  // Mobile shows only slides that have their own (vertical) mobile file — never the 16:9 desktop one.
+  // Mobile shows only slides that have their own mobile file — never the desktop 16:9 stand-in.
   if (isDesktop === false) {
     return fromCms.filter((b) => typeof b.videoMobile === 'string' && b.videoMobile.trim())
   }
@@ -368,16 +451,31 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
   const current = count ? slides[safeIndex] : null
   const videoSrc = current ? slideSrc(current, isDesktop) : null
   const multi = count > 1
+  // Homepage has no prior gesture — start muted so autoplay works; user unmutes via the control.
+  const [muted, setMuted] = useState(true)
+  const playerRef = useRef<CaseStudyBannerPlayerHandle | null>(null)
   const [aspectBySrc, setAspectBySrc] = useState<Record<string, number>>({})
-  const hasOwnMobile = Boolean(current?.videoMobile && current.videoMobile !== current.video)
-  // Until metadata arrives: desktop 16:9; a dedicated mobile file is assumed portrait 9:16.
-  const fallbackAspect = isDesktop === false && hasOwnMobile ? 9 / 16 : 16 / 9
-  const aspect = (videoSrc && aspectBySrc[videoSrc]) || fallbackAspect
+  // Hold the last measured ratio across slide swaps so an unknown next file does not
+  // briefly snap to the fallback (was 9:16 → tall jump on 1080×1080 mobile banners).
+  const lastAspectRef = useRef<number | null>(null)
+  const measuredAspect = videoSrc ? aspectBySrc[videoSrc] : undefined
+  // Until metadata arrives: desktop 16:9; mobile banners are 1080×1080 (1:1).
+  const fallbackAspect = isDesktop === false ? 1 : 16 / 9
+  const aspect = measuredAspect ?? lastAspectRef.current ?? fallbackAspect
   const isPortrait = aspect < 1
   const handleAspect = (src: string, ratio: number) => {
     if (!Number.isFinite(ratio) || ratio <= 0) return
+    lastAspectRef.current = ratio
     setAspectBySrc((m) => (m[src] === ratio ? m : { ...m, [src]: ratio }))
   }
+
+  useEffect(() => {
+    lastAspectRef.current = null
+  }, [isDesktop])
+
+  useEffect(() => {
+    if (measuredAspect != null) lastAspectRef.current = measuredAspect
+  }, [measuredAspect])
   const lang = (locale === 'ru' || locale === 'he' ? locale : 'en') as 'en' | 'ru' | 'he'
 
   const go = (step: number) => {
@@ -528,7 +626,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
           </p>
         </div>
 
-        {/* Frame follows the file: 1920×1080 on desktop, vertical mobile banners stay portrait.
+        {/* Frame: 1920×1080 desktop, 1080×1080 mobile (fallback); still follows file metadata.
             Natural height only (no flex-1 overflow over the CTA). */}
         <div
           ref={mediaBlockRef}
@@ -543,13 +641,16 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
           >
             {videoSrc ? (
               <CaseStudyBannerPlayer
+                ref={playerRef}
                 src={videoSrc}
                 label={`${t(translations.cardTitle)}${multi ? ` — ${safeIndex + 1}/${count}` : ''}`}
                 sectionRef={sectionRef}
                 containerRef={cardRef}
                 loop={!multi}
+                muted={muted}
                 onEnded={multi ? () => go(1) : undefined}
                 onAspect={handleAspect}
+                onAutoplayBlocked={() => setMuted(true)}
               />
             ) : (
               <img
@@ -563,55 +664,76 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
             )}
           </Link>
 
-          {multi ? (
+          {videoSrc ? (
             <div
               className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center pb-3 sm:pb-4"
               dir="ltr"
             >
-              <div className="pointer-events-auto flex items-center gap-3 rounded-full bg-black/35 px-3 py-2 backdrop-blur-[2px]">
+              <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-black/35 px-2.5 py-2 backdrop-blur-[2px] sm:gap-3 sm:px-3">
+                {multi ? (
+                  <button
+                    type="button"
+                    aria-label={SLIDER_COPY.prev[lang]}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      go(-1)
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                  </button>
+                ) : null}
+                {multi ? (
+                  <div className="flex items-center gap-1.5" role="tablist" aria-label={t(translations.preTitle)}>
+                    {slides.map((slide, i) => (
+                      <button
+                        key={`${slide.video}-${i}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={i === safeIndex}
+                        aria-label={`${SLIDER_COPY.slide[lang]} ${i + 1} / ${count}`}
+                        className={`h-1.5 rounded-full transition-all duration-300 ${
+                          i === safeIndex ? 'w-5 bg-white' : 'w-1.5 bg-white/45 hover:bg-white/70'
+                        }`}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          setIndex(i)
+                        }}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+                {multi ? (
+                  <button
+                    type="button"
+                    aria-label={SLIDER_COPY.next[lang]}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      go(1)
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  aria-label={SLIDER_COPY.prev[lang]}
+                  aria-label={muted ? SLIDER_COPY.soundOn[lang] : SLIDER_COPY.soundOff[lang]}
+                  aria-pressed={!muted}
                   className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white"
                   onClick={(e) => {
                     e.preventDefault()
-                    go(-1)
+                    e.stopPropagation()
+                    const next = !muted
+                    setMuted(next)
+                    playerRef.current?.applyMuted(next)
                   }}
                 >
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m15 18-6-6 6-6" />
-                  </svg>
-                </button>
-                <div className="flex items-center gap-1.5" role="tablist" aria-label={t(translations.preTitle)}>
-                  {slides.map((slide, i) => (
-                    <button
-                      key={`${slide.video}-${i}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={i === safeIndex}
-                      aria-label={`${SLIDER_COPY.slide[lang]} ${i + 1} / ${count}`}
-                      className={`h-1.5 rounded-full transition-all duration-300 ${
-                        i === safeIndex ? 'w-5 bg-white' : 'w-1.5 bg-white/45 hover:bg-white/70'
-                      }`}
-                      onClick={(e) => {
-                        e.preventDefault()
-                        setIndex(i)
-                      }}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  aria-label={SLIDER_COPY.next[lang]}
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/15 hover:text-white"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    go(1)
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m9 18 6-6-6-6" />
-                  </svg>
+                  <SoundIcon muted={muted} />
                 </button>
               </div>
             </div>
