@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import LocaleLink from '@/components/LocaleLink'
 import { BorderBeam } from 'border-beam'
 import Button from '@/components/Button'
 import { gsap } from 'gsap'
@@ -970,14 +971,14 @@ function AuditPricingPanel({
 
       <div className="flex flex-col items-center gap-2 text-center">
         <p className={`m-0 text-sm font-light ${bodyTone}`}>{tAudit(pricing.agency, locale)}</p>
-        <Link
+        <LocaleLink
           href="/contacts"
           className={`text-sm font-medium uppercase tracking-[0.12em] transition-colors ${
             isLight ? 'text-coal-900 hover:text-erythro-500' : 'text-gold-500 hover:text-white'
           }`}
         >
           {tAudit(pricing.agencyCta, locale)}
-        </Link>
+        </LocaleLink>
       </div>
     </div>
   )

@@ -4,51 +4,40 @@ import type { Metadata } from 'next'
 import ContactsClient from './ContactsClient'
 import { getCachedSiteContent } from '@/lib/getSiteContent'
 import { contactsPage, tContacts } from '@/lib/contactsPage'
-import { defaultShareImages } from '@/lib/ogImages'
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://erythro.ai'
+import { isSiteLocale } from '@/lib/localePath'
+import { localePageMetadata } from '@/lib/localePageMetadata'
 
 /**
  * Full Route Cache / CDN: static HTML with ISR. Must not call cookies()/headers()
- * anywhere in this tree. Locale hydrates client-side (PIT-056).
+ * anywhere in this tree (PIT-056).
+ * EN (`/contacts`): SSR `en`, locale hydrates client-side from cookie/browser (as before).
+ * RU/HE (`/ru/contacts`, `/he/contacts`, behind LOCALE_ROUTES): SSR in the URL language.
  */
 export const dynamic = 'force-static'
 export const revalidate = 3600
 
-const CONTACTS_TITLE = `${tContacts(contactsPage.title, 'en')} | Erythro.ai`
-const CONTACTS_DESCRIPTION = tContacts(contactsPage.metaDescription, 'en')
-const { openGraphImages, twitterImages } = defaultShareImages(CONTACTS_TITLE)
+const PATH = `/${contactsPage.slug}`
 
-export const metadata: Metadata = {
-  title: CONTACTS_TITLE,
-  description: CONTACTS_DESCRIPTION,
-  alternates: { canonical: `/${contactsPage.slug}` },
-  // Child openGraph replaces layout OG — must include images (PIT-079).
-  openGraph: {
-    title: CONTACTS_TITLE,
-    description: CONTACTS_DESCRIPTION,
-    url: `${SITE_URL}/${contactsPage.slug}`,
-    siteName: 'Erythro.ai',
-    type: 'website',
-    images: openGraphImages,
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: CONTACTS_TITLE,
-    description: CONTACTS_DESCRIPTION,
-    images: twitterImages,
-  },
+type Props = { params: LocaleRouteParams }
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params
+  if (!isSiteLocale(locale)) return {}
+  return localePageMetadata({
+    path: PATH,
+    locale,
+    title: `${tContacts(contactsPage.title, locale)} | Erythro.ai`,
+    description: tContacts(contactsPage.metaDescription, locale),
+  })
 }
 
-export default async function ContactsPage({ params }: { params: LocaleRouteParams }) {
-  await requireRouteLocale(params, '/contacts')
+export default async function ContactsPage({ params }: Props) {
+  const locale = await requireRouteLocale(params, PATH)
   const content = await getCachedSiteContent()
 
-  return (
-    <ContactsClient
-      initialLocale="en"
-      content={content}
-      clientHydratePrefs
-    />
+  return locale === 'en' ? (
+    <ContactsClient initialLocale="en" content={content} clientHydratePrefs />
+  ) : (
+    <ContactsClient initialLocale={locale} content={content} pathLocale={locale} />
   )
 }

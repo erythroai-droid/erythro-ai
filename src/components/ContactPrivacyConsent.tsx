@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
+import LocaleLink from '@/components/LocaleLink'
 import { contactForm } from '@/translations'
 
 interface ContactPrivacyConsentProps {
@@ -44,14 +44,15 @@ function LegalAnchor({
       </a>
     )
   }
+  // Site-relative: keep the reader in the URL language (`/ru/privacy` when that URL is live).
   return (
-    <Link
+    <LocaleLink
       href={href}
       className={className}
       {...(openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     >
       {children}
-    </Link>
+    </LocaleLink>
   )
 }
 

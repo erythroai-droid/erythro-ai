@@ -226,6 +226,21 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-187 — Hydration mismatch on every inner page below 1024px (splash) — OPEN
+
+**Tags:** `splash`, `hydration`, `mobile`, `react-418`
+**Seen:** 2026-12-01 — locale Phase 3 smoke (`next start`) and prod `erythro.ai/privacy`: React #418 «server rendered HTML didn't match the client» on `/privacy`, `/he/privacy`, `/ru/about`… at widths ≤ 1023px; none at 1280.
+
+**Symptom:** Console error #418 on mobile/tablet widths; React throws away the SSR tree and re-renders the whole root on the client (cost on mobile LCP/INP — the opposite of what the splash skip was for).
+
+**Cause:** `SplashHost` → `shouldSkipSplashSurface()` for organic inner pages returns `false` on the server (`typeof window === 'undefined'`) but `prefersMobileQuickSplash()` (`(max-width: 1023px)`) → `true` on the client. Server renders `<SplashScreen>`, client renders `null`. `sweepOrphanedSplashPlates()` only cleans the leftover plate. Introduced with «Skip splash on inner pages for faster mobile loads» (8340623). Not locale-related.
+
+**Fix (not done):** decide on the client after hydration (render the same thing on both sides, then hide via effect / CSS `@media (max-width: 1023px)`), not in the first render.
+
+**Prevent:** Never branch the first render on `window` / `matchMedia`; check the console at a phone width after splash changes.
+
+---
+
 ## PIT-186 — Shell site-content fallback poisons burger menu on /blog and /portfolio
 
 **Tags:** `cache`, `navbar`, `blog`, `portfolio`, `unstable_cache`, `supabase`

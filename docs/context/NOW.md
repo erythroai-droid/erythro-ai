@@ -1,7 +1,15 @@
 # Latest changes
 
-Обновлено: 2026-12-01 (merge main → PIT-186 shell burger; Фаза 2 + cookie PIT-185 уже в main)
-Статус: конфликты PR #482 сняты; shell-фикс = **PIT-186** (PIT-185 занят cookie/consultant). На прод — после merge/deploy + soft-save Header.
+Обновлено: 2026-12-01 (Locale routing — Фаза 3: about, contacts, legal; main влит)  
+Статус: Фаза 3 в `feat/locale-routes-phase-3` проверена и запушена; в ветку влит `main` (PR #482 — фикс бургера, PIT-186), конфликт номеров PIT: баг заставки Фазы 3 переименован в **PIT-187**. Флаг на проде включён → после деплоя `/ru|he/about`, `/contacts`, `/privacy`, `/terms`, `/accessibility` оживут сразу.
+
+## 0. Locale URL routing — Фаза 3: about, contacts, privacy, terms, accessibility (2026-12-01)
+- **Сделано:** разделы добавлены в `LOCALIZED_SECTIONS`; страницы SSR'ят язык URL (`pathLocale`, как главная), метаданные — `localePageMetadata.ts` (canonical на себя, hreflang/`og:locale` при > 1 версии), юр. страницы — общий `legalPageRoute.tsx`; внутренние ссылки на эти разделы (cookie-баннер, согласие форм, about/audit «Связаться», панель доступности) — через `LocaleLink`/`useLocalePath`; markdown canonical + «Language versions»; `llms.txt` — About/Contacts по языкам. Переводы RU/HE есть у всех пяти (проверено через markdown прода). Подробно — [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 3».
+- **Проверено (2026-12-01, по команде):** unit как CI — 42 файла / 376 тестов ✓ (новый `localeStaticPages`, правлены `localeRoutes`, `localeLink`); API 3/3 ✓; tsc 128 = 128, список идентичен `main`; ESLint — 0 ошибок, 9 старых warnings (в `main` ещё 5 ошибок `no-html-link-for-pages` в `AccessibilityPanel` — ушли). `next build` off ✓: `/about`, `/contacts`, `/privacy`, `/terms`, `/accessibility` против прода — те же title/canonical/og/meta/H1/JSON-LD; `/ru/about`, `/he/privacy` 404; HIT. `next build` `ru,he` ✓: 10 новых URL 200 HIT; `lang`/`dir`, title на языке URL, canonical на себя, hreflang en/ru/he/x-default, `og:locale` + 2 alternate (EN тоже); `/ru/audit`, `/he/blog` 404; sitemap 68 URL / 72 `xhtml:link`; `llms.txt` с About/Contacts; markdown API `/ru/about`, `/he/contacts`, `/ru/terms`, `/he/accessibility` — язык URL + canonical на себя. Браузер: `/ru/about` — ссылки на contacts/privacy/terms/accessibility → `/ru/…`, прочие → EN; cookie-баннер → `/ru/privacy`, панель доступности → `/ru/accessibility`; переключатель `/ru/about` → `/he/about` (rtl, cookie `he`); `/he/privacy` 375 — rtl, без гориз. скролла; `/ru/contacts` — форма на месте, согласие → `/ru/privacy` (не отправляли).
+- **Ошибка по ходу (моя, исправлена до коммита):** в `generateMarkdownForRoute` дважды объявил `urlLocale` → упали 3 файла тестов при загрузке; первый переименован в `liveLocale`.
+- **Нашли (старое, не от фазы):** PIT-187 — гидратация #418 на любой внутренней странице ≤ 1023px (SplashHost: сервер рисует заставку, клиент на узком экране — нет), есть и на проде `/privacy`; на 1280 ошибок нет. Не исправлено. Ещё: `<link rel=alternate type=text/markdown>` в общем layout ведёт на главную языка (`/ru`), а не на текущую страницу — было так и на EN (`/about` → `/`). `cssImports.int.spec` иногда не укладывается в 5 с под нагрузкой полного прогона (отдельно проходит).
+- **Git:** `c795fa4` + merge `origin/main` (PR #482) в `feat/locale-routes-phase-3`; конфликты только в `NOW.md` / `PITFALLS.md` (оба PIT-186 → баг заставки стал PIT-187, + Obsidian).
+- **Следующий шаг:** GitHub PR (пользователь) → merge → Vercel site deploy → smoke прода → GSC: переотправить sitemap (68 URL).
 
 ## 0. Blog + Portfolio — burger menu ≠ rest of site (2026-12-01)
 - **Баг:** на `/blog` и `/portfolio` в бургере старое меню (КЕЙСЫ/CASE STUDIES, без Главная/Ai-Аудит/аккордеонов) и старый телефон; на `/` и `/about` — актуальный Header из CMS.
@@ -9,12 +17,15 @@
 - **Сделано:** при ошибке DB лоадеры бросают; soft-fallback только в обёртках `getCached*`; ключи кэша `site-content-v21-…`, `site-shell-content-v7-…`, `seo-settings-v2-…`. PIT-186.
 - **Merge:** `origin/main` влит в `feat/locale-routes-phase-0`; конфликты в `NOW.md` / `PITFALLS.md` (оба PIT-185).
 - **Не проверено:** прод после деплоя (нужен Vercel site deploy → Soft-save Header или `POST /api/revalidate`, чтобы ISR `/blog`/`/portfolio` пересобрались).
-- **Следующий шаг:** push → PR #482 mergeable → deploy → soft-save → сверить бургер на `/blog`, `/portfolio`, `/about`.
+- **Git:** смержено в `main` (PR #482, `cf915ed`).
+- **Следующий шаг:** Vercel site deploy (если ещё не было) → soft-save Header → сверить бургер на `/blog`, `/portfolio`, `/about`.
 
 ## 0. Cookie bar — AI consultant covered «Принять» (2026-11-30, ветка `fix/consultant-cookie-overlap`)
 - **Баг (прод):** лаунчер консультанта лежал поверх «Принять» → клик открывал чат, согласие не сохранялось (PIT-185).
 - **Сделано:** `--cookie-consent-h` на `<html>`; `ChatButton` / LP WhatsApp FAB поднимаются на высоту баннера.
 - **Git / прод:** смержено в `main` (PR #481, `09a96f5`).
+- **Проверено на проде:** клик в центр «Принять» на `/ru` 1280 → согласие `accepted`, GA `granted`, чат не открылся; кнопки баннера свободны на `/ru`, `/he` 1280/375 и `ai-audit-ru` 375.
+- **Ловушка проверки:** в фоновой вкладке встроенного браузера CSS-переход `transition-[bottom]` висит на `currentTime: 0` — проверять в активной вкладке (`tabs_select`) или через `getAnimations()`.
 
 ## 0. Locale URL routing — Фаза 2: SEO-сигналы главной (2026-11-30)
 - **На проде:** флаг `LOCALE_ROUTES=ru,he`; `/ru`, `/he` живые; sitemap 58; GSC переотправка + запрос индексирования; GA4 `page_language` подтверждён вживую.
