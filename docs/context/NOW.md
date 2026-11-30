@@ -1,7 +1,7 @@
 # Latest changes
 
 Обновлено: 2026-11-30 (Merge main + case slider flash fix)  
-Статус: конфликты PR #479 с main сняты (PIT вспышки кадра → **PIT-183**, locale Phase 1 остаётся PIT-182); ждёт push.
+Статус: конфликты PR #479 сняты и запушены (`846c646`); PR mergeable; вспышка кадра = **PIT-183** (locale Phase 1 = PIT-182).
 
 ## 0. Homepage — case slider flashes first frame on advance (2026-11-30)
 - **Баг:** ролик доходит до конца → ~1с первый кадр того же ролика → следующий баннер (PIT-183; номер сдвинут: PIT-182 занят locale Phase 1).
