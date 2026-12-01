@@ -2,6 +2,7 @@
 
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useLocalePath } from '@/components/LocaleLink'
 import { useSiteContent } from './SiteContentProvider'
 import StylizedSectionTitle from './StylizedSectionTitle'
 import { loadGsapAfterLcp } from '@/lib/gsapAfterLcp'
@@ -471,7 +472,9 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
   const t = (field: Record<string, string>) => field[locale] || field['en']
   const isRtl = locale === 'he'
   const isDesktop = useIsDesktop()
-  const portfolioHref = translations.viewAllHref || '/portfolio'
+  const localeHref = useLocalePath()
+  // `/portfolio` → `/ru/portfolio` on `/ru` (Phase 4); CMS may also hold an absolute URL.
+  const portfolioHref = localeHref(translations.viewAllHref || '/portfolio')
   const slides = resolveSlides(translations, isDesktop)
   const count = slides.length
   const [index, setIndex] = useState(0)

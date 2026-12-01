@@ -8,48 +8,64 @@ import {
   getCachedPortfolioProjectCards,
 } from '@/lib/cmsPages'
 import { buildPortfolioFilters } from '@/lib/portfolioProjects'
-import { defaultShareImages } from '@/lib/ogImages'
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://erythro.ai'
+import { isSiteLocale, type SiteLocale } from '@/lib/localePath'
+import { localePageMetadata } from '@/lib/localePageMetadata'
 
 /**
  * Full Route Cache / CDN: static HTML with ISR. Must not call cookies()/headers()
- * anywhere in this tree. Shell CMS + locale hydrate client-side.
+ * anywhere in this tree (PIT-056).
+ * EN (`/portfolio`): SSR `en`, shell CMS + locale hydrate client-side (as before).
+ * RU/HE (`/ru/portfolio`, `/he/portfolio`, behind LOCALE_ROUTES): SSR in the URL language;
+ * cards of cases without a translation link to their EN page (plan §3.7).
  */
 export const dynamic = 'force-static'
 export const revalidate = 3600
 
-const PORTFOLIO_TITLE = 'Portfolio | Erythro.ai'
-const PORTFOLIO_DESCRIPTION =
-  'Projects built end-to-end — AI agents, CRM systems, websites, and digital products by Erythro.ai.'
-const { openGraphImages, twitterImages } = defaultShareImages(PORTFOLIO_TITLE)
+const PATH = '/portfolio'
 
-export const metadata: Metadata = {
-  title: PORTFOLIO_TITLE,
-  description: PORTFOLIO_DESCRIPTION,
-  alternates: {
-    canonical: '/portfolio',
+const PORTFOLIO_SEO: Record<
+  SiteLocale,
+  { title: string; description: string; ogDescription: string }
+> = {
+  en: {
+    title: 'Portfolio | Erythro.ai',
+    description:
+      'Projects built end-to-end — AI agents, CRM systems, websites, and digital products by Erythro.ai.',
+    ogDescription: 'Projects built end-to-end by Erythro.ai.',
   },
-  // Child openGraph replaces layout OG — must include images (PIT-079).
-  // Without this, messengers scrape the first project card (e.g. La Scala).
-  openGraph: {
-    title: PORTFOLIO_TITLE,
-    description: 'Projects built end-to-end by Erythro.ai.',
-    url: `${SITE_URL}/portfolio`,
-    siteName: 'Erythro.ai',
-    type: 'website',
-    images: openGraphImages,
+  ru: {
+    title: 'Портфолио | Erythro.ai',
+    description:
+      'Проекты под ключ — AI-агенты, CRM-системы, сайты и цифровые продукты от Erythro.ai.',
+    ogDescription: 'Проекты под ключ от Erythro.ai.',
   },
-  twitter: {
-    card: 'summary_large_image',
-    title: PORTFOLIO_TITLE,
-    description: PORTFOLIO_DESCRIPTION,
-    images: twitterImages,
+  he: {
+    title: 'תיק עבודות | Erythro.ai',
+    description:
+      'פרויקטים מקצה לקצה — סוכני AI, מערכות CRM, אתרים ומוצרים דיגיטליים מבית Erythro.ai.',
+    ogDescription: 'פרויקטים מקצה לקצה מבית Erythro.ai.',
   },
 }
 
-export default async function PortfolioPage({ params }: { params: LocaleRouteParams }) {
-  await requireRouteLocale(params, '/portfolio')
+type Props = { params: LocaleRouteParams }
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params
+  if (!isSiteLocale(locale)) return {}
+  const seo = PORTFOLIO_SEO[locale]
+  // Child openGraph replaces layout OG — must include images (PIT-079).
+  // Without this, messengers scrape the first project card (e.g. La Scala).
+  return localePageMetadata({
+    path: PATH,
+    locale,
+    title: seo.title,
+    description: seo.description,
+    ogDescription: seo.ogDescription,
+  })
+}
+
+export default async function PortfolioPage({ params }: Props) {
+  const locale = await requireRouteLocale(params, PATH)
   const [content, projects, categoryFilters] = await Promise.all([
     getCachedShellSiteContent(),
     getCachedPortfolioProjectCards(),
@@ -58,13 +74,21 @@ export default async function PortfolioPage({ params }: { params: LocaleRoutePar
 
   const filters = buildPortfolioFilters(categoryFilters)
 
-  return (
+  return locale === 'en' ? (
     <PortfolioClient
       initialLocale="en"
       content={content}
       projects={projects}
       filters={filters}
       clientHydratePrefs
+    />
+  ) : (
+    <PortfolioClient
+      initialLocale={locale}
+      content={content}
+      projects={projects}
+      filters={filters}
+      pathLocale={locale}
     />
   )
 }

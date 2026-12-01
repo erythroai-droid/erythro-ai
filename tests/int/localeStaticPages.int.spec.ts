@@ -27,7 +27,7 @@ describe('routing', () => {
       expect(localeProxyDecision(`/he${path}`)).toEqual({ type: 'pass' })
     }
     expect(localeProxyDecision('/ru/audit').type).toBe('not-found')
-    expect(localeProxyDecision('/he/services/development').type).toBe('not-found')
+    expect(localeProxyDecision('/he/blog').type).toBe('not-found')
   })
 
   it('flag off: still 404, EN only', () => {

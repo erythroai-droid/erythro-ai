@@ -2,7 +2,9 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+// Keeps the reader in the URL language (`/ru/…`) when the case exists there (Phase 4).
+import Link, { usePathLocale } from '@/components/LocaleLink'
+import { itemLinkLocale, portfolioProjectLocales } from '@/lib/localeContent'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import {
@@ -32,6 +34,7 @@ export default function PortfolioSection({
   filters,
 }: PortfolioSectionProps) {
   const isLight = theme === 'light'
+  const urlLocale = usePathLocale()
   const sectionRef = React.useRef<HTMLElement | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
   const [activeFilter, setActiveFilter] = useState<PortfolioCategory>('all')
@@ -233,6 +236,7 @@ export default function PortfolioSection({
             <Link
               key={project.id}
               href={`/portfolio/${project.slug}`}
+              locale={itemLinkLocale(urlLocale, portfolioProjectLocales(project))}
               data-project={project.id}
               className={`group flex flex-col gap-5 ${
                 isLight ? 'text-coal-900' : 'text-white'
