@@ -15,6 +15,7 @@ import ChatButton from '@/components/ChatButton'
 import type { SiteContent } from '@/lib/defaultContent'
 import type { PortfolioProject } from '@/lib/portfolioProjects'
 import { tLocale } from '@/lib/portfolioProjects'
+import type { ProjectNavNeighbor } from '@/components/portfolio/ProjectNav'
 import { useSitePrefs } from '@/hooks/useSitePrefs'
 
 interface ProjectClientProps {
@@ -22,16 +23,19 @@ interface ProjectClientProps {
   initialTheme?: 'light' | 'dark'
   /** ISR pages: hydrate locale/theme from storage after mount (no SSR cookies). */
   clientHydratePrefs?: boolean
+  /** `/ru/…`, `/he/…` (LOCALE_ROUTES): SSR + UI in the URL language, never overridden. */
+  pathLocale?: 'ru' | 'he'
   content: SiteContent
   project: PortfolioProject
-  prev: { slug: string; title: PortfolioProject['title'] } | null
-  next: { slug: string; title: PortfolioProject['title'] } | null
+  prev: ProjectNavNeighbor | null
+  next: ProjectNavNeighbor | null
 }
 
 export default function ProjectClient({
   initialLocale,
   initialTheme,
   clientHydratePrefs,
+  pathLocale,
   content,
   project,
   prev,
@@ -42,7 +46,11 @@ export default function ProjectClient({
     initialLocale,
     'dark',
     initialTheme,
-    clientHydratePrefs ? { clientHydratePrefs: true } : undefined,
+    pathLocale
+      ? { pathLocale }
+      : clientHydratePrefs
+        ? { clientHydratePrefs: true }
+        : undefined,
   )
   const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false)
   const projectTitle = tLocale(project.title, locale)

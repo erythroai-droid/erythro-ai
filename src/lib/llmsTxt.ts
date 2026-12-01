@@ -18,6 +18,7 @@ const HOME_VERSIONS: Record<SiteLocale, { name: string; note: string }> = {
 const KEY_PAGES: { path: string; label: Record<SiteLocale, string> }[] = [
   { path: '/about', label: { en: 'About', ru: 'О компании', he: 'אודות' } },
   { path: '/contacts', label: { en: 'Contacts', ru: 'Контакты', he: 'יצירת קשר' } },
+  { path: '/portfolio', label: { en: 'Portfolio', ru: 'Портфолио', he: 'תיק עבודות' } },
 ]
 
 const HEAD = `# Erythro.ai

@@ -75,6 +75,8 @@ export function routableLocales(env?: EnvLike): SiteLocale[] {
  * Sections whose RU/HE versions are ready (SSR in the URL language, metadata, links).
  * `/` = home page only (exact). Any other entry matches itself and its sub-paths.
  * Phase 1: home. Phase 3: about, contacts, legal (privacy / terms / accessibility).
+ * Phase 4: services (`/services/{slug}`), portfolio (`/portfolio`, `/portfolio/{slug}`) — their
+ * items additionally need a real translation (plan §3.7, `localeContent.ts`).
  * Add sections as their phases ship (plan §4).
  */
 export const LOCALIZED_SECTIONS: readonly string[] = [
@@ -84,6 +86,8 @@ export const LOCALIZED_SECTIONS: readonly string[] = [
   '/privacy',
   '/terms',
   '/accessibility',
+  '/services',
+  '/portfolio',
 ]
 
 export function isLocalizedSection(

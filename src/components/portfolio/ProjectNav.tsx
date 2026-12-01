@@ -1,13 +1,18 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
+// Keeps the reader in the URL language (`/ru/…`) when the target page exists there (Phase 4).
+import Link, { usePathLocale } from '@/components/LocaleLink'
 import { tLocale, type LocaleMap } from '@/lib/portfolioProjects'
 import { useSiteContent } from '@/components/SiteContentProvider'
+import { itemLinkLocale } from '@/lib/localeContent'
+import type { SiteLocale } from '@/lib/localePath'
 
 export interface ProjectNavNeighbor {
   slug: string
   title: string | LocaleMap
+  /** Translated language versions (plan §3.7); missing → assume all. */
+  locales?: SiteLocale[]
 }
 
 export type ListingNavKind = 'portfolio' | 'solutions' | 'audit'
@@ -155,6 +160,7 @@ export default function ProjectNav({
   projectTitle = '',
 }: ProjectNavProps) {
   const labels = tNav(locale, kind)
+  const urlLocale = usePathLocale()
   const isLight = theme === 'light'
   const sitePhone = useSiteContent().siteSettings.phone || ''
   const waNumber = sitePhone.replace(/[^0-9]/g, '')
@@ -207,6 +213,7 @@ export default function ProjectNav({
   const prevControl = prev ? (
     <Link
       href={`${basePath}/${prev.slug}`}
+      locale={itemLinkLocale(urlLocale, prev.locales)}
       className={`${sideBtn} justify-self-start ${outlineClass}`}
       title={neighborTitle(prev.title)}
       aria-label={labels.prev}
@@ -227,6 +234,7 @@ export default function ProjectNav({
   const nextControl = next ? (
     <Link
       href={`${basePath}/${next.slug}`}
+      locale={itemLinkLocale(urlLocale, next.locales)}
       className={`${sideBtn} justify-self-end ${outlineClass}`}
       title={neighborTitle(next.title)}
       aria-label={labels.next}

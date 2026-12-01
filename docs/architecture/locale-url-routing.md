@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) написана и проверена локально 2026-12-01 в `feat/locale-routes-phase-3`, не смержена — §4 «Фаза 3 — как устроено».
+**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) написана и проверена локально 2026-12-01 в `feat/locale-routes-phase-4`, не смержена — §4 «Фаза 4 — как устроено».
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -363,11 +363,48 @@ src/app/(frontend)/[locale]/blog/...
 
 ### Фаза 4 — Services + portfolio
 
-- [ ] `/services/[slug]`, `/portfolio`, `/portfolio/[slug]` × локали; `generateStaticParams`.
-- [ ] CMS по URL-locale; кейсы без перевода — по §3.7.
-- [ ] Metadata / hreflang / sitemap; карточки и CTA через `localePath`.
+- [x] `/services/[slug]`, `/portfolio`, `/portfolio/[slug]` × локали; `generateStaticParams`.
+- [x] CMS по URL-locale; кейсы без перевода — по §3.7.
+- [x] Metadata / hreflang / sitemap; карточки и CTA через `localePath`.
 
 **Риск:** средний.
+
+#### Фаза 4 — как устроено (2026-12-01, ветка `feat/locale-routes-phase-4`)
+
+- `LOCALIZED_SECTIONS` += `/services`, `/portfolio` → proxy пропускает `/ru|he/services/{slug}`, `/ru|he/portfolio`, `/ru|he/portfolio/{slug}`; переключатель и `routeHref` подхватывают сами. Индекса `/services` нет и не было — `/ru/services` 404, как `/services`.
+- **Переводы по элементам (§3.7)** — `src/lib/localeContent.ts`: `portfolioProjectLocales` (свои title + description карточки; `summary` не годится — маппер CMS подставляет EN в пустые языки), `serviceLocales` (title + summary), `liveItemLocales(path, translated)` = живые URL ∩ переводы, `ownText` (текст языка без EN-фолбэка — для RU/HE SEO-полей), `itemLinkLocale` (ссылка на непереведённый элемент с `/ru/…` ведёт на EN).
+- Страницы: EN как раньше (SSR `en` + `clientHydratePrefs`); RU/HE — `pathLocale` в `ServiceClient` / `PortfolioClient` / `ProjectClient`. Кейс/услуга без перевода на языке URL → `notFound()`. Алиас услуги (`management`) → 308 на канонический slug в том же языке.
+- Метаданные — `localePageMetadata` (расширен: `liveLocales`, `ogTitle`, `ogDescription`, `ogType`, `ogImage`, `ogImageAlt`): title/description на языке URL (RU/HE — `ownText`, без EN-фолбэка; «Services/Услуги/שירותים», «Portfolio/Портфолио/תיק עבודות»), canonical на себя, hreflang и `og:locale` только по переведённым живым версиям. EN-вывод при выключенном флаге — как до фазы (title, canonical, og, twitter, alt картинки).
+- FAQ JSON-LD услуги: `@id` = URL версии страницы (`/ru/services/{slug}#faq`).
+- Ссылки → `LocaleLink` / `useLocalePath`: «подробнее» в `ServicesSection` (главная), карточки `PortfolioSection` (с учётом перевода кейса), «все работы» в `CaseStudiesSection`, `ServiceBody` (портфолио + связанные кейсы), `RelatedLinks` (связанные кейсы с учётом перевода, связанная услуга), `ProjectBody` / `ProjectNav` (назад/вперёд с учётом перевода, «все работы»). Ссылки на `/order/…` и `/audit` остаются EN (их фазы впереди).
+- Sitemap: `withLocaleVersions` принимает `locales` строки; для услуг и кейсов — переводы из `getCachedServicePages` / `getCachedPortfolioProjectCards` (ленивый импорт `cmsPages`, при выключенном флаге не читаются; сбой CMS → решает готовность раздела).
+- Markdown: canonical на себя + «Language versions» для `/portfolio`, кейса, услуги; непереведённый элемент под его языком → 404; ссылки индекса портфолио — на версию языка URL, если она есть. Индекс `/services` есть только в markdown (HTML-страницы нет) — остаётся EN-only, `/ru/services` → 404 как HTML.
+- `llms.txt`: Portfolio рядом с About/Contacts в «Language versions».
+- Данные на 2026-12-01 (read-only выборка из CMS): все 12 кейсов и 4 услуги заполнены на EN/RU/HE (у `next-project` нет тела ни на одном языке — скрытая заглушка).
+- **Известное ограничение:** «подробнее» на главной ведёт на `/ru/services/{slug}` по готовности раздела, без проверки перевода услуги (у карточки главной нет данных страницы услуги). Сейчас все услуги переведены; новая услуга без RU дала бы с `/ru` ссылку на 404.
+- Тесты: `tests/int/localeServicesPortfolio.int.spec.ts`; обновлены `localeRoutes`, `localeStaticPages` (`/services` больше не «неготовый» раздел).
+- **Не от фазы, найдено при проверке:** H1 `/…/portfolio` зашит как «PORTFOLIO» (`PortfolioSection`), метки шапки кейса `Category / Date / Stack` (`ProjectHero`) — английские на всех языках (так же и на проде на EN-URL с RU/HE UI).
+
+**Проверено (2026-12-01, по команде):**
+
+| Проверка | Результат |
+|---|---|
+| unit как CI (без БД) | 44 файла / 397 ✓ (новый файл — 15; прогон и после правки markdown) |
+| API (read-only прод-БД) | 3/3 ✓ |
+| tsc | 128 = 128 (как `main`), в изменённых файлах 0 |
+| ESLint изменённых файлов | 8 ошибок = 8 в `main` (те же строки, сдвиг на 1–3), новых нет |
+| `next build`, флаг off | ✓ (1-я попытка — `SecurityFatalError` после сборки, повтор ✓) |
+| флаг off vs **прод**: `/portfolio`, `/portfolio/{ember,la-scala,ai-audit-agent}`, `/services/{development,ai-automation,design-branding}` | идентично: статус, `lang`/`dir`, title, description, canonical, hreflang, robots, og/twitter, JSON-LD, H1, ссылки; HIT. `/services/management` → 308 на тот же URL |
+| флаг off: sitemap / `llms.txt` / markdown | 59 EN-URL без `xhtml:link`, без ru/he; `llms.txt` без языкового раздела; markdown `/portfolio/ember` canonical EN, `/ru/portfolio` 404 |
+| `next build`, `ru,he` | ✓; `● /ru|he/portfolio`, 33 пути кейсов (11 × 3), 12 услуг (4 × 3) |
+| флаг on: `/ru/portfolio`, `/he/portfolio/ember`, `/ru/services/development`, `/he/services/ai-automation` | 200 HIT; `lang`/`dir`; title/description на языке URL; canonical на себя; hreflang en/ru/he/x-default; `og:locale` + 2 alternate; кейс `og:type article` + своя картинка; FAQ `@id` = `/ru/services/development#faq`; ссылки в `/ru|he/…` |
+| флаг on: 404 / 308 | `/ru/portfolio/nope`, `/he/services/nope`, `/ru/services`, `/he/blog` — 404; `/ru/services/management` → 308 `/ru/services/enterprise-engineering`; `/en/portfolio/ember` → 308; `/ru/portfolio/ember/` → 308 |
+| флаг on: sitemap / `llms.txt` / markdown | 103 URL (71 + 32), 264 `xhtml:link`, алиаса нет; Portfolio по языкам; markdown кейса/услуги/индекса — язык URL, canonical на себя, «Language versions»; через proxy `Accept: text/markdown` `/ru/portfolio` → 200 |
+| браузер | `/ru/portfolio`: карточки/меню/футер → `/ru/…`, `/audit`/`/blog`/`/order` — EN; клик по карточке → `/ru/portfolio/ember` (назад/вперёд/«все работы»/связанная услуга в `/ru`, аудит → `ai-audit-ru`); переключатель → `/he/portfolio/ember` (rtl, cookie `he`); главная `/ru`: «подробнее» и «все проекты» → `/ru/…`, EN-утечек нет; 375 px `/he/services/development` — rtl, без гориз. скролла. Консоль везде пустая |
+
+Разница 404-страниц `next start` и Vercel (meta по умолчанию) — та же на нетронутых адресах (`/no-such-page-xyz`), не от фазы. Правка markdown `/ru/services` → 404 сделана после сборки, проверена unit-тестом.
+
+**Не проверено:** реальные устройства, анимации глазами (панель браузера скрыта), Vercel-сборка.
 
 ### Фаза 5 — Блог
 

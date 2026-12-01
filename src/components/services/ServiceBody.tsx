@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/LocaleLink'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -12,6 +12,7 @@ import { isLexicalDoc, lexicalFromParagraphs, lexicalFromText, type LexicalDoc }
 import { useSiteContent } from '@/components/SiteContentProvider'
 import { RelatedCases } from '@/components/RelatedLinks'
 import type { PortfolioProject } from '@/lib/portfolioProjects'
+import type { SiteLocale } from '@/lib/localePath'
 
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger)
@@ -21,7 +22,7 @@ interface ServiceBodyProps {
   service: ServicePage
   locale: string
   theme?: 'light' | 'dark'
-  relatedCases?: Array<Pick<PortfolioProject, 'slug' | 'title'>>
+  relatedCases?: Array<Pick<PortfolioProject, 'slug' | 'title'> & { locales?: SiteLocale[] }>
 }
 
 function pickLexical(

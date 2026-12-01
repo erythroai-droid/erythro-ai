@@ -25,6 +25,7 @@ import { localizeLeakLpHref } from './auditLp'
 import { formatPageFaqBlock, formatPageFaqMarkdown } from './pageFaq'
 import { DEFAULT_LOCALE, absoluteLocaleUrl, parsePathLocale } from './localePath'
 import { liveLocalesForPath, liveUrlLocale } from './localeRoutes'
+import { liveItemLocales, portfolioProjectLocales, serviceLocales } from './localeContent'
 
 export { shouldServeMarkdown } from './markdownAccept'
 
@@ -108,20 +109,24 @@ export async function generateMarkdownForRoute(
   if (pathname === '/portfolio') {
     return {
       status: 200,
-      markdown: await generatePortfolioIndexMarkdown(locale),
+      markdown: await generatePortfolioIndexMarkdown(locale, urlLocale),
     }
   }
 
   // 5. Portfolio project detail
   if (pathname.startsWith('/portfolio/')) {
     const slug = pathname.slice('/portfolio/'.length).trim()
-    const md = await generatePortfolioProjectMarkdown(slug, locale)
+    const md = await generatePortfolioProjectMarkdown(slug, locale, urlLocale)
     if (md) return { status: 200, markdown: md }
     return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
   }
 
-  // 6. Services index
+  // 6. Services index — markdown-only (no HTML page); EN URL only, so `/ru/services` 404s like
+  // its HTML instead of a RU page canonical to the EN URL.
   if (pathname === '/services') {
+    if (prefixedUrl) {
+      return { status: 404, markdown: generateNotFoundMarkdown(requested, locale) }
+    }
     return {
       status: 200,
       markdown: await generateServicesIndexMarkdown(locale),
@@ -131,7 +136,7 @@ export async function generateMarkdownForRoute(
   // 7. Services detail
   if (pathname.startsWith('/services/')) {
     const slug = pathname.slice('/services/'.length).trim()
-    const md = await generateServiceDetailMarkdown(slug, locale)
+    const md = await generateServiceDetailMarkdown(slug, locale, urlLocale)
     if (md) return { status: 200, markdown: md }
     return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
   }
@@ -210,9 +215,14 @@ function markdownCanonical(path: string, urlLocale: SupportedLocale): string {
   return absoluteLocaleUrl(urlLocale, path, SITE_URL)
 }
 
-/** `- **Language versions:** …` while `path` is live in several languages, else `null`. */
-function markdownLanguageVersions(path: string): string | null {
-  const live = liveLocalesForPath(path)
+/**
+ * `- **Language versions:** …` while `path` is live in several languages, else `null`.
+ * `live` — per-item pages pass their translated live set (`liveItemLocales`, plan §3.7).
+ */
+function markdownLanguageVersions(
+  path: string,
+  live: readonly SupportedLocale[] = liveLocalesForPath(path),
+): string | null {
   if (live.length < 2) return null
   const versions = live.map(
     (code) => `[${LANGUAGE_NAMES[code]}](${markdownCanonical(path, code)})`,
@@ -537,7 +547,23 @@ async function generateBlogPostMarkdown(
   return lines.filter((l, i, arr) => !(l === '' && arr[i - 1] === '')).join('\n').trim() + '\n'
 }
 
-async function generatePortfolioIndexMarkdown(locale: SupportedLocale): Promise<string> {
+/**
+ * Link to a portfolio case for a reader of a `urlLocale` page: its own language version when it is
+ * live and translated (§3.7), otherwise the EN URL.
+ */
+function portfolioProjectUrl(
+  project: Parameters<typeof portfolioProjectLocales>[0] & { slug: string },
+  urlLocale: SupportedLocale,
+): string {
+  const path = `/portfolio/${project.slug}`
+  const live = liveItemLocales(path, portfolioProjectLocales(project))
+  return markdownCanonical(path, live.includes(urlLocale) ? urlLocale : DEFAULT_LOCALE)
+}
+
+async function generatePortfolioIndexMarkdown(
+  locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
+): Promise<string> {
   const [projects, categories] = await Promise.all([
     getCachedPortfolioProjects(),
     getCachedPortfolioCategories(),
@@ -548,7 +574,8 @@ async function generatePortfolioIndexMarkdown(locale: SupportedLocale): Promise<
     '',
     `> Projects built end-to-end — AI agents, web applications, CRM systems, brand identities, and digital products by Erythro.ai.`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/portfolio`,
+    `- **Canonical URL:** ${markdownCanonical('/portfolio', urlLocale)}`,
+    ...[markdownLanguageVersions('/portfolio')].filter((line): line is string => Boolean(line)),
     '',
     `## Categories`,
   ]
@@ -567,7 +594,7 @@ async function generatePortfolioIndexMarkdown(locale: SupportedLocale): Promise<
     const catLabel = project.categoryLabel[locale] || project.categoryLabel.en
     const summary = project.summary[locale] || project.summary.en
     const desc = project.description[locale] || project.description.en
-    const link = `${SITE_URL}/portfolio/${project.slug}`
+    const link = portfolioProjectUrl(project, urlLocale)
 
     lines.push(`### [${title}](${link})`)
     lines.push(`- **Category:** ${catLabel}`)
@@ -588,9 +615,14 @@ async function generatePortfolioIndexMarkdown(locale: SupportedLocale): Promise<
 async function generatePortfolioProjectMarkdown(
   slug: string,
   locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string | null> {
   const project = await getPortfolioProjectBySlug(slug)
   if (!project) return null
+  const path = `/portfolio/${project.slug}`
+  const translated = portfolioProjectLocales(project)
+  // §3.7: `/ru/portfolio/{slug}` without RU copy 404s, like its HTML.
+  if (!translated.includes(urlLocale)) return null
 
   const title = project.title[locale] || project.title.en
   const catLabel = project.categoryLabel[locale] || project.categoryLabel.en
@@ -603,7 +635,8 @@ async function generatePortfolioProjectMarkdown(
     '',
     `> ${summary || desc}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/portfolio/${project.slug}`,
+    `- **Canonical URL:** ${markdownCanonical(path, urlLocale)}`,
+    markdownLanguageVersions(path, liveItemLocales(path, translated)) ?? '',
     `- **Category:** ${catLabel}`,
     project.client ? `- **Client:** ${project.client}` : '',
     project.date ? `- **Date:** ${project.date}` : '',
@@ -643,7 +676,7 @@ async function generatePortfolioProjectMarkdown(
   }
 
   lines.push(`## Next Steps`)
-  lines.push(`- [View all case studies](${SITE_URL}/portfolio)`)
+  lines.push(`- [View all case studies](${markdownCanonical('/portfolio', urlLocale)})`)
   lines.push(`- [Discuss your project with us](${SITE_URL}/contacts)`)
 
   return lines.join('\n').trim() + '\n'
@@ -688,9 +721,14 @@ async function generateServicesIndexMarkdown(locale: SupportedLocale): Promise<s
 async function generateServiceDetailMarkdown(
   slug: string,
   locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string | null> {
   const service = await getServicePageBySlug(slug)
   if (!service) return null
+  const path = `/services/${service.slug}`
+  const translated = serviceLocales(service)
+  // §3.7: `/ru/services/{slug}` without RU copy 404s, like its HTML.
+  if (!translated.includes(urlLocale)) return null
 
   const title = tLocale(service.title, locale)
   const summary = tLocale(service.summary, locale)
@@ -703,7 +741,10 @@ async function generateServiceDetailMarkdown(
     '',
     `> ${summary}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/services/${service.slug}`,
+    `- **Canonical URL:** ${markdownCanonical(path, urlLocale)}`,
+    ...[markdownLanguageVersions(path, liveItemLocales(path, translated))].filter(
+      (line): line is string => Boolean(line),
+    ),
     '',
   ]
 
