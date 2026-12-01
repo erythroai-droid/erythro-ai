@@ -226,6 +226,36 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-189 — Blog loader caches an empty list on a DB error (RSS / markdown / sitemap lose posts)
+
+**Tags:** `blog`, `cache`, `unstable_cache`, `supabase`, `build`
+**Seen:** 2026-12-02 — local `next build` while verifying PIT-188: first attempt hit Supabase «remaining connection slots are reserved» (15 build workers); afterwards `/blog/rss.xml` had 0 items and `/api/markdown-negotiate?path=/ru/blog` showed «no articles yet», while the prerendered blog pages were full. Prod was fine at that moment (RSS 25, markdown OK).
+
+**Symptom:** Blog disappears from route handlers (RSS, markdown, possibly sitemap rows) until a blog save / `revalidateTag`; pages may still be full because another bundle cached a good list.
+
+**Cause:** `fetchPublishedBlogPosts()` (`src/lib/blogCms.ts`) catches DB errors and returns `[]`; `getCachedPublishedBlogPosts` wraps it in `unstable_cache` with `revalidate: false`, so the fallback is cached forever — the same pattern PIT-186 removed from the site-content loaders. Each server bundle (pages vs route handlers) gets its own cache key, so one can hold the posts and another `[]`. Locally `.next/cache/fetch-cache` also survives rebuilds, so a retry build reuses the poisoned entry.
+
+**Fix:** not applied yet. As in PIT-186: let the loader throw on Payload/DB failure, catch in the cached wrapper and return `[]` for the current request only (not cached); bump the cache key.
+
+**Prevent:** Never return a soft fallback from inside `unstable_cache`. Local verification: `rm -rf .next/cache/fetch-cache` before a build and check the build log for «cannot connect to Postgres» before trusting route handlers.
+
+---
+
+## PIT-188 — Blog dates: hydration mismatch when a post is published near midnight (time zone)
+
+**Tags:** `blog`, `hydration`, `react-418`, `timezone`, `intl`
+**Seen:** 2026-12-01 — prod smoke after locale Phase 5: React #418 (`args[]=text`) on `/blog`, `/ru/blog`, `/he/blog` (page 1) and on the two newest posts; clean on posts with other dates. Not found locally: `next start` ran in the reader's time zone.
+
+**Symptom:** Console error #418 for readers in Israel; React re-renders the page root on the client. Visible text is right after hydration («1 декабря 2026 г.»), the SSR HTML says «30 ноября 2026 г.» / «November 30, 2026».
+
+**Cause:** `formatBlogDate()` (`src/lib/blogPosts.ts`) formats `publishedAt` / `updatedAt` with `Intl.DateTimeFormat` without `timeZone`. Vercel renders in UTC, the browser in `Asia/Jerusalem`: `2026-11-30T23:38:21Z` is 30 Nov in UTC and 1 Dec in Israel. Hits every post published between 22:00 and 24:00 UTC (21:00–24:00 in summer). Present since the blog shipped; not related to locale routes (same on the EN `/blog`).
+
+**Fix (2026-12-02, branch `fix/blog-date-timezone`):** `SITE_TIME_ZONE = 'Asia/Jerusalem'` (`src/lib/siteTimeZone.ts` — the business and most readers are in Israel) passed as `timeZone` in `formatBlogDate` (blog index, post header, markdown) and in `LegalBody` `formatUpdatedAt` (same risk for full ISO «updated» dates; date-only values were already pinned to noon). Test: `tests/int/blogDateTimeZone.int.spec.ts` — the PIT-188 post prints «December 1, 2026» / «1 декабря 2026 г.» and the same text under `TZ` = UTC, Jerusalem, Los Angeles, Tokyo (fails on the old code in a UTC run, like CI).
+
+**Prevent:** Any date/time text rendered on the server and hydrated on the client needs an explicit `timeZone`. Smoke-check the console on pages with dates near midnight; a local `next start` in your own time zone will not show it.
+
+---
+
 ## PIT-187 — Hydration mismatch on every inner page below 1024px (splash)
 
 **Tags:** `splash`, `hydration`, `mobile`, `react-418`

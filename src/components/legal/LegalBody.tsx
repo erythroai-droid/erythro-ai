@@ -8,6 +8,7 @@ import {
   withLegalDisplayEmail,
   type LegalPage,
 } from '@/lib/legalPages'
+import { SITE_TIME_ZONE } from '@/lib/siteTimeZone'
 
 interface LegalBodyProps {
   page: LegalPage
@@ -25,9 +26,10 @@ function formatUpdatedAt(value: string, locale: string): string {
 
     if (Number.isNaN(date.getTime())) return trimmed
 
+    // Fixed time zone: server (UTC) and browser must print the same day (PIT-188).
     return new Intl.DateTimeFormat(
       locale === 'he' ? 'he-IL' : locale === 'ru' ? 'ru-RU' : 'en-GB',
-      { year: 'numeric', month: 'long', day: 'numeric' },
+      { year: 'numeric', month: 'long', day: 'numeric', timeZone: SITE_TIME_ZONE },
     ).format(date)
   } catch {
     return value

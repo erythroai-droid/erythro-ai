@@ -1,5 +1,6 @@
 import type { LocaleMap } from '@/lib/servicePages'
 import type { PageFaqBlock } from '@/lib/pageFaq'
+import { SITE_TIME_ZONE } from '@/lib/siteTimeZone'
 
 export type BlogPostStatus = 'draft' | 'published'
 
@@ -145,10 +146,19 @@ export function tBlog(field: LocaleMap | undefined, locale: string): string {
   return (field[locale] || field.en || '').trim()
 }
 
+/**
+ * Day of a post in the site time zone. A fixed `timeZone` keeps the server (UTC) and the
+ * browser on the same day — otherwise posts published near midnight hydrate with #418 (PIT-188).
+ */
 export function formatBlogDate(iso: string | null | undefined, locale: string): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const tag = locale === 'ru' ? 'ru-RU' : locale === 'he' ? 'he-IL' : 'en-US'
-  return new Intl.DateTimeFormat(tag, { year: 'numeric', month: 'long', day: 'numeric' }).format(d)
+  return new Intl.DateTimeFormat(tag, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: SITE_TIME_ZONE,
+  }).format(d)
 }
