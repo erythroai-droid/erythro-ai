@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) написана и проверена локально 2026-12-01 в `feat/locale-routes-phase-4`, не смержена — §4 «Фаза 4 — как устроено».
+**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) на проде с 2026-12-01 (PR #485), smoke прода ✓ — §4 «Фаза 4 — как устроено». Следующая — **Фаза 5** (блог) по команде.
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -404,7 +404,9 @@ src/app/(frontend)/[locale]/blog/...
 
 Разница 404-страниц `next start` и Vercel (meta по умолчанию) — та же на нетронутых адресах (`/no-such-page-xyz`), не от фазы. Правка markdown `/ru/services` → 404 сделана после сборки, проверена unit-тестом.
 
-**Не проверено:** реальные устройства, анимации глазами (панель браузера скрыта), Vercel-сборка.
+**Не проверено:** реальные устройства, анимации глазами (панель браузера скрыта).
+
+**Прод (2026-12-01):** PR #485 → `main` `0652b1a`; Vercel site deploy. Smoke: sitemap 103 URL / 264 `xhtml:link`; все 48 URL (индекс портфолио + 11 кейсов + 4 услуги × en/ru/he) — 200, `lang` и canonical на себя; hreflang ×4, `og:locale`, FAQ `@id`, ссылки в префиксе; 404/308 как в таблице выше; `/`, `/ru`, `/about`, `/audit`, `/blog` 200, рекламный `/audit?utm_campaign=…` → `ai-audit-ru`; `llms.txt` и markdown через proxy ✓; браузер (карточка → кейс, переключатель RU → HE, 375 px HE, главная `/ru`) — консоль пустая. GSC (ресурс `https://erythro.ai/`): `/sitemap.xml` переотправлен → «Успешно», 103 страницы (было 71).
 
 ### Фаза 5 — Блог
 
