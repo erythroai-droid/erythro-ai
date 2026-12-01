@@ -119,43 +119,57 @@ export function mapBlogPostDoc(d: any): BlogPost | null {
   }
 }
 
+/**
+ * Throws on Payload / DB failure — on purpose: a fallback returned from inside `unstable_cache`
+ * would be cached forever (PIT-189, same as PIT-186 for site content). The fallback lives in
+ * `getCachedPublishedBlogPosts` and applies to the current request only.
+ */
 async function fetchPublishedBlogPosts(): Promise<BlogPost[]> {
-  try {
-    const payload = await getPayloadLocal()
-    // Collection registered in payload.config; types regenerate via `payload generate:types`.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await (payload as any).find({
-      collection: 'blog-posts',
-      locale: 'all',
-      depth: 1,
-      limit: 200,
-      sort: '-publishedAt',
-      overrideAccess: true,
-      where: { status: { equals: 'published' } },
-    })
-    if (!res.docs?.length) return []
-    const mapped: BlogPost[] = []
-    for (const d of res.docs as any[]) {
-      try {
-        const post = mapBlogPostDoc(d)
-        if (post && post.status === 'published') mapped.push(post)
-      } catch (err) {
-        console.error(`[blogCms] map failed slug=${d?.slug}:`, err)
-      }
+  const payload = await getPayloadLocal()
+  // Collection registered in payload.config; types regenerate via `payload generate:types`.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const res = await (payload as any).find({
+    collection: 'blog-posts',
+    locale: 'all',
+    depth: 1,
+    limit: 200,
+    sort: '-publishedAt',
+    overrideAccess: true,
+    where: { status: { equals: 'published' } },
+  })
+  if (!res.docs?.length) return []
+  const mapped: BlogPost[] = []
+  for (const d of res.docs as any[]) {
+    try {
+      const post = mapBlogPostDoc(d)
+      if (post && post.status === 'published') mapped.push(post)
+    } catch (err) {
+      console.error(`[blogCms] map failed slug=${d?.slug}:`, err)
     }
-    return mapped
-  } catch (err) {
-    console.error('[blogCms] fetch failed:', err)
-    return []
   }
+  return mapped
 }
 
-export const getCachedPublishedBlogPosts = () =>
-  unstable_cache(() => fetchPublishedBlogPosts(), ['blog-posts-v1'], {
+// v2: v1 could hold a cached `[]` from a failed DB read (PIT-189) — new key drops it on deploy.
+const cachedPublishedBlogPosts = unstable_cache(
+  () => fetchPublishedBlogPosts(),
+  ['blog-posts-v2-no-fallback-cache'],
+  {
     // Blog saves flush BLOG_CONTENT_TAG only; a site-wide CMS flush still drops this too.
     tags: [BLOG_CONTENT_TAG, SITE_CONTENT_TAG],
     revalidate: false,
-  })()
+  },
+)
+
+/** Published posts; `[]` for this request only when the CMS / DB is unreachable (not cached). */
+export async function getCachedPublishedBlogPosts(): Promise<BlogPost[]> {
+  try {
+    return await cachedPublishedBlogPosts()
+  } catch (err) {
+    console.error('[blogCms] fetch failed (fallback not cached):', err)
+    return []
+  }
+}
 
 export async function getBlogPostBySlug(slug: string): Promise<BlogPost | undefined> {
   const all = await getCachedPublishedBlogPosts()
