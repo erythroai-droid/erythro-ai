@@ -1,7 +1,7 @@
 # Latest changes
 
-Обновлено: 2026-12-01 (locale routes — Фаза 4 проверена локально)  
-Статус: Фаза 4 (services + portfolio) — код в `feat/locale-routes-phase-4` (worktree `C:/dev/erythro-ai-locale-p2`, от `main` `2e25194`), проверена локально (unit/API/tsc/ESLint/`next build` off и `ru,he`/браузер), не закоммичена. Фаза 3 и PIT-187 на проде.
+Обновлено: 2026-12-01 (locale routes — Фаза 4 на проде и проверена)  
+Статус: Фаза 4 (services + portfolio) на проде (PR #485, `main` `0652b1a`), smoke прода ✓, sitemap в GSC переотправлен (103, «Успешно»). Дальше — Фаза 5 (блог) по команде.
 
 ## 0. Locale URL routing — Фаза 4: services + portfolio (2026-12-01)
 - **Сделано:** `LOCALIZED_SECTIONS` += `/services`, `/portfolio`; страницы `services/[slug]`, `portfolio`, `portfolio/[slug]` SSR'ят язык URL (`pathLocale`); новый `src/lib/localeContent.ts` — переводы по элементам (§3.7: кейс/услуга без своего RU/HE → 404, без hreflang/sitemap, ссылки на него с `/ru` → EN); `localePageMetadata` расширен (per-item `liveLocales`, og type/image/alt); ссылки карточек/CTA/назад-вперёд/связанных кейсов → `LocaleLink`; sitemap с переводами по элементам; markdown canonical + «Language versions»; `llms.txt` + Portfolio; FAQ JSON-LD `@id` на URL версии. Подробно — [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 4 — как устроено» (+ Obsidian).
@@ -11,8 +11,11 @@
 - **Ловушки проверки:** `next build` — `SecurityFatalError` после сборки, повтор проходит (как в Фазе 0); в Git Bash `node script.mjs /path` переписывает `/path` в `C:/Program Files/Git/path` → `MSYS_NO_PATHCONV=1`; curl в Git Bash падает (`libcurl (43)`) — брать `node fetch`; при скрытой панели браузера ref-клики промахиваются (ссылка за экраном / кадр 800 px) — `scroll_to` перед кликом; vitest/payload переписывает `src/payload-types.ts` в LF (git diff пуст) — `git checkout -- src/payload-types.ts`.
 - **Известное ограничение:** «подробнее» на главной ведёт на `/ru/services/{slug}` без проверки перевода конкретной услуги (сейчас переведены все).
 - **Не от фазы (на проде так же):** H1 «PORTFOLIO» зашит в `PortfolioSection`, метки `Category / Date / Stack` в `ProjectHero` — английские на `/ru`, `/he`. Не исправлено.
-- **Не проверено:** реальные устройства, анимации глазами (панель скрыта), Vercel-сборка.
-- **Следующий шаг:** commit + push → GitHub PR (пользователь) → merge → Vercel site deploy → smoke прода (`/ru|he/portfolio*`, `/ru|he/services/*`, sitemap, markdown) → GSC: переотправить sitemap.
+- **Git / прод:** `4c6a2ff` → PR #485 → `main` `0652b1a`; Vercel site deploy (пользователь).
+- **Проверено на проде (2026-12-01):** sitemap 103 URL / 264 `xhtml:link` (32 новых RU/HE, алиаса `management` нет); все 48 страниц (индекс портфолио + 11 кейсов + 4 услуги × en/ru/he) — 200, `lang` и canonical на себя; выборочно `/ru|he/portfolio`, кейсы, услуги — PRERENDER, title на языке URL, hreflang ×4, `og:locale` + 2 alternate, кейсы `og:type article`, FAQ `@id` = URL версии, все ссылки в префиксе. 404: `/ru/portfolio/nope`, `/he/services/nope`, `/ru/services`, `/he/blog`, `/ru/audit`; 308: `/ru/services/management` → `/ru/services/enterprise-engineering`, `/en/portfolio/ember`, `/ru/portfolio/ember/`. Регрессий нет: `/`, `/ru`, `/about`, `/audit`, `/blog` 200; `/audit?utm_campaign=search_ru` → 307 `ai-audit-ru`. `llms.txt` — Portfolio по языкам; markdown через proxy: `/ru/portfolio/ember`, `/he/services/development`, `/ru/portfolio` — canonical на себя + «Language versions», `/ru/services` 404, `/services` 200. Браузер: `/ru/portfolio` — 21 ссылка в `/ru`, EN только `/audit`, `/blog`, `/order/*`; клик по карточке → `/ru/portfolio/la-scala` (назад/вперёд/«все работы»/услуга в `/ru`, аудит → `ai-audit-ru`); переключатель → `/he/portfolio/la-scala` (rtl, cookie `he`); 375 px `/he/portfolio` — rtl, без гориз. скролла; главная `/ru` — услуги и портфолио в `/ru`, EN-утечек нет. Консоль везде пустая.
+- **Не проверено:** реальные устройства, анимации глазами (панель браузера скрыта).
+- **GSC (2026-12-01, встроенный браузер, вход — пользователь):** ресурс `https://erythro.ai/` (доменного `sc-domain:erythro.ai` у этого аккаунта нет) → `/sitemap.xml` переотправлен → «Успешно», 103 страницы (было 71).
+- **Следующий шаг:** по желанию URL Inspection `/ru/portfolio`, `/he/services/development`. Через 1–2 недели — Coverage/hreflang по `/ru/…`, `/he/…`. Фаза 5 (блог) — по команде.
 
 ## 0. Splash — hydration mismatch on inner pages ≤ 1023px (PIT-187, 2026-12-01)
 - **Баг (прод):** React #418 на любой внутренней странице на ширине ≤ 1023px (и на десктопе при `?fbclid=`/`utm_*`): сервер рисует заставку, клиент в первом рендере решает «пропустить» по `matchMedia` / query → React перестраивает весь корень на клиенте (лишняя работа на мобильных).
