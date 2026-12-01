@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) на проде с 2026-12-01 (PR #485), smoke прода ✓ — §4 «Фаза 4 — как устроено». **Фаза 5** (блог) написана и проверена локально 2026-12-01 в `feat/locale-routes-phase-5`, не смержена — §4 «Фаза 5 — как устроено».
+**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) на проде с 2026-12-01 (PR #485), smoke прода ✓ — §4 «Фаза 4 — как устроено». **Фаза 5** (блог) на проде с 2026-12-01 (PR #487), smoke прода ✓ — §4 «Фаза 5 — как устроено». Следующая — **Фаза 6** (audit + order), предусловие — доработанный хаб `/audit`.
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -454,7 +454,11 @@ src/app/(frontend)/[locale]/blog/...
 
 **Ловушка проверки:** локальный `.next/cache/fetch-cache` переживает пересборки (`unstable_cache` с `revalidate: false`) — первая сборка взяла старый список блога (23 поста вместо 25). Перед сверкой с продом — `rm -rf .next/cache/fetch-cache`.
 
-**Не проверено:** реальные устройства, анимации глазами (панель браузера скрыта), Vercel-сборка.
+**Не проверено:** реальные устройства, анимации глазами (панель браузера скрыта).
+
+**Прод (2026-12-01):** PR #487 → `main` `97f01be`; Vercel site deploy (Production `success`). Smoke: sitemap 163 URL / 624 `xhtml:link` (блог 30/30/30 en/ru/he); все 90 адресов блога (индекс, 4 страницы, 25 постов × 3 языка) — 200 PRERENDER, свой `lang`, canonical на себя, hreflang ×4; JSON-LD с переводами и крошками языка URL; ссылки в тексте статей → `/ru|he/portfolio`, `ai-audit-ru|he`; `/ru/blog/page/1` → 308, `/ru/blog/page/6`, `/ru/blog/rss.xml` — 404; `/blog/rss.xml` 25 записей; markdown через proxy и `llms.txt` ✓; регрессий в других разделах нет. Браузер: `/ru/blog` (ссылки в `/ru`, EN — только `/audit`, `/order/*`), пост, переключатель → `/he/blog/…` (rtl, cookie `he`).
+
+**Найдено на проде (старое, не от фазы) — PIT-188:** React #418 на первой странице списка (EN/RU/HE) и двух самых свежих постах: `formatBlogDate` форматирует дату без `timeZone`, сервер Vercel — UTC, браузер в Израиле — `Asia/Jerusalem`; посты от 30.11 23:38 UTC → «30 ноября» на сервере, «1 декабря» в браузере. Так же на EN `/blog`. Не исправлено. На постах с другими датами консоль пустая.
 
 ### Фаза 6 — Audit + order (воронка)
 
