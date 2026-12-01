@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import {
+  isSplashSkippedByBootstrap,
   markSplashDone,
   prefersMobileQuickSplash,
   resetSplashDone,
@@ -35,10 +36,18 @@ function refreshScrollLayout(scrollY: number) {
  *
  * - `full` — stroke-draw (logo click only); shortened ~3s.
  * - `quick` — red plate + finished logo (default cold home, mid-page).
+ *
+ * `hydrating`: mounted by the hydration render of `SplashHost`, which must match the static
+ * SSR HTML even when this document will skip the splash (mobile inner page, paid click).
+ * If the pre-paint bootstrap already marked the document as «no splash», do nothing: CSS keeps
+ * the plate hidden and `SplashHost` unmounts us right after hydration (PIT-187). Starting the
+ * intro here would reset the done flag, scroll the page and run GSAP for nothing.
  */
-export default function SplashScreen() {
+export default function SplashScreen({ hydrating = false }: { hydrating?: boolean }) {
   const pathname = usePathname() || '/'
   const [done, setDone] = useState(false)
+  // Only the value at mount matters; later prop changes must not restart the effect.
+  const mountedForHydrationRef = useRef(hydrating)
 
   const overlayRef = useRef<HTMLDivElement | null>(null)
   const logoWrapRef = useRef<HTMLDivElement | null>(null)
@@ -50,6 +59,8 @@ export default function SplashScreen() {
   const taglineRef = useRef<HTMLParagraphElement | null>(null)
 
   useLayoutEffect(() => {
+    if (mountedForHydrationRef.current && isSplashSkippedByBootstrap()) return
+
     try {
       if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
     } catch {
