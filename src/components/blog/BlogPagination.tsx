@@ -1,7 +1,8 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
+// `/blog/page/{n}` → `/ru/blog/page/{n}` on `/ru/blog` (Phase 5; pages are counted per language).
+import Link from '@/components/LocaleLink'
 import { blogIndexHref, blogUi, tBlog } from '@/lib/blogPosts'
 
 type Props = {

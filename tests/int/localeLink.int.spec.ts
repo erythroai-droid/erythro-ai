@@ -136,6 +136,13 @@ describe('LocaleLink', () => {
         '/ru',
         React.createElement(LocaleLink, { href: { pathname: '/blog', search: '?page=2' } }, 'x'),
       ),
-    ).toBe('/blog?page=2')
+    ).toBe('/ru/blog?page=2')
+    // A section that is not live in RU keeps its EN pathname
+    expect(
+      hrefOf(
+        '/ru',
+        React.createElement(LocaleLink, { href: { pathname: '/audit', search: '?x=1' } }, 'x'),
+      ),
+    ).toBe('/audit?x=1')
   })
 })

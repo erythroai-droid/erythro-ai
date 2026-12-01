@@ -67,8 +67,8 @@ describe('flag helpers', () => {
   })
 })
 
-describe('section readiness (Phase 1: home, Phase 3: static pages, Phase 4: services / portfolio)', () => {
-  it('home, static pages, services and portfolio are ready; other sections are not', () => {
+describe('section readiness (Phase 1: home, 3: static pages, 4: services / portfolio, 5: blog)', () => {
+  it('home, static pages, services, portfolio and blog are ready; other sections are not', () => {
     expect(isLocalizedSection('/')).toBe(true)
     expect(isLocalizedSection('/ru')).toBe(true)
     expect(isLocalizedSection('/#cases')).toBe(true)
@@ -84,12 +84,16 @@ describe('section readiness (Phase 1: home, Phase 3: static pages, Phase 4: serv
       '/portfolio',
       '/portfolio/ember',
       '/ru/portfolio/ember',
+      '/blog',
+      '/blog/page/2',
+      '/he/blog/x',
     ]) {
       expect(isLocalizedSection(path)).toBe(true)
     }
     expect(isLocalizedSection('/audit')).toBe(false)
-    expect(isLocalizedSection('/he/blog/x')).toBe(false)
+    expect(isLocalizedSection('/he/audit/report/1')).toBe(false)
     expect(isLocalizedSection('/order/audit-pro')).toBe(false)
+    expect(isLocalizedSection('/blogger')).toBe(false)
     expect(isLocalizedSection('/abouts')).toBe(false)
     expect(isLocalizedSection('/portfolios')).toBe(false)
   })
@@ -165,7 +169,7 @@ describe('localeSwitchTarget (language switcher)', () => {
 
   it('unready sections switch in place', () => {
     expect(localeSwitchTarget('/audit', 'ru', both)).toBeNull()
-    expect(localeSwitchTarget('/blog/post', 'he', both)).toBeNull()
+    expect(localeSwitchTarget('/order/audit-pro', 'he', both)).toBeNull()
   })
 })
 

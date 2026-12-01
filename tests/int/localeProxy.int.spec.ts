@@ -125,7 +125,10 @@ describe('proxy locale routing — flag on (LOCALE_ROUTES=ru,he)', () => {
   it('404s RU/HE sections that are not ready yet', () => {
     setFlag('ru,he')
     expect(run('https://erythro.ai/ru/audit').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
-    expect(run('https://erythro.ai/he/blog/x').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
+    expect(run('https://erythro.ai/he/order/audit-pro').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
+    // Phase 5: the blog is live, its EN-only RSS is not
+    expect(run('https://erythro.ai/he/blog/x').rewritePath).toBeNull()
+    expect(run('https://erythro.ai/ru/blog/rss.xml').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
   })
 
   it('honours a partial flag', () => {

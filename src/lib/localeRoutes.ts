@@ -77,6 +77,8 @@ export function routableLocales(env?: EnvLike): SiteLocale[] {
  * Phase 1: home. Phase 3: about, contacts, legal (privacy / terms / accessibility).
  * Phase 4: services (`/services/{slug}`), portfolio (`/portfolio`, `/portfolio/{slug}`) — their
  * items additionally need a real translation (plan §3.7, `localeContent.ts`).
+ * Phase 5: blog (`/blog`, `/blog/page/{n}`, `/blog/{slug}`) — posts and page counts per language
+ * (`blogLocale.ts`). `/blog/rss.xml` stays EN-only (outside `[locale]`).
  * Add sections as their phases ship (plan §4).
  */
 export const LOCALIZED_SECTIONS: readonly string[] = [
@@ -88,6 +90,7 @@ export const LOCALIZED_SECTIONS: readonly string[] = [
   '/accessibility',
   '/services',
   '/portfolio',
+  '/blog',
 ]
 
 export function isLocalizedSection(

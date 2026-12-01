@@ -14,18 +14,24 @@ import {
 import { getCachedPublishedBlogPosts, getBlogPostBySlug, blogBodyPlain } from './blogCms'
 import {
   blogIndexHref,
-  blogPageCount,
   blogUi,
   formatBlogDate,
   sliceBlogPage,
   tBlog,
 } from './blogPosts'
 import { tLocale, tLocaleList } from './servicePages'
-import { localizeLeakLpHref } from './auditLp'
 import { formatPageFaqBlock, formatPageFaqMarkdown } from './pageFaq'
 import { DEFAULT_LOCALE, absoluteLocaleUrl, parsePathLocale } from './localePath'
 import { liveLocalesForPath, liveUrlLocale } from './localeRoutes'
 import { liveItemLocales, portfolioProjectLocales, serviceLocales } from './localeContent'
+import {
+  blogIndexLiveLocales,
+  blogPageCountForLocale,
+  blogPostLiveLocales,
+  blogPostLocales,
+  blogPostsForLocale,
+  localizeBlogHref,
+} from './blogLocale'
 
 export { shouldServeMarkdown } from './markdownAccept'
 
@@ -141,24 +147,24 @@ export async function generateMarkdownForRoute(
     return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
   }
 
-  // 8. Blog index (+ paginated /blog/page/N)
+  // 8. Blog index (+ paginated /blog/page/N). RU/HE URLs list only their translated posts.
   if (pathname === '/blog') {
     return {
       status: 200,
-      markdown: await generateBlogIndexMarkdown(locale, 1),
+      markdown: await generateBlogIndexMarkdown(locale, 1, urlLocale),
     }
   }
   const blogPageMatch = pathname.match(/^\/blog\/page\/(\d+)$/)
   if (blogPageMatch) {
     const pageNum = Number(blogPageMatch[1])
     const all = await getCachedPublishedBlogPosts()
-    const totalPages = blogPageCount(all.length)
+    const totalPages = blogPageCountForLocale(all, urlLocale)
     if (!Number.isInteger(pageNum) || pageNum < 1 || pageNum > totalPages) {
       return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
     }
     return {
       status: 200,
-      markdown: await generateBlogIndexMarkdown(locale, pageNum),
+      markdown: await generateBlogIndexMarkdown(locale, pageNum, urlLocale),
     }
   }
 
@@ -166,7 +172,7 @@ export async function generateMarkdownForRoute(
   if (pathname.startsWith('/blog/')) {
     const slug = pathname.slice('/blog/'.length).trim()
     if (slug && slug !== 'rss.xml' && !slug.startsWith('page/')) {
-      const md = await generateBlogPostMarkdown(slug, locale)
+      const md = await generateBlogPostMarkdown(slug, locale, urlLocale)
       if (md) return { status: 200, markdown: md }
       return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
     }
@@ -428,19 +434,33 @@ async function generateContactsMarkdown(
   return lines.join('\n').trim() + '\n'
 }
 
+/** URL of a site page for a reader of a `urlLocale` page: that language when live, else EN. */
+function markdownSiteUrl(path: string, urlLocale: SupportedLocale): string {
+  return markdownCanonical(path, liveLocalesForPath(path).includes(urlLocale) ? urlLocale : DEFAULT_LOCALE)
+}
+
+/**
+ * @param urlLocale language of the index URL: RU/HE list only their translated posts (§3.7) and
+ *   count pages from them.
+ */
 async function generateBlogIndexMarkdown(
   locale: SupportedLocale,
   page = 1,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string> {
-  const all = await getCachedPublishedBlogPosts()
+  const published = await getCachedPublishedBlogPosts()
+  const all = blogPostsForLocale(published, urlLocale)
   const { items: posts, page: safePage, totalPages } = sliceBlogPage(all, page)
-  const canonical = `${SITE_URL}${blogIndexHref(safePage)}`
+  const indexPath = blogIndexHref(safePage)
   const lines: string[] = [
     `# ${tBlog(blogUi.indexTitle, locale)} — Erythro.ai`,
     '',
     `> ${tBlog(blogUi.indexDescription, locale)}`,
     '',
-    `- **Canonical URL:** ${canonical}`,
+    `- **Canonical URL:** ${markdownCanonical(indexPath, urlLocale)}`,
+    ...[markdownLanguageVersions(indexPath, blogIndexLiveLocales(published, safePage))].filter(
+      (line): line is string => Boolean(line),
+    ),
     `- **RSS:** ${SITE_URL}/blog/rss.xml`,
     `- **Organization:** ${SITE_URL}/#organization`,
   ]
@@ -456,7 +476,7 @@ async function generateBlogIndexMarkdown(
     lines.push(tBlog(blogUi.emptyBody, locale))
     lines.push('')
     lines.push(`- [AI Website Audit](${SITE_URL}/audit)`)
-    lines.push(`- [About Erythro.ai](${SITE_URL}/about)`)
+    lines.push(`- [About Erythro.ai](${markdownSiteUrl('/about', urlLocale)})`)
     return lines.join('\n').trim() + '\n'
   }
 
@@ -466,7 +486,7 @@ async function generateBlogIndexMarkdown(
     const title = tBlog(post.title, locale)
     const excerpt = tBlog(post.excerpt, locale)
     const date = formatBlogDate(post.publishedAt, locale)
-    lines.push(`### [${title}](${SITE_URL}/blog/${post.slug})`)
+    lines.push(`### [${title}](${markdownCanonical(`/blog/${post.slug}`, urlLocale)})`)
     if (date) lines.push(`- **Published:** ${date}`)
     if (excerpt) lines.push(`- **Summary:** ${excerpt}`)
     if (post.tags.length) lines.push(`- **Tags:** ${post.tags.join(', ')}`)
@@ -476,7 +496,7 @@ async function generateBlogIndexMarkdown(
   if (totalPages > 1) {
     lines.push(`## Pages`)
     for (let p = 1; p <= totalPages; p++) {
-      const href = `${SITE_URL}${blogIndexHref(p)}`
+      const href = markdownCanonical(blogIndexHref(p), urlLocale)
       lines.push(`- [${tBlog(blogUi.pageMetaSuffix, locale)} ${p}](${href})${p === safePage ? ' (current)' : ''}`)
     }
     lines.push('')
@@ -484,8 +504,8 @@ async function generateBlogIndexMarkdown(
 
   lines.push(`## Related`)
   lines.push(`- [AI Website Audit](${SITE_URL}/audit)`)
-  lines.push(`- [About / Brand Facts](${SITE_URL}/about)`)
-  lines.push(`- [Portfolio](${SITE_URL}/portfolio)`)
+  lines.push(`- [About / Brand Facts](${markdownSiteUrl('/about', urlLocale)})`)
+  lines.push(`- [Portfolio](${markdownSiteUrl('/portfolio', urlLocale)})`)
 
   return lines.join('\n').trim() + '\n'
 }
@@ -493,9 +513,13 @@ async function generateBlogIndexMarkdown(
 async function generateBlogPostMarkdown(
   slug: string,
   locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string | null> {
   const post = await getBlogPostBySlug(slug)
   if (!post) return null
+  // §3.7: `/ru/blog/{slug}` without RU copy 404s, like its HTML.
+  if (!blogPostLocales(post).includes(urlLocale)) return null
+  const path = `/blog/${post.slug}`
 
   const title = tBlog(post.title, locale)
   const excerpt = tBlog(post.excerpt, locale)
@@ -508,7 +532,10 @@ async function generateBlogPostMarkdown(
     '',
     excerpt ? `> ${excerpt}` : '',
     '',
-    `- **Canonical URL:** ${SITE_URL}/blog/${post.slug}`,
+    `- **Canonical URL:** ${markdownCanonical(path, urlLocale)}`,
+    ...[markdownLanguageVersions(path, blogPostLiveLocales(post))].filter(
+      (line): line is string => Boolean(line),
+    ),
     `- **Publisher:** Erythro.ai (${SITE_URL}/#organization)`,
     `- **Author:** Erythro.ai`,
   ]
@@ -531,7 +558,7 @@ async function generateBlogPostMarkdown(
   if (post.relatedLinks.length) {
     lines.push(`## ${tBlog(blogUi.relatedHeading, locale)}`)
     for (const raw of post.relatedLinks) {
-      const link = { ...raw, href: localizeLeakLpHref(raw.href, locale) }
+      const link = { ...raw, href: localizeBlogHref(raw.href, urlLocale, locale) }
       const href = link.href.startsWith('http') ? link.href : `${SITE_URL}${link.href.startsWith('/') ? '' : '/'}${link.href}`
       lines.push(`- [${tBlog(link.label, locale)}](${href})`)
     }
@@ -539,9 +566,9 @@ async function generateBlogPostMarkdown(
   }
 
   lines.push(`## Site`)
-  lines.push(`- [Blog index](${SITE_URL}/blog)`)
+  lines.push(`- [Blog index](${markdownSiteUrl('/blog', urlLocale)})`)
   lines.push(`- [AI Website Audit](${SITE_URL}/audit)`)
-  lines.push(`- [About](${SITE_URL}/about)`)
+  lines.push(`- [About](${markdownSiteUrl('/about', urlLocale)})`)
   lines.push(`- [llms.txt](${SITE_URL}/llms.txt)`)
 
   return lines.filter((l, i, arr) => !(l === '' && arr[i - 1] === '')).join('\n').trim() + '\n'

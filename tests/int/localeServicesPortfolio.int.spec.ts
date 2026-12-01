@@ -99,7 +99,7 @@ describe('routing', () => {
       expect(localeProxyDecision(`/ru${path}`)).toEqual({ type: 'pass' })
       expect(localeProxyDecision(`/he${path}`)).toEqual({ type: 'pass' })
     }
-    expect(localeProxyDecision('/ru/blog').type).toBe('not-found')
+    expect(localeProxyDecision('/ru/order/audit-pro').type).toBe('not-found')
     expect(localeSwitchTarget('/portfolio/ember', 'he')).toBe('/he/portfolio/ember')
     expect(localeSwitchTarget('/ru/services/development', 'en')).toBe('/services/development')
     expect(routeHref('ru', '/portfolio')).toBe('/ru/portfolio')

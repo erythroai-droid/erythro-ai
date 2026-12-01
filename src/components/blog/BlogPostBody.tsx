@@ -1,14 +1,15 @@
 'use client'
 
-import React from 'react'
-import Link from 'next/link'
+import React, { useMemo } from 'react'
+// Keeps the reader in the URL language (`/ru/…`) for site links (Phase 5).
+import Link, { usePathLocale } from '@/components/LocaleLink'
 import Image from 'next/image'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 import { richTextConverters } from '@/lib/richTextConverters'
 import { isLexicalDoc } from '@/lib/lexical'
 import type { BlogPost } from '@/lib/blogPosts'
 import { blogUi, formatBlogDate, tBlog } from '@/lib/blogPosts'
-import { localizeLeakLpHref } from '@/lib/auditLp'
+import { localizeBlogHref, mapLexicalLinks } from '@/lib/blogLocale'
 import PageFaqSection from '@/components/PageFaqSection'
 
 type Props = {
@@ -23,7 +24,13 @@ export default function BlogPostBody({ locale, theme, post }: Props) {
   const excerpt = tBlog(post.excerpt, locale)
   const published = formatBlogDate(post.publishedAt, locale)
   const updated = formatBlogDate(post.updatedAt, locale)
-  const bodyDoc = post.body?.[locale] ?? post.body?.en
+  const urlLocale = usePathLocale()
+  const rawBodyDoc = post.body?.[locale] ?? post.body?.en
+  // Links inside the article: site pages → URL language, free-audit LP → UI language.
+  const bodyDoc = useMemo(
+    () => mapLexicalLinks(rawBodyDoc, (href) => localizeBlogHref(href, urlLocale, locale)),
+    [rawBodyDoc, urlLocale, locale],
+  )
   const hasBody = isLexicalDoc(bodyDoc)
 
   return (
@@ -161,7 +168,7 @@ export default function BlogPostBody({ locale, theme, post }: Props) {
               </h2>
               <ul className="m-0 flex list-none flex-col gap-3 p-0">
                 {post.relatedLinks.map((raw) => {
-                  const link = { ...raw, href: localizeLeakLpHref(raw.href, locale) }
+                  const link = { ...raw, href: localizeBlogHref(raw.href, urlLocale, locale) }
                   const external = /^https?:\/\//i.test(link.href)
                   const className = `inline-flex items-center gap-2 font-sans text-sm font-medium uppercase transition-colors ${
                     isLight
