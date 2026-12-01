@@ -226,18 +226,20 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
-## PIT-187 — Hydration mismatch on every inner page below 1024px (splash) — OPEN
+## PIT-187 — Hydration mismatch on every inner page below 1024px (splash)
 
 **Tags:** `splash`, `hydration`, `mobile`, `react-418`
 **Seen:** 2026-12-01 — locale Phase 3 smoke (`next start`) and prod `erythro.ai/privacy`: React #418 «server rendered HTML didn't match the client» on `/privacy`, `/he/privacy`, `/ru/about`… at widths ≤ 1023px; none at 1280.
 
 **Symptom:** Console error #418 on mobile/tablet widths; React throws away the SSR tree and re-renders the whole root on the client (cost on mobile LCP/INP — the opposite of what the splash skip was for).
 
-**Cause:** `SplashHost` → `shouldSkipSplashSurface()` for organic inner pages returns `false` on the server (`typeof window === 'undefined'`) but `prefersMobileQuickSplash()` (`(max-width: 1023px)`) → `true` on the client. Server renders `<SplashScreen>`, client renders `null`. `sweepOrphanedSplashPlates()` only cleans the leftover plate. Introduced with «Skip splash on inner pages for faster mobile loads» (8340623). Not locale-related.
+**Cause:** `SplashHost` → `shouldSkipSplashSurface()` for organic inner pages returns `false` on the server (`typeof window === 'undefined'`) but `prefersMobileQuickSplash()` (`(max-width: 1023px)`) → `true` on the client. Server renders `<SplashScreen>`, client renders `null`. `sweepOrphanedSplashPlates()` only cleans the leftover plate. Introduced with «Skip splash on inner pages for faster mobile loads» (8340623). Not locale-related. Same mechanism on desktop for paid clicks (`?fbclid=` / `utm_*`): pages are `force-static`, so `useSearchParams()` is empty on the server and filled on the client.
 
-**Fix (not done):** decide on the client after hydration (render the same thing on both sides, then hide via effect / CSS `@media (max-width: 1023px)`), not in the first render.
+**Fix (2026-12-01, branch `fix/splash-hydration-mismatch`):** the hydration render of `SplashHost` uses only window-free rules — `shouldSkipSplashForPath()` (conversion / LP paths); a `useSyncExternalStore` «hydrated» flag switches to the full `shouldSkipSplashSurface()` right after hydration. `SplashScreen` mounted by that hydration render does nothing when the pre-paint bootstrap already set `data-erythro-skip-splash` (no `resetSplashDone`, no scroll, no GSAP); CSS keeps the plate hidden until `SplashHost` unmounts it. Test: `tests/int/splashHydration.int.spec.ts` (renderToString → hydrateRoot, `onRecoverableError` must stay empty) — fails on the old `SplashHost` (mobile inner + paid click), passes on the fix.
 
-**Prevent:** Never branch the first render on `window` / `matchMedia`; check the console at a phone width after splash changes.
+**Side effect found while verifying:** with hydration now keeping the SSR DOM, an EN URL whose UI switches to Hebrew from the cookie swaps the closed accessibility panel from `a11y-panel--right` (`translateX(100%)`) to `--left` (`translateX(-100%)`), and the transform transition swept the closed panel across the screen on load. It was hidden before by the splash plate (desktop) or by React rebuilding the DOM after the mismatch. Fix: closed `.a11y-panel` is `visibility: hidden` (delayed 0.5s so the slide-out still shows), `.is-open` → `visible` immediately.
+
+**Prevent:** Never branch the first render on `window` / `matchMedia` / client-only search params; check the console at a phone width after splash changes. Off-screen panels that can change side (RTL) must be `visibility: hidden` when closed, not only translated.
 
 ---
 

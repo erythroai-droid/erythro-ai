@@ -37,6 +37,29 @@ export const SPLASH_SKIP_HTML_ATTR = 'data-erythro-skip-splash'
 export const SPLASH_SKIP_BOOTSTRAP_SCRIPT = `(function(){try{var path=(location.pathname||'/').split('?')[0]||'/';path=path.replace(/^\\/(?:en|ru|he)(?=\\/|$)/,'')||'/';var host=(location.hostname||'').toLowerCase();var q=location.search||'';var paid=/[?&](fbclid|gclid|gbraid|wbraid|utm_source|utm_campaign|utm_medium)=/.test(q);var conv=path==='/audit'||path.indexOf('/audit/')===0||path.indexOf('/order/')===0;var lp=path.indexOf('/lp/audit/')===0||/^(?:audit|ai-audit|leak)-[a-z0-9-]+\\.erythro\\.ai$/.test(host);var mobile=false;try{mobile=window.matchMedia('${MOBILE_QUICK_SPLASH_MQ}').matches}catch(e){}var innerMobile=path!=='/'&&mobile;if(!(paid||conv||lp||innerMobile))return;document.documentElement.setAttribute('${SPLASH_SKIP_HTML_ATTR}','1');window.__erythroSplashDone=true}catch(e){}})();`
 
 /**
+ * Skip rules that depend on the path only (conversion pages, LP internals) — identical on the
+ * server and in the browser. `SplashHost` uses this for its first (hydration) render: the
+ * ISR-static HTML cannot know the query, the host or the viewport, so anything that reads
+ * `window` there makes the client render differ from the server HTML (React #418, PIT-187).
+ * Those rules are applied right after hydration; the bootstrap hides the plate before paint.
+ */
+export function shouldSkipSplashForPath(pathname: string): boolean {
+  const cleanPath = stripLocalePrefix((pathname || '/').split('?')[0] || '/')
+  return (
+    cleanPath === '/audit' ||
+    cleanPath.startsWith('/audit/') ||
+    cleanPath.startsWith('/order/') ||
+    cleanPath.startsWith('/lp/audit/')
+  )
+}
+
+/** True when the pre-paint bootstrap marked this document as «no splash» (PIT-126). */
+export function isSplashSkippedByBootstrap(): boolean {
+  if (typeof document === 'undefined') return false
+  return document.documentElement.hasAttribute(SPLASH_SKIP_HTML_ATTR)
+}
+
+/**
  * Returns true when the full-screen brand splash should be skipped entirely:
  * - `/lp/audit/*` and `audit-*` / `ai-audit-*` / `leak-*.erythro.ai`
  * - `/audit` and `/order/*` conversion pages
@@ -44,7 +67,8 @@ export const SPLASH_SKIP_BOOTSTRAP_SCRIPT = `(function(){try{var path=(location.
  * - Organic inner routes on **mobile only** (desktop keeps short brand splash)
  *
  * SSR for organic inner pages returns false so the plate is in HTML; mobile
- * bootstrap hides it before paint (PIT-126).
+ * bootstrap hides it before paint (PIT-126). Reads `window` — never call it for a
+ * hydration render (use {@link shouldSkipSplashForPath} there, PIT-187).
  */
 export function shouldSkipSplashSurface(
   pathname: string,
@@ -86,12 +110,7 @@ export function shouldSkipSplashSurface(
     }
   }
 
-  const isConversion =
-    cleanPath === '/audit' ||
-    cleanPath.startsWith('/audit/') ||
-    cleanPath.startsWith('/order/') ||
-    cleanPath.startsWith('/lp/audit/')
-  if (isConversion) return true
+  if (shouldSkipSplashForPath(cleanPath)) return true
 
   // Organic inner: mobile skips for LCP; desktop shows quick splash.
   if (cleanPath !== '/') {
