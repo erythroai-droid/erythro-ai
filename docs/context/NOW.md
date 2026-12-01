@@ -1,7 +1,16 @@
 # Latest changes
 
-Обновлено: 2026-12-01 (locale routes — Фаза 4 на проде и проверена)  
-Статус: Фаза 4 (services + portfolio) на проде (PR #485, `main` `0652b1a`), smoke прода ✓, sitemap в GSC переотправлен (103, «Успешно»). Дальше — Фаза 5 (блог) по команде.
+Обновлено: 2026-12-01 (locale routes — Фаза 5 проверена локально)  
+Статус: Фаза 5 (блог) — код в `feat/locale-routes-phase-5` (worktree `C:/dev/erythro-ai-locale-p2`, от `main` `1c15e82`), проверена локально (unit/API/tsc/ESLint/`next build` off и `ru,he`/браузер), не закоммичена. Фаза 4 на проде, sitemap в GSC 103.
+
+## 0. Locale URL routing — Фаза 5: блог (2026-12-01)
+- **Сделано:** `LOCALIZED_SECTIONS` += `/blog`; индекс, пагинация и посты SSR'ят язык URL (`pathLocale`); новый `src/lib/blogLocale.ts` — переводы постов (§3.7: свой title + своё тело; без перевода → 404, без hreflang/sitemap) и пагинация по языку (RU/HE считают только свои посты); общий индекс `blogIndexRoute.tsx` + `blogMetadata.ts`; JSON-LD `BlogPosting`/`Breadcrumb`/`Blog` — URL и язык версии + `workTranslation`/`translationOfWork`; ссылки карточек/пагинации/«назад»/связанных и **внутри текста статей** (Lexical) → язык URL, LP `ai-audit-*` → язык UI; sitemap по переводам постов и страниц; markdown; `llms.txt` + Blog. RSS остаётся EN. Подробно — [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 5 — как устроено» (+ Obsidian).
+- **Данные (read-only выборка CMS):** все 25 опубликованных постов переведены на EN/RU/HE → при включённом флаге живы все `/ru|he/blog/*`, по 5 страниц индекса.
+- **Проверено (2026-12-01, по команде):** unit как CI 45 / 413 ✓ (новый `localeBlog` — 16; 2 старых теста `localeProxy`/`localeLink` держали `/blog` за «неготовый» раздел — обновлены); API 3/3 ✓; tsc 128 = 128 (как `main`); ESLint 0 ошибок. `next build` off: EN `/blog`, `/blog/page/2`, `/blog/page/5`, 4 поста против прода — идентично (title, canonical, og/twitter, JSON-LD, H1, HIT), markdown байт-в-байт, RSS 25. `next build` `ru,he`: 231 страница (посты 75, пагинация 12); RU/HE 200 HIT, язык URL, canonical на себя, hreflang ×4, JSON-LD с переводами, ссылки текста статей → `/ru/portfolio`, `ai-audit-ru`; 404/308 ✓; sitemap 163 / 624 `xhtml:link`; markdown и `llms.txt` ✓. Браузер: пагинация, клик по посту, переключатель RU → HE, EN-пост с cookie `he`, 375 px `/he/blog` — консоль пустая. Таблица — в плане §4 «Фаза 5».
+- **Ловушка проверки:** `.next/cache/fetch-cache` переживает пересборки — первая сборка взяла старый список блога (23 поста вместо 25). Перед сверкой с продом: `rm -rf .next/cache/fetch-cache`.
+- **Известное ограничение:** ссылка из текста поста на другой пост локализуется без проверки перевода целевого поста (сейчас переведены все).
+- **Не проверено:** реальные устройства, анимации глазами (панель скрыта), Vercel-сборка.
+- **Следующий шаг:** commit + push → GitHub PR (пользователь) → merge → Vercel site deploy → smoke прода (`/ru|he/blog*`, sitemap ~163, markdown) → GSC: переотправить sitemap.
 
 ## 0. Locale URL routing — Фаза 4: services + portfolio (2026-12-01)
 - **Сделано:** `LOCALIZED_SECTIONS` += `/services`, `/portfolio`; страницы `services/[slug]`, `portfolio`, `portfolio/[slug]` SSR'ят язык URL (`pathLocale`); новый `src/lib/localeContent.ts` — переводы по элементам (§3.7: кейс/услуга без своего RU/HE → 404, без hreflang/sitemap, ссылки на него с `/ru` → EN); `localePageMetadata` расширен (per-item `liveLocales`, og type/image/alt); ссылки карточек/CTA/назад-вперёд/связанных кейсов → `LocaleLink`; sitemap с переводами по элементам; markdown canonical + «Language versions»; `llms.txt` + Portfolio; FAQ JSON-LD `@id` на URL версии. Подробно — [`locale-url-routing.md`](../architecture/locale-url-routing.md) §4 «Фаза 4 — как устроено» (+ Obsidian).

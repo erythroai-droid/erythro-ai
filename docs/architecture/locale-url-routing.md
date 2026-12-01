@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) на проде с 2026-12-01 (PR #485), smoke прода ✓ — §4 «Фаза 4 — как устроено». Следующая — **Фаза 5** (блог) по команде.
+**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) на проде с 2026-12-01 (PR #485), smoke прода ✓ — §4 «Фаза 4 — как устроено». **Фаза 5** (блог) написана и проверена локально 2026-12-01 в `feat/locale-routes-phase-5`, не смержена — §4 «Фаза 5 — как устроено».
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -410,13 +410,51 @@ src/app/(frontend)/[locale]/blog/...
 
 ### Фаза 5 — Блог
 
-- [ ] `/blog`, `/blog/page/[page]`, `/blog/[slug]` × локали; пагинация по локали.
-- [ ] Пост существует в локали только при наличии перевода (§3.7); `BlogIndexJsonLd`/`BlogPosting` с языком страницы.
-- [ ] `relatedLinks` / Lexical-ссылки в теле → префикс по локали читателя (сейчас `localizeLeakLpHref` уже делает это для LP).
-- [ ] RSS по локалям (опционально).
-- [ ] Hreflang + sitemap только для существующих переводов.
+- [x] `/blog`, `/blog/page/[page]`, `/blog/[slug]` × локали; пагинация по локали.
+- [x] Пост существует в локали только при наличии перевода (§3.7); `BlogIndexJsonLd`/`BlogPosting` с языком страницы.
+- [x] `relatedLinks` / Lexical-ссылки в теле → префикс по локали читателя (сейчас `localizeLeakLpHref` уже делает это для LP).
+- [ ] RSS по локалям (опционально) — не делали: `/blog/rss.xml` остаётся EN, ссылка на него только на EN-индексе.
+- [x] Hreflang + sitemap только для существующих переводов.
 
 **Риск:** средний.
+
+#### Фаза 5 — как устроено (2026-12-01, ветка `feat/locale-routes-phase-5`)
+
+- `LOCALIZED_SECTIONS` += `/blog` → proxy пропускает `/ru|he/blog`, `/ru|he/blog/page/{n}`, `/ru|he/blog/{slug}`. `/blog/rss.xml` вне `[locale]` (`NON_LOCALE_PATHS`): `/ru/blog/rss.xml` → 404.
+- **Переводы и пагинация по языку** — `src/lib/blogLocale.ts`: `blogPostLocales` (свой title + своё тело; тело, совпадающее с EN, — не перевод: старый нелокализованный пост маппер копирует во все языки), `blogPostsForLocale`, `blogPageCountForLocale`, `blogIndexLiveLocales(posts, page)` (у RU может быть меньше страниц → нет hreflang `ru` на `/blog/page/N`), `blogPostLiveLocales`.
+- Страницы: индекс и пагинация — общий `src/lib/blogIndexRoute.tsx` (`BlogIndexView`) + `src/lib/blogMetadata.ts` (`blogIndexMetadata`: title/description из `blogUi` на языке URL, canonical на себя, hreflang по живым версиям страницы, RSS-ссылка только на EN `/blog`). `page/[page]` — `generateStaticParams` получает `params.locale` от `[locale]`-layout и строит страницы из постов этого языка; `/ru/blog/page/1` → 308 `/ru/blog`. Пост — 404 без перевода; метаданные на языке URL (RU/HE — `ownText`, без EN-фолбэка), Twitter-title как раньше = `<title>`; FAQ JSON-LD `@id` = URL версии.
+- RU/HE — `pathLocale` в `BlogClient` / `BlogPostClient`; EN — как раньше (SSR `en` + `clientHydratePrefs`).
+- JSON-LD (`blogSchema.ts`): `BlogPosting` / `BreadcrumbList` / `Blog` — URL версии (`/ru/blog/…`), `inLanguage` языка URL (EN-индекс как раньше `['en','ru','he']`), крошки «Главная / Блог» на RU/HE; при > 1 живой версии — `workTranslation` (EN) / `translationOfWork` (RU/HE). Флаг off → вывод как до фазы.
+- **Ссылки:** карточки индекса и пагинация → `LocaleLink`; в посте «Блог» / «← назад» / связанные ссылки / **ссылки внутри текста (Lexical)** → `localizeBlogHref`: пути сайта и абсолютные `https://erythro.ai/…` → версия языка URL, если она живая (`routeHref`, абсолютные остаются абсолютными); LP `ai-audit-*` → язык UI (как раньше у связанных ссылок; в тексте статей LP раньше не локализовался вовсе). Тексты статей ссылаются на `erythro.ai/audit`, `/portfolio`, `/contacts`, `ai-audit-en` (read-only выборка 2026-12-01).
+- Sitemap: посты — `locales` по переводам; страницы пагинации — языки, где страница N существует (`getCachedPublishedBlogPosts`, ленивый импорт; пустой список = ошибка БД → решает готовность раздела).
+- Markdown: индекс/страницы — посты и число страниц языка URL, canonical + «Language versions»; пост — 404 без перевода, canonical + версии, связанные ссылки через `localizeBlogHref`, ссылки «Blog index» / «About» / «Portfolio» — на версию языка URL.
+- `llms.txt`: Blog рядом с About/Contacts/Portfolio.
+- Данные на 2026-12-01 (read-only выборка из CMS): все 25 опубликованных постов переведены на EN/RU/HE (свои title/excerpt/body) → при включённом флаге живы все `/ru|he/blog/*`, 5 страниц индекса на каждом языке.
+- Ревалидация не менялась: `revalidatePath('/[locale]/blog', 'layout')` уже покрывает все языки.
+- **Известное ограничение (как в Фазе 4):** ссылка из текста поста на другой пост (`/blog/{slug}`) локализуется по готовности раздела, без проверки перевода целевого поста; сейчас переведены все.
+- Тесты: `tests/int/localeBlog.int.spec.ts`; обновлены `localeRoutes`, `localeStaticPages`, `localeServicesPortfolio`, `localeProxy`, `localeLink` (`/blog` больше не «неготовый» раздел).
+
+**Проверено (2026-12-01, по команде):**
+
+| Проверка | Результат |
+|---|---|
+| unit как CI (без БД) | 45 файлов / 413 ✓ (новый `localeBlog` — 16). Первый прогон: 2 старых теста (`localeProxy`, `localeLink`) держали `/blog` за «неготовый» раздел — обновлены |
+| API (read-only прод-БД) | 3/3 ✓ |
+| tsc | 128 = 128 (как `main`); в файлах блога только старые `CookieConsent` без `theme` (те же строки в `main`) |
+| ESLint изменённых файлов | 0 ошибок (в `main` тоже 0) |
+| `next build`, флаг off | ✓ (`SecurityFatalError` с 1-й попытки, повтор ✓); 25 постов, страницы 2–5 |
+| флаг off vs **прод** | `/blog`, `/blog/page/2`, `/blog/page/5`, 4 поста — идентично (title, description, canonical, og/twitter, JSON-LD, H1, ссылки, HIT); `/blog/page/6`, выдуманный пост — 404 на обоих; `/blog/page/1` → 308 `/blog`; markdown поста и `/blog/page/2` — байт-в-байт; RSS 25 записей; в sitemap 30 EN-адресов блога, как на проде |
+| `next build`, `ru,he` | ✓; 231 страница: `/ru|he/blog`, посты 75 (25 × 3), пагинация 12 (4 × 3) |
+| флаг on: `/ru/blog`, `/he/blog/page/3`, RU/HE-посты | 200 HIT, `lang`/`dir`, title/description на языке URL, canonical на себя, hreflang ×4, `og:locale` + 2 alternate, посты `og:type article` |
+| JSON-LD | RU-пост: `@id`/`isPartOf` в `/ru`, `inLanguage: ru`, `translationOfWork` → EN; EN-пост: `workTranslation` RU/HE; крошки «Главная → Блог» в `/ru`; `/he/blog`: `Blog` `@id` `/he/blog#blog`, `inLanguage: he` |
+| Ссылки в тексте статей (SSR) | RU: `erythro.ai/portfolio` → `erythro.ai/ru/portfolio`, `ai-audit-en` → `ai-audit-ru`, внешние не тронуты, `/audit` — EN |
+| 404 / 308 | `/ru/blog/page/6`, `/ru/blog/nope`, `/ru/blog/rss.xml`, `/he/blog/page/x` — 404; `/ru/blog/page/1` → 308 `/ru/blog`; `/en/blog` → 308; `/ru/blog/` → 308; `/blog/rss.xml` 200 |
+| sitemap / `llms.txt` / markdown | 163 URL (103 + 60: по 30 адресов блога RU и HE), 624 `xhtml:link`; Blog по языкам; markdown индекса/страниц/поста — язык URL, canonical на себя, «Language versions»; `/ru/blog/page/6` 404 |
+| браузер | `/ru/blog`: карточки и пагинация в `/ru` (EN — только `/audit`, `/order/*`); клик «Вперёд» → `/ru/blog/page/2`; клик по посту → ссылки статьи `/ru`, `/ru/blog`, `/ru/portfolio`; переключатель → `/he/blog/…` (rtl, cookie `he`, ссылки статьи в `/he`); EN-пост с cookie `he` — UI на иврите, ссылки сайта EN, LP → `ai-audit-he`, без ошибок гидратации; 375 px `/he/blog` — rtl, без гориз. скролла. Консоль везде пустая |
+
+**Ловушка проверки:** локальный `.next/cache/fetch-cache` переживает пересборки (`unstable_cache` с `revalidate: false`) — первая сборка взяла старый список блога (23 поста вместо 25). Перед сверкой с продом — `rm -rf .next/cache/fetch-cache`.
+
+**Не проверено:** реальные устройства, анимации глазами (панель браузера скрыта), Vercel-сборка.
 
 ### Фаза 6 — Audit + order (воронка)
 

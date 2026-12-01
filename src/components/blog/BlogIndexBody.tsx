@@ -1,10 +1,13 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
+// Keeps the reader in the URL language (`/ru/blog/…`) when the post exists there (Phase 5).
+import Link, { usePathLocale } from '@/components/LocaleLink'
 import Image from 'next/image'
 import type { BlogPost } from '@/lib/blogPosts'
 import { blogUi, formatBlogDate, tBlog } from '@/lib/blogPosts'
+import { blogPostLocales } from '@/lib/blogLocale'
+import { itemLinkLocale } from '@/lib/localeContent'
 import StylizedSectionTitle from '@/components/StylizedSectionTitle'
 import BlogPagination from '@/components/blog/BlogPagination'
 
@@ -24,6 +27,7 @@ export default function BlogIndexBody({
   totalPages = 1,
 }: Props) {
   const isLight = theme === 'light'
+  const urlLocale = usePathLocale()
   const title = tBlog(blogUi.indexTitle, locale)
   const description = tBlog(blogUi.indexDescription, locale)
   const moreLabel = locale === 'he' ? 'עוד' : locale === 'ru' ? 'подробнее' : 'more'
@@ -98,6 +102,7 @@ export default function BlogIndexBody({
                 <li key={post.slug} className="w-full">
                   <Link
                     href={`/blog/${post.slug}`}
+                    locale={itemLinkLocale(urlLocale, blogPostLocales(post))}
                     className={`group relative block w-full overflow-hidden rounded-[5px] sm:rounded-[20px] border border-white/5 p-6 shadow-card-services-dark transition-all duration-500 lg:p-8 ${
                       isLight
                         ? 'hover:border-white/70 hover:shadow-[0_0_30px_0_rgba(255,255,255,0.35)]'

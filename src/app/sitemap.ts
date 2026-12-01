@@ -14,9 +14,16 @@ import {
 } from '@/lib/sitemapEntries'
 import { BLOG_PAGE_SIZE, blogIndexHref, blogPageCount } from '@/lib/blogPosts'
 import { canonicalSiteOrigin } from '@/lib/vercelHost'
-import { absoluteLocaleUrl, buildLocaleAlternates, type SiteLocale } from '@/lib/localePath'
+import {
+  SUPPORTED_LOCALES,
+  absoluteLocaleUrl,
+  buildLocaleAlternates,
+  type SiteLocale,
+} from '@/lib/localePath'
 import { liveLocalesForPath } from '@/lib/localeRoutes'
 import { liveItemLocales, portfolioProjectLocales, serviceLocales } from '@/lib/localeContent'
+import { BLOG_SECTION, blogPageCountForLocale, blogPostLocales } from '@/lib/blogLocale'
+import type { BlogPost } from '@/lib/blogPosts'
 
 export const revalidate = 3600
 
@@ -111,25 +118,48 @@ export function staticSitemapFallback(): MetadataRoute.Sitemap {
 async function translatedLocalesBySlug(): Promise<{
   services: Map<string, SiteLocale[]>
   portfolio: Map<string, SiteLocale[]>
+  blog: Map<string, SiteLocale[]>
+  /** Published posts with translations, for per-language blog page counts; `null` = unknown. */
+  blogPosts: BlogPost[] | null
 }> {
-  const empty = { services: new Map(), portfolio: new Map() }
-  if (liveLocalesForPath('/portfolio').length < 2 && liveLocalesForPath('/services').length < 2) {
+  const empty = { services: new Map(), portfolio: new Map(), blog: new Map(), blogPosts: null }
+  if (
+    liveLocalesForPath('/portfolio').length < 2 &&
+    liveLocalesForPath('/services').length < 2 &&
+    liveLocalesForPath(BLOG_SECTION).length < 2
+  ) {
     return empty // flag off: nothing to intersect, skip the CMS reads
   }
   // Lazy: keeps `@payload-config` out of modules that import `withLocaleVersions` (unit tests).
-  const cms = await import('@/lib/cmsPages').catch((err: unknown) => {
-    console.error('[sitemap] translations lookup failed:', err)
-    return null
-  })
-  if (!cms) return empty
-  const [services, projects] = await Promise.all([
-    cms.getCachedServicePages().catch(() => []),
-    cms.getCachedPortfolioProjectCards().catch(() => []),
+  const [cms, blogCms] = await Promise.all([
+    import('@/lib/cmsPages').catch((err: unknown) => {
+      console.error('[sitemap] translations lookup failed:', err)
+      return null
+    }),
+    import('@/lib/blogCms').catch((err: unknown) => {
+      console.error('[sitemap] blog translations lookup failed:', err)
+      return null
+    }),
   ])
+  const [services, projects, posts] = await Promise.all([
+    cms ? cms.getCachedServicePages().catch(() => []) : [],
+    cms ? cms.getCachedPortfolioProjectCards().catch(() => []) : [],
+    blogCms ? blogCms.getCachedPublishedBlogPosts().catch(() => null) : null,
+  ])
+  // An empty list is what the blog fetcher returns on a DB error — treat it as unknown.
+  const blogPosts = posts && posts.length ? posts : null
   return {
     services: new Map(services.map((s) => [s.slug, serviceLocales(s)])),
     portfolio: new Map(projects.map((p) => [p.slug, portfolioProjectLocales(p)])),
+    blog: new Map((blogPosts ?? []).map((p) => [p.slug, blogPostLocales(p)])),
+    blogPosts,
   }
+}
+
+/** Languages that have blog index page `page` (RU/HE count only their translated posts). */
+function blogPageLocales(posts: BlogPost[] | null, page: number): SiteLocale[] | undefined {
+  if (!posts) return undefined
+  return SUPPORTED_LOCALES.filter((locale) => page <= blogPageCountForLocale(posts, locale))
 }
 
 async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
@@ -211,6 +241,7 @@ async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: row.lastModified || contentStamp,
       changeFrequency: 'weekly' as const,
       priority: 0.75,
+      locales: translated.blog.get(row.slug),
     })),
     ...Array.from(
       { length: Math.max(0, blogPageCount(blog.length, BLOG_PAGE_SIZE) - 1) },
@@ -219,6 +250,7 @@ async function buildSitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: maxLastModified(blog.map((r) => r.lastModified)) || contentStamp,
         changeFrequency: 'weekly' as const,
         priority: 0.7,
+        locales: blogPageLocales(translated.blogPosts, i + 2),
       }),
     ),
     ...orders.map((row) => ({
