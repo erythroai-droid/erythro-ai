@@ -2092,7 +2092,7 @@ export interface CaseStudy {
    */
   cardCtaHref?: string | null;
   /**
-   * Text link under the video banner, e.g. "View All Projects" (arrows are added in UI)
+   * Legacy/seed copy for “view all”. Homepage uses compact “All projects / Все проекты / כל הפרויקטים” in code (arrows added in UI): beside the heading on the subtitle line from 768px, under the video slider on mobile.
    */
   viewAllProjects?: string | null;
   /**
