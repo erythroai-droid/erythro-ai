@@ -1,13 +1,18 @@
 # Latest changes
 
-Обновлено: 2026-12-02 (кейсы: view-all рядом с заголовком)  
-Статус: на главной в «Наши работы» ссылка «Смотреть все проекты» перенесена в строку заголовка (маленькая, с торца). Ветка `cursor/case-studies-view-all-inline-14db`. Проверки не запускались.
+Обновлено: 2026-12-02 (кейсы: view-all под субзаголовком)  
+Статус: PR #497 — H2 и subtitle по центру; компактная «Все проекты» **под субзаголовком** (не рядом с H2).
+
+## 0. Homepage case studies — centered title + smaller view-all (2026-12-02)
+- **Запрос:** заголовок по центру; ссылка «Все проекты» мельче; под субзаголовком.
+- **Сделано:** `CaseStudiesSection.tsx` — стек H2 → subtitle → compact link; `VIEW_ALL_COMPACT`; translations укорочены; admin hint в `CaseStudies.ts`.
+- **Следующий шаг:** push в PR #497 → merge → Vercel site deploy → глазами `/`, `/ru`, `/he`.
 
 ## 0. Homepage case studies — view-all beside title (2026-12-02)
 - **Было:** заголовок блока прижат к краю pinned-стека (title + subtitle + баннер + CTA снизу); «Смотреть все проекты» отдельной строкой под видео.
 - **Сделано:** `CaseStudiesSection.tsx` — CTA маленькой ссылкой в одной строке с H2 (`justify-between`, logical start/end); под баннером ссылки нет; `lg:pt-20`; GSAP без отдельного `linkRef`.
-- **Не проверено:** unit/tsc/build/браузер (по AGENTS — только по команде).
-- **Следующий шаг:** GitHub PR → merge → Vercel site deploy → глазами `/`, `/ru`, `/he` (заголовок + ссылка, RTL, 375).
+- **Git / прод:** PR #496 → `main` `cf98961`.
+- **Следующий шаг:** follow-up выше (центр + мельче).
 
 ## 0. Audit hub SEO + LP locale links + return canonical (2026-12-02)
 - **1. HE/RU SEO (CMS `audit-page`):** HE title — убран двойной пробел после удаления «בחינם» → `ביקורת אתר AI וכלי נראות AI`; HE metaDescription — пробел перед `:` убран; RU title — `AI аудит` → `AI-аудит` (как в description). Скрипт `scripts/fix-audit-page-seo-spaces.ts` (уже прогнан). Статический fallback в `auditPage.ts` приведён к тем же HE-строкам.

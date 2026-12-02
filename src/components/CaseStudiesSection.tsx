@@ -411,6 +411,13 @@ const SLIDER_COPY = {
   soundOff: { en: 'Turn sound off', ru: 'Выключить звук', he: 'השתקת סאונד' },
 } as const
 
+/** Compact header link — short on purpose; do not pull the long CMS “View all…” string here. */
+const VIEW_ALL_COMPACT = {
+  en: 'All projects',
+  ru: 'Все проекты',
+  he: 'כל הפרויקטים',
+} as const
+
 function SoundIcon({ muted }: { muted: boolean }) {
   return (
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -508,6 +515,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
     if (measuredAspect != null) lastAspectRef.current = measuredAspect
   }, [measuredAspect])
   const lang = (locale === 'ru' || locale === 'he' ? locale : 'en') as 'en' | 'ru' | 'he'
+  const viewAllCompact = viewAllLabelText(VIEW_ALL_COMPACT[lang], isRtl)
 
   const go = (step: number) => {
     if (!count) return
@@ -643,39 +651,35 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
         className="pt-20 pb-0 lg:py-0 lg:pt-20 lg:pb-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col w-full transition-colors duration-500 bg-white border-t border-b border-coal-400/5 dark:border-white/5 relative z-10 select-none max-lg:rounded-t-[28px]"
       >
       <div className="max-w-[1170px] mx-auto px-[30px] w-full lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-center">
-        {/* Headings — view-all sits beside the title so the pinned stack has room from the block edge */}
-        <div ref={headingRef} className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col gap-3">
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-            <h2 className="min-w-0 flex-1 font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-start">
-              <StylizedSectionTitle
-                text={t(translations.preTitle)}
-                restClassName="text-[#0D0D0D]"
-              />
-            </h2>
-            <a
-              href={portfolioHref}
-              aria-label={viewAllLabelText(t(translations.viewAllProjects), isRtl)}
-              className="group pointer-events-auto mb-1 inline-flex shrink-0 items-center gap-1 font-sans text-[10px] font-medium uppercase tracking-[0.1em] text-gold-900 transition-colors duration-300 hover:text-erythro-500 sm:text-[11px] sm:tracking-[0.12em]"
-            >
-              <span aria-hidden="true">
-                {viewAllLabelText(t(translations.viewAllProjects), isRtl)
-                  .split('')
-                  .map((char, i) => (
-                    <span
-                      key={`${char}-${i}`}
-                      className="view-all-letter inline-block"
-                      style={{ animationDelay: `${i * 35}ms` }}
-                    >
-                      {char === ' ' ? '\u00A0' : char}
-                    </span>
-                  ))}
-              </span>
-              <ViewAllChevrons isRtl={isRtl} />
-            </a>
-          </div>
-          <p className="font-sans text-sm lg:text-base font-light leading-relaxed lg:leading-[28px] tracking-[3.2px] text-start text-[var(--gold-800,#8C806D)]">
+        {/* Headings — centered title + subtitle; compact view-all under the subtitle */}
+        <div ref={headingRef} className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col items-center gap-3">
+          <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-center">
+            <StylizedSectionTitle
+              text={t(translations.preTitle)}
+              restClassName="text-[#0D0D0D]"
+            />
+          </h2>
+          <p className="font-sans text-sm lg:text-base font-light leading-relaxed lg:leading-[28px] tracking-[3.2px] text-center text-[var(--gold-800,#8C806D)]">
             {t(translations.subtitle)}
           </p>
+          <a
+            href={portfolioHref}
+            aria-label={viewAllCompact}
+            className="group pointer-events-auto inline-flex items-center gap-0.5 whitespace-nowrap font-sans text-[8px] font-medium uppercase leading-tight tracking-[0.08em] text-gold-900 transition-colors duration-300 hover:text-erythro-500 sm:text-[9px] sm:tracking-[0.1em]"
+          >
+            <span aria-hidden="true">
+              {viewAllCompact.split('').map((char, i) => (
+                <span
+                  key={`${char}-${i}`}
+                  className="view-all-letter inline-block"
+                  style={{ animationDelay: `${i * 35}ms` }}
+                >
+                  {char === ' ' ? '\u00A0' : char}
+                </span>
+              ))}
+            </span>
+            <ViewAllChevrons isRtl={isRtl} />
+          </a>
         </div>
 
         {/* Frame: 1920×1080 desktop, 1080×1080 mobile (fallback); still follows file metadata.
@@ -687,7 +691,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
           <Link
             ref={cardRef}
             href={portfolioHref}
-            aria-label={viewAllLabelText(t(translations.viewAllProjects), isRtl)}
+            aria-label={viewAllCompact}
             className="relative block w-full overflow-hidden bg-[#0D0D0D] transition-opacity duration-300 hover:opacity-95"
             style={{ aspectRatio: String(aspect) }}
           >
