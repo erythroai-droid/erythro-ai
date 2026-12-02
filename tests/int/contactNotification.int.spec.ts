@@ -72,23 +72,25 @@ describe('contactNotification', () => {
     expect(html).toContain('REQ-42')
   })
 
-  it('labels leak calculator staff mail separately from AI audit', () => {
+  it('labels free AI-audit landing staff mail without «leak» wording', () => {
     const { html, subject, text } = buildContactEmail({
       name: 'Ada',
       email: 'ada@example.com',
-      message: 'Leak check',
+      message: 'Free check',
       source: 'audit',
       leadChannel: 'leak_calc',
       website: 'https://example.com',
       planSlug: 'audit-free',
       submissionId: 99,
     })
-    expect(subject).toBe('Erythro.ai leak calculator AUD-99: Ada')
-    expect(text).toContain('Source: leak_calculator')
-    expect(text).toContain('Lead channel: leak_calc')
+    expect(subject).toBe('Erythro.ai free AI audit AUD-99: Ada')
+    expect(text).toContain('Source: ai_audit_lp')
+    expect(text).toContain('Lead channel: ai_audit_lp')
     expect(text).toContain('WhatsApp')
-    expect(html).toContain('leak_calculator')
-    expect(html).toContain('leak_calc')
+    expect(html).toContain('ai_audit_lp')
+    expect(`${subject}
+${text}
+${html}`.toLowerCase()).not.toContain('leak')
   })
 
   it('builds a localized client ack with escaped name', () => {

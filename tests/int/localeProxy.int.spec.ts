@@ -102,6 +102,27 @@ describe('proxy locale routing — flag off (production today)', () => {
     expect(r.rewritePath).toBe('/api/markdown-negotiate')
   })
 
+  it('301s the retired leak-* calculator to ai-audit-* with the query; API stays', () => {
+    setFlag(undefined)
+    const root = run('https://leak-ru.erythro.ai/?utm_campaign=calc_ru&gclid=7')
+    expect(root.status).toBe(301)
+    expect(root.location).toBe('https://ai-audit-ru.erythro.ai/?utm_campaign=calc_ru&gclid=7')
+    expect(root.robots).toBe('noindex, nofollow')
+    const report = run('https://leak-he.erythro.ai/?report=42&k=abc&rev=50000&clients=120')
+    expect(report.status).toBe(301)
+    expect(report.location).toBe(
+      'https://ai-audit-he.erythro.ai/?report=42&k=abc&rev=50000&clients=120',
+    )
+    const deep = run('https://leak-en.erythro.ai/privacy')
+    expect(deep.status).toBe(301)
+    expect(deep.location).toBe('https://ai-audit-en.erythro.ai/')
+    const api = run('https://leak-en.erythro.ai/api/contact')
+    expect(api.status).toBe(200)
+    expect(api.location).toBeNull()
+    // Other LP hosts keep their own routing.
+    expect(run('https://audit-pro-ru.erythro.ai/').rewritePath).toBe('/lp/audit/pro/ru')
+  })
+
   it('leaves LP hosts untouched', () => {
     setFlag(undefined)
     expect(run('https://ai-audit-he.erythro.ai/').rewritePath).toBe('/lp/audit/leak/he')

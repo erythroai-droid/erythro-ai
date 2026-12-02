@@ -56,6 +56,23 @@ export function proxy(request: NextRequest) {
   const auditLp = auditLpTargetFromHost(host)
   const leakLpLocale = auditLp ? null : leakLpLocaleFromHost(host)
 
+  // Retired revenue-leak calculator: leak-{locale}.erythro.ai → 301 to the AI-audit landing
+  // ai-audit-{locale}.erythro.ai/, query kept (ads tags, ?report=&k=&rev=&clients= from old
+  // emails — the landing opens the same report). /api and /_next stay so an open old page can
+  // still finish its request. Plan docs/architecture/locale-url-routing.md §3.8.
+  if (
+    auditLp?.product === 'calc' &&
+    !pathname.startsWith('/api/') &&
+    !pathname.startsWith('/_next/')
+  ) {
+    const target = new URL(freeAuditLpUrl(auditLp.locale))
+    target.search = request.nextUrl.search
+    const redirect = NextResponse.redirect(target, 301)
+    redirect.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    redirect.headers.delete('x-powered-by')
+    return redirect
+  }
+
   // Ads Final URLs: audit[-pro|-diag]-{locale}.erythro.ai → /lp/audit[/pro|/diagnostic]/{locale};
   // AI-audit landing: ai-audit-{locale}.erythro.ai → /lp/audit/leak/{locale}
   // (URL bar stays on the subdomain; no Set-Cookie).
@@ -81,7 +98,7 @@ export function proxy(request: NextRequest) {
       response = NextResponse.redirect(location, 308)
     }
 
-    // Indexable: only the AI-audit landing (ai-audit-*). Old free (audit-*), calc (leak-*),
+    // Indexable: only the AI-audit landing (ai-audit-*). Old free (audit-*), calc (leak-*, API only),
     // pro / diagnostic — noindex. Redirects off these hosts always noindex.
     const product = auditLp?.product ?? (leakLpLocale ? 'leak' : null)
     const indexablePage =

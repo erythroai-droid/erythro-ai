@@ -157,7 +157,7 @@ src/app/(frontend)/[locale]/blog/...
 
 | Шаг | URL | Роль | Индексация |
 |---|---|---|---|
-| Выбор аудита | `/audit`, `/ru/audit`, `/he/audit` | **Хаб**: выбор аудита + платные технические аудиты (страница будет доработана) | index, hreflang между тремя языками |
+| Выбор аудита | `/audit`, `/ru/audit`, `/he/audit` | **Хаб**: страница запуска аудитов + платные технические аудиты (доработка отменена 2026-12-03 — остаётся как есть) | index, hreflang между тремя языками |
 | Бесплатный аудит | `ai-audit-en` / `ai-audit-ru` / `ai-audit-he.erythro.ai` | **LP бесплатного AI-аудита** — сюда ведёт выбор «бесплатный» с хаба | index, hreflang между тремя LP (уже есть) |
 | Платные аудиты | с хаба `/{locale}/audit` → `/order/...` | Технические платные (Pro / Diagnostic и т.п.) | хаб — index; checkout — noindex |
 
@@ -170,7 +170,7 @@ src/app/(frontend)/[locale]/blog/...
 
 **Старые LP бесплатного аудита — выводятся ✅ решено 2026-11-29:**
 
-- `leak-{en,ru,he}` (калькулятор утечек) — **не нужен**, дублирует новый LP.
+- `leak-{en,ru,he}` (калькулятор утечек) — **не нужен**, дублирует новый LP. **301 сделан** (2026-12-03, ветка `fix/leak-301-and-polish`, ещё не на проде): любой путь → `https://ai-audit-{locale}.erythro.ai/` + исходный query, `noindex`; `/api/`, `/_next/` на leak-* оставлены для открытых старых страниц.
 - `audit-{en,ru,he}` (прежний бесплатный аудит) — **входит в новый LP** `ai-audit-{locale}`.
 - Действие: оба хоста → **`301` на `ai-audit-{locale}`** той же локали с сохранением query (`utm_*`, `gclid`), чтобы не потерять Ads-трафик и атрибуцию. Убрать `free` и `calc` из `isIndexableAuditLpProduct`, из `AUDIT_LP_ALL_HOSTS`-логики индексации и из sitemap/`llms.txt`/`auditLpLanguageAlternates`.
 - Proxy-редирект `/audit?utm_campaign=…` → вести сразу на `ai-audit-{locale}` (не на `audit-{locale}`).
