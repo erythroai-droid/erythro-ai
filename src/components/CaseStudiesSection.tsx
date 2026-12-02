@@ -651,10 +651,11 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
         className="pt-20 pb-0 lg:py-0 lg:pt-20 lg:pb-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col w-full transition-colors duration-500 bg-white border-t border-b border-coal-400/5 dark:border-white/5 relative z-10 select-none max-lg:rounded-t-[28px]"
       >
       <div className="max-w-[1170px] mx-auto px-[30px] w-full lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-center">
-        {/* Headings — title centered; compact view-all pinned to the trailing edge */}
+        {/* Headings — 3-col grid keeps title optically centered; view-all stays on the same row (no absolute drop on mobile). */}
         <div ref={headingRef} className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col items-center gap-3">
-          <div className="relative w-full flex items-end justify-center">
-            <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-center px-16 sm:px-24">
+          <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2">
+            <span className="min-w-0" aria-hidden="true" />
+            <h2 className="max-w-full font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-center">
               <StylizedSectionTitle
                 text={t(translations.preTitle)}
                 restClassName="text-[#0D0D0D]"
@@ -663,7 +664,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
             <a
               href={portfolioHref}
               aria-label={viewAllCompact}
-              className="group pointer-events-auto absolute end-0 bottom-[0.35em] inline-flex items-center gap-0.5 font-sans text-[8px] font-medium uppercase leading-tight tracking-[0.08em] text-gold-900 transition-colors duration-300 hover:text-erythro-500 sm:text-[9px] sm:tracking-[0.1em]"
+              className="group pointer-events-auto min-w-0 justify-self-end inline-flex items-center gap-0.5 whitespace-nowrap font-sans text-[8px] font-medium uppercase leading-tight tracking-[0.08em] text-gold-900 transition-colors duration-300 hover:text-erythro-500 sm:text-[9px] sm:tracking-[0.1em]"
             >
               <span aria-hidden="true">
                 {viewAllCompact.split('').map((char, i) => (
