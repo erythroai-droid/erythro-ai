@@ -89,22 +89,36 @@ describe('metadata', () => {
   })
 })
 
-describe('ads LP → hub link', () => {
-  it('flag on: prefixed hub URL instead of ?lang=', () => {
+describe('ads LP → hub / home / legal links', () => {
+  it('flag on: prefixed hub, home, privacy and terms instead of ?lang=', () => {
     setFlag('ru,he')
     expect(mainSiteUrlWithLang('/audit', 'ru')).toBe('https://erythro.ai/ru/audit')
     expect(mainSiteUrlWithLang('/audit', 'he')).toBe('https://erythro.ai/he/audit')
     expect(mainSiteUrlWithLang('/audit', 'en')).toBe('https://erythro.ai/audit?lang=en')
+    expect(mainSiteUrlWithLang('/', 'ru')).toBe('https://erythro.ai/ru')
+    expect(mainSiteUrlWithLang('/privacy', 'ru')).toBe('https://erythro.ai/ru/privacy')
+    expect(mainSiteUrlWithLang('/terms', 'he')).toBe('https://erythro.ai/he/terms')
+    expect(mainSiteUrlWithLang('/privacy', 'en')).toBe('https://erythro.ai/privacy?lang=en')
   })
 
   it('flag off / non-localized paths: EN URL with ?lang= (as before)', () => {
     setFlag(undefined)
     expect(mainSiteUrlWithLang('/audit', 'ru')).toBe('https://erythro.ai/audit?lang=ru')
+    expect(mainSiteUrlWithLang('/privacy', 'he')).toBe('https://erythro.ai/privacy?lang=he')
     setFlag('ru,he')
     expect(mainSiteUrlWithLang('/audit/report/3?k=x', 'he')).toBe(
       'https://erythro.ai/audit/report/3?k=x&lang=he',
     )
     expect(mainSiteUrlWithLang('/audit', 'xx')).toBe('https://erythro.ai/audit')
+  })
+})
+
+describe('payment return metadata helpers', () => {
+  it('absoluteLocaleUrl points success/cancel at themselves, not the home', async () => {
+    const { absoluteLocaleUrl } = await import('@/lib/localePath')
+    expect(absoluteLocaleUrl('ru', '/order/success')).toBe('https://erythro.ai/ru/order/success')
+    expect(absoluteLocaleUrl('he', '/order/cancel')).toBe('https://erythro.ai/he/order/cancel')
+    expect(absoluteLocaleUrl('en', '/order/success')).toBe('https://erythro.ai/order/success')
   })
 })
 
