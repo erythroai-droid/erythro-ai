@@ -32,7 +32,7 @@ import {
   AUDIT_LP_LOCALES,
   auditLpHrefForLocale,
   buildLeakCalcSampleReportUrl,
-  mainSiteUrl,
+  mainSiteUrlWithLang,
   type AuditLpLocale,
 } from '@/lib/auditLp'
 import { auditCalcCopy as copy, fillCalc, tCalc } from '@/lib/auditCalcCopy'
@@ -457,7 +457,7 @@ export default function AuditCalcFlow({ locale, page }: { locale: string; page: 
     >
       {/* ================= 1. TOP BAR (FULL WIDTH) ================= */}
       <header ref={headerRef} className="w-full border-b border-[#cbd5e1] bg-white/70 backdrop-blur-xs px-5 sm:px-8 lg:px-12 py-2.5 sm:py-3 lg:py-2.5 flex items-center justify-between gap-4 shrink-0 z-20 animate-hero-fade">
-        <a href={mainSiteUrl('/')} aria-label="Erythro.ai" dir="ltr" className="flex transition-opacity hover:opacity-90">
+        <a href={mainSiteUrlWithLang('/', locale)} aria-label="Erythro.ai" dir="ltr" className="flex transition-opacity hover:opacity-90">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/logo/Logo_digital-on-light.svg"
@@ -946,7 +946,7 @@ export default function AuditCalcFlow({ locale, page }: { locale: string; page: 
         <div className="flex items-center gap-4">
           <span>© {new Date().getFullYear()} Erythro.ai</span>
           <span>·</span>
-          <a href={mainSiteUrl('/privacy')} className="hover:text-[#0f172a] transition-colors">
+          <a href={mainSiteUrlWithLang('/privacy', locale)} className="hover:text-[#0f172a] transition-colors">
             {locale === 'he' ? 'מדיניות פרטיות' : locale === 'ru' ? 'Конфиденциальность' : 'Privacy Policy'}
           </a>
           <span>·</span>

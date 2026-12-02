@@ -16,7 +16,7 @@ import { useLeakCalcFlow } from '@/components/leak-lp/useLeakCalcFlow'
 import { Reveal, usePrefersReducedMotion } from '@/components/leak-lp/motion'
 import type { SiteContent } from '@/lib/defaultContent'
 import type { AuditPageContent } from '@/lib/auditPage'
-import { buildLeakLpSampleReportUrl, mainSiteUrl, type AuditLpLocale } from '@/lib/auditLp'
+import { buildLeakLpSampleReportUrl, mainSiteUrlWithLang, type AuditLpLocale } from '@/lib/auditLp'
 import { tCalc, type Localized } from '@/lib/auditCalcCopy'
 import { leakLpCopy as c } from '@/lib/leakLpCopy'
 import { bindLeakLpClickTracking, trackLeakLp } from '@/lib/leakLpAnalytics'
@@ -368,7 +368,7 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
         </div>
       ) : null}
       <div className="relative mx-auto flex h-[72px] max-w-none items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        <a href={mainSiteUrl('/')} aria-label="Erythro.ai" dir="ltr" className="flex shrink-0">
+        <a href={mainSiteUrlWithLang('/', locale)} aria-label="Erythro.ai" dir="ltr" className="flex shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/images/logo/Logo_digital-on-light.svg" alt="Erythro.ai" width={235} height={74} className="h-11 w-auto sm:h-14" />
         </a>
@@ -712,8 +712,8 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
         <div className="mx-auto flex h-8 max-w-none items-center justify-between gap-4 whitespace-nowrap px-4 text-[11px] leading-none text-white/55 sm:px-6 sm:text-[12px] lg:px-10">
           <span className="min-w-0 truncate">{t(c.footerNote)}</span>
           <span className="flex shrink-0 items-center gap-4">
-            <a href={mainSiteUrl('/privacy')} className="text-white/75 no-underline transition-colors hover:text-white">{t(c.footerPrivacy)}</a>
-            <a href={mainSiteUrl('/')} className="text-white/75 no-underline transition-colors hover:text-white" dir="ltr">{t(c.footerMain)}</a>
+            <a href={mainSiteUrlWithLang('/privacy', locale)} className="text-white/75 no-underline transition-colors hover:text-white">{t(c.footerPrivacy)}</a>
+            <a href={mainSiteUrlWithLang('/', locale)} className="text-white/75 no-underline transition-colors hover:text-white" dir="ltr">{t(c.footerMain)}</a>
           </span>
         </div>
       </footer>
@@ -763,7 +763,7 @@ export default function LeakLpClient({
             </CalcCtaVisualProvider>
           </CalcPaletteProvider>
         </CalcCopyProvider>
-        <CookieConsent locale={locale} theme="light" privacyHref={mainSiteUrl('/privacy')} />
+        <CookieConsent locale={locale} theme="light" privacyHref={mainSiteUrlWithLang('/privacy', locale)} />
       </div>
     </SiteContentProvider>
   )

@@ -10,7 +10,7 @@ import type { SiteContent } from '@/lib/defaultContent'
 import type { AuditPageContent } from '@/lib/auditPage'
 import type { AuditLpLocale } from '@/lib/auditLp'
 import { auditCalcCopy as copy, tCalc } from '@/lib/auditCalcCopy'
-import { mainSiteUrl } from '@/lib/auditLp'
+import { mainSiteUrlWithLang } from '@/lib/auditLp'
 
 /**
  * Calculator LP, design 2: Full-height Split-Screen architecture.
@@ -54,7 +54,7 @@ export default function AuditCalcClient({
           alwaysVisible
           className="fixed bottom-3 sm:bottom-4 end-3 sm:end-5 z-[70] flex h-[44px] w-[44px] sm:h-[48px] sm:w-[48px] items-center justify-center opacity-90 hover:opacity-100 transition-opacity"
         />
-        <CookieConsent locale={locale} theme="light" privacyHref={mainSiteUrl('/privacy')} />
+        <CookieConsent locale={locale} theme="light" privacyHref={mainSiteUrlWithLang('/privacy', locale)} />
       </div>
     </SiteContentProvider>
   )

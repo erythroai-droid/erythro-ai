@@ -14,7 +14,7 @@ import {
   AUDIT_LP_LOCALES,
   auditLpCopyFor,
   auditLpHrefForLocale,
-  mainSiteUrl,
+  mainSiteUrlWithLang,
   tAuditLp,
   type AuditLpLocale,
   type AuditLpProduct,
@@ -204,7 +204,7 @@ export function AuditLpHeader({
       {bare ? null : <HeaderChipStrip page="legal" pin={false} />}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex w-full items-center justify-between gap-3 px-[30px] py-5 lg:px-[50px] lg:py-8">
         <a
-          href={mainSiteUrl('/')}
+          href={mainSiteUrlWithLang('/', locale)}
           className="pointer-events-auto flex min-w-0 items-center text-white transition-opacity hover:opacity-80"
           aria-label={logoAlt}
         >
@@ -252,7 +252,7 @@ export function AuditLpFooter({ locale, theme }: { locale: string; theme: 'light
           {footer.legalLinks.map((link) => (
             <a
               key={link.id}
-              href={mainSiteUrl(link.href)}
+              href={mainSiteUrlWithLang(link.href, locale)}
               className={`text-xs uppercase leading-[1.5] transition-colors ${
                 isLight ? 'text-coal-900 hover:text-[#e52421]' : 'text-white hover:text-gold-500'
               }`}
@@ -490,7 +490,7 @@ export default function AuditLpClient({
         <CookieConsent
           locale={locale}
           theme={theme}
-          privacyHref={mainSiteUrl('/privacy')}
+          privacyHref={mainSiteUrlWithLang('/privacy', locale)}
         />
       </div>
     </SiteContentProvider>

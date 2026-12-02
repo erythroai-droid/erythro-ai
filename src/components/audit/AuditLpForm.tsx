@@ -531,7 +531,7 @@ export default function AuditLpForm({
       <span>
         {tAuditLp(auditLpCopy.legalNote, locale)}{' '}
         <a
-          href={mainSiteUrl('/privacy')}
+          href={mainSiteUrlWithLang('/privacy', locale)}
           target="_blank"
           rel="noopener noreferrer"
           className={
@@ -775,8 +775,8 @@ export default function AuditLpForm({
                 theme={theme}
                 idPrefix="audit-lp"
                 parts="notice"
-                privacyHref={mainSiteUrl('/privacy')}
-                termsHref={mainSiteUrl('/terms')}
+                privacyHref={mainSiteUrlWithLang('/privacy', locale)}
+                termsHref={mainSiteUrlWithLang('/terms', locale)}
               />
             )}
 

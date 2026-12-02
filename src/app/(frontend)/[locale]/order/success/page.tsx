@@ -9,6 +9,7 @@ import { verifyPaymentReturn } from '@/lib/payments/returnSig'
 import { returnPageLocale } from '@/lib/payments/returnLocale'
 import { buildAuditReportPath } from '@/lib/auditReport'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
+import { absoluteLocaleUrl, isSiteLocale } from '@/lib/localePath'
 import type { SiteLocale } from '@/lib/sitePrefs'
 
 export const dynamic = 'force-dynamic'
@@ -28,12 +29,18 @@ export async function generateMetadata({
   searchParams,
 }: SuccessPageProps): Promise<Metadata> {
   const params = await searchParams
+  const { locale: urlLocaleRaw } = await routeParams
+  const urlLocale: SiteLocale = isSiteLocale(urlLocaleRaw) ? urlLocaleRaw : 'en'
   const initialLocale = await returnPageLocale(routeParams)
   const signed = verifyPaymentReturn(params.id, params.sig)
   const titleKey = signed ? 'pendingTitle' : 'unknownTitle'
+  // Self-canonical + og:url — layout otherwise inherits the locale home (noindex + wrong URL).
+  const pageUrl = absoluteLocaleUrl(urlLocale, '/order/success')
   return {
     title: `${paymentCopy(titleKey, initialLocale)} | Erythro.ai`,
     robots: { index: false, follow: false },
+    alternates: { canonical: pageUrl },
+    openGraph: { url: pageUrl },
   }
 }
 

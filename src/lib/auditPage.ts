@@ -74,12 +74,13 @@ export const auditPage = {
   title: {
     en: 'Free AI Website Audit & AI Visibility Tool',
     ru: 'Бесплатный AI-аудит сайта и AI Visibility',
-    he: 'ביקורת אתר AI בחינם וכלי נראות AI',
+    // Keep a single space after «AI» — CMS once left a double space when «בחינם» was removed.
+    he: 'ביקורת אתר AI וכלי נראות AI',
   } satisfies Localized,
   metaDescription: {
     en: "Get an instant free AI website audit. Test mobile PageSpeed, conversion risks, UX friction, and your brand's AI visibility score across ChatGPT & Perplexity.",
     ru: 'Мгновенный бесплатный AI-аудит сайта: PageSpeed mobile, риски конверсии, UX и AI Visibility в ChatGPT и Perplexity. Оценка 0–100 и топ-3 риска.',
-    he: 'ביקורת אתר AI מיידית בחינם: PageSpeed במובייל, סיכוני המרה, UX ונראות AI ב-ChatGPT ו-Perplexity. ציון 0–100 ו-3 סיכונים מובילים.',
+    he: 'ביקורת אתר AI: בדיקת מהירות, UX, SEO ומוכנות לחיפוש ב-ChatGPT ו-Perplexity. ציון 0–100 ו-3 סיכונים מובילים. קבלו דוח מוכן לעסק!',
   } satisfies Localized,
   tabs: {
     audit: {

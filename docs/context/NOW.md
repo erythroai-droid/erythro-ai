@@ -1,7 +1,16 @@
 # Latest changes
 
-Обновлено: 2026-12-02 (locale routing — Фаза 6: audit + order)  
-Статус: Фаза 6 — в `feat/locale-routes-phase-6` (worktree `C:/dev/erythro-ai-locale-p2`, от `main` `eca74bd`), проверена локально (оплата — нет), не закоммичена. Портфолио RU/HE (H1, метки кейса) — в `main` (PR #492, `eca74bd`). PIT-188, PIT-189 на проде, smoke ✓. GSC (2026-12-02): sitemap 163 «Успешно» — ресурс `https://erythro.ai/` доступен второму аккаунту встроенного браузера (`/u/1/`, `&authuser=1`).
+Обновлено: 2026-12-02 (Фаза 6 follow-ups: HE SEO spaces, LP locale links, return canonical)  
+Статус: правки в `feat/locale-routes-phase-6` (worktree `C:/dev/erythro-ai-locale-p2`) закоммичены и запушены. CMS HE/RU SEO уже в прод-БД; HTML хаба на проде ещё со старым кэшем (revalidate 401 — нужен soft-save).
+
+## 0. Audit hub SEO + LP locale links + return canonical (2026-12-02)
+- **1. HE/RU SEO (CMS `audit-page`):** HE title — убран двойной пробел после удаления «בחינם» → `ביקורת אתר AI וכלי נראות AI`; HE metaDescription — пробел перед `:` убран; RU title — `AI аудит` → `AI-аудит` (как в description). Скрипт `scripts/fix-audit-page-seo-spaces.ts` (уже прогнан). Статический fallback в `auditPage.ts` приведён к тем же HE-строкам.
+- **Кэш прода:** `POST /api/revalidate` из скрипта → 401 (локальный `REVALIDATION_TOKEN` не совпадает с Vercel). **Нужен soft-save** Audit Page в Production admin (или revalidate с прод-токеном) — иначе ISR до часа держит старый title/H1.
+- **2. LP → локализованные home/privacy/terms:** `mainSiteUrl` → `mainSiteUrlWithLang` в `AuditLpClient`, `AuditLpForm`, `AuditLpPaidForm`, `AuditCalcFlow`, `AuditCalcClient`, `LeakLpClient` (ai-audit-*). Samples/reports по-прежнему EN-URL через `mainSiteUrl`. Тесты в `localeAuditOrder.int.spec.ts` дополнены.
+- **3. `/order/success|cancel`:** self-canonical + `og:url` через `absoluteLocaleUrl` (язык URL), больше не наследуют главную из layout.
+- **Docs:** `locale-url-routing.md` (+ Obsidian) — LP legal/home и return canonical отмечены как добитые после Фазы 6.
+- **Не проверено:** unit/tsc/build/браузер (по AGENTS — только по команде); HTML прода после soft-save.
+- **Следующий шаг:** soft-save Audit Page на проде → сверить `/he/audit` title/H1/description и `/ru/audit` title → GitHub PR Фазы 6 → merge → deploy → smoke LP `ai-audit-ru/he` (logo/privacy → `/ru|/he/…`) и `/ru/order/success` canonical на себя.
 
 ## 0. Locale URL routing — Фаза 6: audit + order (2026-12-02, ветка `feat/locale-routes-phase-6`)
 - **Решение пользователя:** Фаза 6 на текущем хабе `/audit`; доработка хаба и 301 `audit-*`/`leak-*` → `ai-audit-*` — отдельными задачами (предусловия плана сняты).
@@ -9,7 +18,7 @@
 - **Тесты:** новый `tests/int/localeAuditOrder.int.spec.ts`; обновлены 7 старых locale-тестов (`/audit`, `/order` были примером «неготового» раздела).
 - **Проверено (2026-12-02, по команде):** unit как CI 49 / 437 ✓; API 3/3 ✓; tsc 128 = 128; ESLint — новых ошибок нет; `next build` off и `ru,he` ✓ (после сборки — привычный `SecurityFatalError`); флаг off vs прод — 17 адресов `/audit`, `/order/*` идентичны; флаг on — хаб/тарифы RU/HE (язык, canonical, hreflang, JSON-LD, ссылки), 308 в языке URL, success/cancel, sitemap 180, `llms.txt`, markdown, рекламный редирект, LP → `/ru|he/audit`, inline-аналитика; браузер — клики хаб → тариф, приоритет URL над cookie, переключатель RU → HE, 375 px HE, консоль пустая. Таблица — в плане §4 «Фаза 6».
 - **Не проверено:** реальная оплата/возврат с Grow/Make на `/he/order/success`, отправка форм, gtag/Meta на проде.
-- **Найдено, не от фазы:** на `ai-audit-*` нет ссылки на хаб; ссылки на `erythro.ai/` и `/privacy` там EN-URL (Фаза 7).
+- **Добито после фазы (см. запись выше):** LP home/privacy/terms → `mainSiteUrlWithLang`; success/cancel self-canonical.
 - **Следующий шаг:** commit/push → GitHub PR (пользователь) → merge → Vercel site deploy → smoke (`/ru/audit` CTA → `ai-audit-ru`, платный → `/ru/order/…`, тестовая оплата с `/he/order/…` → `/he/order/success`, `ai-audit-he` → `/he/audit`, `/audit?utm_campaign=…_ru` → `ai-audit-ru`) → GSC sitemap.
 
 ## 0. Portfolio — English H1 and case labels on /ru, /he (2026-12-02, в `main` PR #492)

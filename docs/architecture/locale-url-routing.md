@@ -480,7 +480,7 @@ src/app/(frontend)/[locale]/blog/...
 - Checkout `/order/[slug]` (динамика, cookies): RU/HE — язык URL важнее `?lang=` и cookie (`orderCopyLocale`), `OrderClient` получает `pathLocale` → `useSitePrefs` фиксирует язык → `locale` в `/api/payment/create` и `/api/contact` = язык URL. EN-URL — как раньше (`?lang=` от LP, затем cookie). Метаданные публичного тарифа — `localePageMetadata` (canonical на себя, hreflang при > 1 версии; на EN-URL текст title может быть на языке cookie, как раньше). Скрытый промо-тариф — noindex, как раньше. 308 алиаса и редирект manual → хаб остаются в языке URL.
 - Возврат с оплаты: `/api/payment/create` строит `successUrl` / `cancelUrl` через `routeHref(locale)` → `/ru/order/success?…`, пока RU живой (иначе EN-URL, как раньше). Это касается и оплат с LP (`AuditLpPaidForm` шлёт язык LP). Страницы success/cancel — язык из URL (`returnPageLocale`), на EN-URL — cookie; кнопки «повторить» / «на главную» в языке URL.
 - Ссылки → язык URL: карточки цен на хабе (`AuditBody`, `LocaleLink`), чипы цен и «все пакеты» на главной (`AiAuditHomeSection`), кнопка «AI-аудит» в шапке (`AiAuditHeaderButton`), CTA решений без своей ссылки (`SolutionSection`), переход из AI-консультанта (`ErythroConsultant`), `PaymentReturn`, соседние тарифы и «все аудиты» в `ProjectNav` (уже `LocaleLink`).
-- LP → хаб: `mainSiteUrlWithLang` — префиксный URL (`https://erythro.ai/ru/audit`), если версия живая; иначе EN + `?lang=`, как раньше. Используется в `AuditLpForm` / `AuditLpPaidForm`.
+- LP → хаб / home / legal: `mainSiteUrlWithLang` — префиксный URL (`https://erythro.ai/ru/audit`, `/ru`, `/ru/privacy`, `/ru/terms`), если версия живая; иначе EN + `?lang=`, как раньше. Используется в `AuditLpForm` / `AuditLpPaidForm` / `AuditLpClient` / `LeakLpClient` (ai-audit-*) / calc.
 - **Ранняя аналитика Ads/Meta на страницах конверсии** (`AnalyticsBootstrap` inline + `needsEagerAdAnalytics`) — путь без языкового префикса: `/ru/order/…`, `/he/audit` грузят gtag/Meta сразу, как EN. Без этого на RU/HE checkout конверсии ждали бы согласия cookie.
 - Markdown: `/audit` и `/order/{slug}` — canonical на себя + «Language versions»; ссылка Contacts в markdown хаба — версия языка URL. `llms.txt`: «AI-аудит сайта» рядом с About/Contacts/Portfolio/Blog.
 - Ревалидация не менялась: `localeRevalidationPaths('/audit')` уже покрывает все языки.
@@ -510,14 +510,14 @@ src/app/(frontend)/[locale]/blog/...
 
 **Особенность локальной проверки:** через proxy локальный `next start` на `Accept: text/markdown` отдаёт markdown главной для любого пути (и для `/about`, не от фазы); на проде так не было. Markdown проверен напрямую через `/api/markdown-negotiate?path=…`.
 
-**Найдено (не от фазы):** на `ai-audit-*` нет ссылки на хаб вовсе; ссылки на `erythro.ai/` и `/privacy` там EN-URL — зона Фазы 7 (`mainSiteUrl`). Страницы success/cancel (noindex) наследуют canonical главной из layout — так же на EN.
+**Добито после Фазы 6 (2026-12-02):** LP logo/privacy/terms → `mainSiteUrlWithLang` (включая `LeakLpClient` / ai-audit-*); success/cancel — self-canonical + `og:url` (больше не наследуют главную из layout). На `ai-audit-*` по-прежнему нет отдельной ссылки на хаб.
 
 **Не проверено:** реальная оплата и возврат с Grow/Make на `/he/order/success` (Grow/Make принимают `successUrl` из запроса — белый список путей не ожидается); отправка форм; работа gtag/Meta на проде; реальные устройства.
 
 ### Фаза 7 — Письма и handoff (опционально)
 
 - [ ] Ссылки в письмах (pro offer / report / unsubscribe) → `https://erythro.ai/ru/...` с fallback `?lang=`.
-- [ ] `mainSiteUrlWithLang` → path-aware helper.
+- [x] `mainSiteUrlWithLang` — path-aware (Фаза 6) + LP home/privacy/terms (добито после Фазы 6).
 - [ ] **Не** менять Google Ads Final URL без отдельного решения.
 
 ### Фаза 8 — Зачистка и мониторинг

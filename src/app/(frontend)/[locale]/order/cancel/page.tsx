@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { paymentCopy } from '@/lib/payments/returnCopy'
 import { returnPageLocale } from '@/lib/payments/returnLocale'
+import { absoluteLocaleUrl, isSiteLocale, type SiteLocale } from '@/lib/localePath'
 import { routeHref } from '@/lib/localeRoutes'
 
 export const dynamic = 'force-dynamic'
@@ -14,10 +15,16 @@ interface CancelPageProps {
 }
 
 export async function generateMetadata({ params }: CancelPageProps): Promise<Metadata> {
+  const { locale: urlLocaleRaw } = await params
+  const urlLocale: SiteLocale = isSiteLocale(urlLocaleRaw) ? urlLocaleRaw : 'en'
   const initialLocale = await returnPageLocale(params)
+  // Self-canonical + og:url — layout otherwise inherits the locale home (noindex + wrong URL).
+  const pageUrl = absoluteLocaleUrl(urlLocale, '/order/cancel')
   return {
     title: `${paymentCopy('cancelTitle', initialLocale)} | Erythro.ai`,
     robots: { index: false, follow: false },
+    alternates: { canonical: pageUrl },
+    openGraph: { url: pageUrl },
   }
 }
 
