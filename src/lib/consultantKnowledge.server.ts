@@ -134,100 +134,120 @@ function renderServices(docs: Record<string, unknown>[]): string {
 /**
  * Builds the markdown handed to Gemini. URLs are intentionally absent — the
  * model calls hand_off and the widget prints the link. It does not navigate.
+ * Throws on Payload / DB failure or a suspiciously small result — the snapshot fallback is applied
+ * by the callers and never cached (PIT-189).
  */
+async function loadConsultantKnowledge(
+  locale: ConsultLocale,
+): Promise<ConsultantKnowledge> {
+  const payload = await getPayloadClient()
+  const [plans, services, faq, site, auditPage, portfolio, consultant] = await Promise.all([
+    payload.find({
+      collection: 'solution-plans',
+      locale,
+      limit: 50,
+      sort: 'order',
+      depth: 0,
+      // Switched-off packages are not offered by the consultant.
+      where: { enabled: { not_equals: false } },
+    }),
+    payload.find({ collection: 'services', locale, limit: 20, sort: 'order', depth: 0 }),
+    payload.findGlobal({ slug: 'faq-section', locale, depth: 0 }),
+    payload.findGlobal({ slug: 'site-settings', locale, depth: 0 }),
+    payload.findGlobal({ slug: 'audit-page', locale, depth: 0 }),
+    payload.find({ collection: 'portfolio-projects', locale, limit: 12, depth: 0 }),
+    payload.findGlobal({ slug: 'consultant-settings', locale, depth: 0 }),
+  ])
+
+  const contacts = [
+    line('email', str(site.email)),
+    line('phone', str(site.phone)),
+    line('location', str(site.address) || str(site.location)),
+    line('languages', 'English, Russian, Hebrew'),
+  ].filter(Boolean)
+
+  const faqItems = arr(faq.items)
+    .map((item) => {
+      const question = str(item.question)
+      const answer = lexicalToPlain(item.answer)
+      return question && answer ? `**${question}**\n${answer}` : ''
+    })
+    .filter(Boolean)
+
+  const cases = arr(portfolio.docs)
+    .map((doc) => {
+      const title = str(doc.title)
+      const subtitle = str(doc.subtitle) || lexicalToPlain(doc.description).slice(0, 200)
+      return title ? `- ${title}${subtitle ? ` — ${subtitle}` : ''}` : ''
+    })
+    .filter(Boolean)
+
+  const auditIntro = [
+    line('audit headline', str(auditPage.heroTitle) || str(auditPage.title)),
+    line('audit summary', lexicalToPlain(auditPage.heroSubtitle || auditPage.intro).slice(0, 600)),
+  ].filter(Boolean)
+
+  const extraNotes = str(consultant.extraKnowledge)
+  const markdown = [
+    '# Erythro.ai — consultant knowledge base (live CMS)',
+    'Prices below are the current CMS values. Present them as a guideline, not an offer.',
+    contacts.length ? `## Company\n${contacts.join('\n')}` : '',
+    howWeWorkMarkdown(locale),
+    extraNotes
+      ? `## Notes not published on the site\nThese facts are editor-authored and are not on the public website. Quote them when asked.\n${extraNotes}`
+      : '',
+    `## Solution packages\n${renderPlans(arr(plans.docs), 'solution')}`,
+    `## AI & Website Audit\n${[...auditIntro, renderPlans(arr(plans.docs), 'audit')]
+      .filter(Boolean)
+      .join('\n')}`,
+    `## Service lines\n${renderServices(arr(services.docs))}`,
+    cases.length ? `## Selected work\n${cases.join('\n')}` : '',
+    faqItems.length ? `## FAQ\n${faqItems.join('\n\n')}` : '',
+  ]
+    .filter((block) => block.trim().length > 0)
+    .join('\n\n')
+
+  // A CMS that answers but has no packages is worse than the snapshot.
+  if (markdown.length < 400) throw new Error('assembled knowledge suspiciously small')
+
+  return { markdown, live: true }
+}
+
+async function snapshotKnowledge(err: unknown): Promise<ConsultantKnowledge> {
+  console.error(
+    '[consultantKnowledge] CMS unavailable, using snapshot:',
+    err instanceof Error ? err.message : String(err),
+  )
+  return { markdown: await readFallbackSnapshot(), live: false }
+}
+
 export async function assembleConsultantKnowledge(
   locale: ConsultLocale,
 ): Promise<ConsultantKnowledge> {
   try {
-    const payload = await getPayloadClient()
-    const [plans, services, faq, site, auditPage, portfolio, consultant] = await Promise.all([
-      payload.find({
-        collection: 'solution-plans',
-        locale,
-        limit: 50,
-        sort: 'order',
-        depth: 0,
-        // Switched-off packages are not offered by the consultant.
-        where: { enabled: { not_equals: false } },
-      }),
-      payload.find({ collection: 'services', locale, limit: 20, sort: 'order', depth: 0 }),
-      payload.findGlobal({ slug: 'faq-section', locale, depth: 0 }),
-      payload.findGlobal({ slug: 'site-settings', locale, depth: 0 }),
-      payload.findGlobal({ slug: 'audit-page', locale, depth: 0 }),
-      payload.find({ collection: 'portfolio-projects', locale, limit: 12, depth: 0 }),
-      payload.findGlobal({ slug: 'consultant-settings', locale, depth: 0 }),
-    ])
-
-    const contacts = [
-      line('email', str(site.email)),
-      line('phone', str(site.phone)),
-      line('location', str(site.address) || str(site.location)),
-      line('languages', 'English, Russian, Hebrew'),
-    ].filter(Boolean)
-
-    const faqItems = arr(faq.items)
-      .map((item) => {
-        const question = str(item.question)
-        const answer = lexicalToPlain(item.answer)
-        return question && answer ? `**${question}**\n${answer}` : ''
-      })
-      .filter(Boolean)
-
-    const cases = arr(portfolio.docs)
-      .map((doc) => {
-        const title = str(doc.title)
-        const subtitle = str(doc.subtitle) || lexicalToPlain(doc.description).slice(0, 200)
-        return title ? `- ${title}${subtitle ? ` — ${subtitle}` : ''}` : ''
-      })
-      .filter(Boolean)
-
-    const auditIntro = [
-      line('audit headline', str(auditPage.heroTitle) || str(auditPage.title)),
-      line('audit summary', lexicalToPlain(auditPage.heroSubtitle || auditPage.intro).slice(0, 600)),
-    ].filter(Boolean)
-
-    const extraNotes = str(consultant.extraKnowledge)
-    const markdown = [
-      '# Erythro.ai — consultant knowledge base (live CMS)',
-      'Prices below are the current CMS values. Present them as a guideline, not an offer.',
-      contacts.length ? `## Company\n${contacts.join('\n')}` : '',
-      howWeWorkMarkdown(locale),
-      extraNotes
-        ? `## Notes not published on the site\nThese facts are editor-authored and are not on the public website. Quote them when asked.\n${extraNotes}`
-        : '',
-      `## Solution packages\n${renderPlans(arr(plans.docs), 'solution')}`,
-      `## AI & Website Audit\n${[...auditIntro, renderPlans(arr(plans.docs), 'audit')]
-        .filter(Boolean)
-        .join('\n')}`,
-      `## Service lines\n${renderServices(arr(services.docs))}`,
-      cases.length ? `## Selected work\n${cases.join('\n')}` : '',
-      faqItems.length ? `## FAQ\n${faqItems.join('\n\n')}` : '',
-    ]
-      .filter((block) => block.trim().length > 0)
-      .join('\n\n')
-
-    // A CMS that answers but has no packages is worse than the snapshot.
-    if (markdown.length < 400) throw new Error('assembled knowledge suspiciously small')
-
-    return { markdown, live: true }
+    return await loadConsultantKnowledge(locale)
   } catch (err) {
-    console.error(
-      '[consultantKnowledge] CMS unavailable, using snapshot:',
-      err instanceof Error ? err.message : String(err),
-    )
-    return { markdown: await readFallbackSnapshot(), live: false }
+    return snapshotKnowledge(err)
   }
 }
 
-/** Shares the site-content cache tag: admin saves invalidate it automatically. */
-export function getCachedConsultantKnowledge(
+/**
+ * Shares the site-content cache tag: admin saves invalidate it automatically.
+ * Only live CMS knowledge is cached; the snapshot is served for one request (PIT-189).
+ * v4: drops any snapshot cached by v3.
+ */
+export async function getCachedConsultantKnowledge(
   locale: ConsultLocale,
 ): Promise<ConsultantKnowledge> {
-  return unstable_cache(
-    () => assembleConsultantKnowledge(locale),
-    ['consultant-knowledge-v3', locale],
-    { tags: [SITE_CONTENT_TAG] },
-  )()
+  try {
+    return await unstable_cache(
+      () => loadConsultantKnowledge(locale),
+      ['consultant-knowledge-v4-no-fallback-cache', locale],
+      { tags: [SITE_CONTENT_TAG] },
+    )()
+  } catch (err) {
+    return snapshotKnowledge(err)
+  }
 }
 
 const DEFAULT_SLOTS: Record<ConsultLocale, BriefSlot[]> = {
@@ -269,7 +289,8 @@ const DEFAULT_SAVE_NOTICE: Record<ConsultLocale, string> = {
   he: 'מכאן אשמור את השיחה כדי שהצוות יראה את ההקשר; היא נשמרת 12 חודשים. אין לשלוח קבצים או אסמכתאות בצ׳אט — הם יועלו לכרטיס הפרויקט ב-CRM לאחר האפיון.',
 }
 
-export async function fetchConsultantRules(locale: ConsultLocale): Promise<ConsultantRules> {
+/** Throws on Payload / DB failure (fallbacks are never cached — PIT-189). */
+async function loadConsultantRules(locale: ConsultLocale): Promise<ConsultantRules> {
   const fallback: ConsultantRules = {
     botRules: '',
     briefSlots: DEFAULT_SLOTS[locale],
@@ -278,45 +299,67 @@ export async function fetchConsultantRules(locale: ConsultLocale): Promise<Consu
     verifiedMessageLimit: 30,
   }
 
-  try {
-    const payload = await getPayloadClient()
-    const global = await payload.findGlobal({ slug: 'consultant-settings', locale, depth: 0 })
-    const slots = arr(global.briefSlots)
-      .map((slot) => ({
-        id: str(slot.slotId),
-        question: str(slot.question),
-        ...(str(slot.hint) ? { hint: str(slot.hint) } : {}),
-      }))
-      .filter((slot) => slot.id && slot.question)
+  const payload = await getPayloadClient()
+  const global = await payload.findGlobal({ slug: 'consultant-settings', locale, depth: 0 })
+  const slots = arr(global.briefSlots)
+    .map((slot) => ({
+      id: str(slot.slotId),
+      question: str(slot.question),
+      ...(str(slot.hint) ? { hint: str(slot.hint) } : {}),
+    }))
+    .filter((slot) => slot.id && slot.question)
 
-    return {
-      botRules: str(global.botRules),
-      briefSlots: slots.length ? slots : fallback.briefSlots,
-      savePolicyNotice: str(global.savePolicyNotice) || fallback.savePolicyNotice,
-      anonMessageLimit:
-        typeof global.anonMessageLimit === 'number' && global.anonMessageLimit > 0
-          ? global.anonMessageLimit
-          : fallback.anonMessageLimit,
-      verifiedMessageLimit:
-        typeof global.verifiedMessageLimit === 'number' && global.verifiedMessageLimit > 0
-          ? global.verifiedMessageLimit
-          : fallback.verifiedMessageLimit,
-    }
-  } catch (err) {
-    console.error(
-      '[consultantKnowledge] settings unavailable, using defaults:',
-      err instanceof Error ? err.message : String(err),
-    )
-    return fallback
+  return {
+    botRules: str(global.botRules),
+    briefSlots: slots.length ? slots : fallback.briefSlots,
+    savePolicyNotice: str(global.savePolicyNotice) || fallback.savePolicyNotice,
+    anonMessageLimit:
+      typeof global.anonMessageLimit === 'number' && global.anonMessageLimit > 0
+        ? global.anonMessageLimit
+        : fallback.anonMessageLimit,
+    verifiedMessageLimit:
+      typeof global.verifiedMessageLimit === 'number' && global.verifiedMessageLimit > 0
+        ? global.verifiedMessageLimit
+        : fallback.verifiedMessageLimit,
   }
 }
 
-export function getCachedConsultantRules(locale: ConsultLocale): Promise<ConsultantRules> {
-  return unstable_cache(
-    () => fetchConsultantRules(locale),
-    ['consultant-rules-v1', locale],
-    { tags: [SITE_CONTENT_TAG] },
-  )()
+function defaultConsultantRules(locale: ConsultLocale, err: unknown): ConsultantRules {
+  console.error(
+    '[consultantKnowledge] settings unavailable, using defaults:',
+    err instanceof Error ? err.message : String(err),
+  )
+  return {
+    botRules: '',
+    briefSlots: DEFAULT_SLOTS[locale],
+    savePolicyNotice: DEFAULT_SAVE_NOTICE[locale],
+    anonMessageLimit: 5,
+    verifiedMessageLimit: 30,
+  }
+}
+
+export async function fetchConsultantRules(locale: ConsultLocale): Promise<ConsultantRules> {
+  try {
+    return await loadConsultantRules(locale)
+  } catch (err) {
+    return defaultConsultantRules(locale, err)
+  }
+}
+
+/**
+ * Only real CMS settings are cached; defaults are served for one request (PIT-189).
+ * v2: drops any defaults cached by v1.
+ */
+export async function getCachedConsultantRules(locale: ConsultLocale): Promise<ConsultantRules> {
+  try {
+    return await unstable_cache(
+      () => loadConsultantRules(locale),
+      ['consultant-rules-v2-no-fallback-cache', locale],
+      { tags: [SITE_CONTENT_TAG] },
+    )()
+  } catch (err) {
+    return defaultConsultantRules(locale, err)
+  }
 }
 
 /** Widget copy (greeting, OTP labels, launcher kill switch). Not cached:
