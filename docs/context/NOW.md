@@ -1,13 +1,13 @@
 # Latest changes
 
-Обновлено: 2026-12-02 (кейсы: view-all в одной строке на мобилке)  
-Статус: PR #497 — title по центру, ссылка **Все проекты**; вместо `absolute` — 3-col grid, чтобы на мобилке не уезжала под H2. Проверки не запускались.
+Обновлено: 2026-12-02 (кейсы: title center + view-all mid от 768)  
+Статус: PR #497 — H2 по центру полной ширины; «Все проекты» `absolute end-0 top-1/2` (не `bottom`, чтобы от ~768 не уезжала под строку). Проверки глазами на 768/375 в cloud.
 
 ## 0. Homepage case studies — centered title + smaller view-all (2026-12-02)
-- **Запрос:** после #496 заголовок оставить по центру; ссылку «все проекты» меньше; текст — «Все проекты»; на мобилке не под заголовком.
-- **Сделано:** `CaseStudiesSection.tsx` — H2 + subtitle `text-center`; компактные лейблы `VIEW_ALL_COMPACT`; ряд `grid-cols-[1fr_auto_1fr]` + `justify-self-end` / `whitespace-nowrap` (без absolute); fallback в `translations` укорочен; admin hint в `CaseStudies.ts`.
-- **Не проверено:** unit/tsc/build/браузер (по AGENTS — только по команде).
-- **Следующий шаг:** push в PR #497 → merge → Vercel site deploy → глазами `/`, `/ru`, `/he` (375).
+- **Запрос:** после #496 заголовок по центру; ссылка «Все проекты» мельче; на мобилке/от 768 не под заголовком.
+- **Сделано:** `CaseStudiesSection.tsx` — `VIEW_ALL_COMPACT`; H2 `text-center` + симметричный `px`; link `absolute end-0 top-1/2 -translate-y-1/2` (grid убран — сдвигал title влево); translations укорочены; admin hint в `CaseStudies.ts`.
+- **Проверено:** cloud browser 768/375 — ссылка в одной линии с H2.
+- **Следующий шаг:** push в PR #497 → merge → Vercel site deploy → глазами `/ru` от 768 и 375.
 
 ## 0. Homepage case studies — view-all beside title (2026-12-02)
 - **Было:** заголовок блока прижат к краю pinned-стека (title + subtitle + баннер + CTA снизу); «Смотреть все проекты» отдельной строкой под видео.
