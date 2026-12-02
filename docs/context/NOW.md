@@ -13,6 +13,13 @@
 - **Найдено, не от фазы:** `tests/int/sitemap.int.spec.ts` нестабилен локально при доступе к прод-БД.
 - **Следующий шаг:** GitHub PR (пользователь) → merge → Vercel site deploy → проверить письмо (оффер Pro / подтверждение заявки на RU/HE) на проде.
 
+## 0. Homepage case studies — view-all: справа от заголовка / под слайдером (2026-12-02, ветка `fix/case-studies-view-all-placement`, worktree `C:/dev/erythro-ai-cases-link`)
+- **Запрос:** на десктопе «Все проекты» справа от заголовка на уровне субзаголовка; на мобильном — под слайдером.
+- **Сделано:** `CaseStudiesSection.tsx` — от `md` (768) шапка блока = grid: H2 + subtitle у start-края (`md:text-start`), ссылка в колонке 2 на строке субзаголовка (baseline), в RTL зеркально. До 768 заголовок по центру, ссылка — отдельный слот под слайдером по центру (`md:hidden`, `py-2` для тапа), плавно появляется в мобильном GSAP-твине. Одна разметка ссылки (`renderViewAll`) в двух слотах; скрытый — `display:none`. Admin hint `viewAllProjects` в `CaseStudies.ts` + `payload-types.ts` (dev перегенерировал). Тексты не менялись.
+- **Проверено глазами (dev, `LOCALE_ROUTES=ru,he`):** `/`, `/ru`, `/he` × 1440 / 1024 / 768 / 375 — ссылка на baseline субзаголовка у края слайдера (HE — слева), на 375 по центру под слайдером; горизонтального скролла нет; pin `cases-pin` и snap на 1440 работают.
+- **Не запускали:** tsc / ESLint / тесты / сборку. Не закоммичено.
+- **Следующий шаг:** коммит + push (по просьбе) → GitHub PR (пользователь) → merge → Vercel site deploy → глазами на проде.
+
 ## 0. Homepage case studies — centered title + smaller view-all (2026-12-02)
 - **Запрос:** заголовок по центру; ссылка «Все проекты» мельче; под субзаголовком.
 - **Сделано:** `CaseStudiesSection.tsx` — стек H2 → subtitle → compact link; `VIEW_ALL_COMPACT`; translations укорочены; admin hint в `CaseStudies.ts`.

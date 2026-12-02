@@ -22,7 +22,7 @@ export const CaseStudies: GlobalConfig = {
     locText('viewAllProjects', {
       admin: {
         description:
-          'Legacy/seed copy for “view all”. Homepage header uses compact “All projects / Все проекты / כל הפרויקטים” in code (arrows added in UI).',
+          'Legacy/seed copy for “view all”. Homepage uses compact “All projects / Все проекты / כל הפרויקטים” in code (arrows added in UI): beside the heading on the subtitle line from 768px, under the video slider on mobile.',
       },
     }),
     ctaHrefField('viewAllHref', {

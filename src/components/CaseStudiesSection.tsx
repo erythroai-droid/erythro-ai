@@ -516,6 +516,27 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
   }, [measuredAspect])
   const lang = (locale === 'ru' || locale === 'he' ? locale : 'en') as 'en' | 'ru' | 'he'
   const viewAllCompact = viewAllLabelText(VIEW_ALL_COMPACT[lang], isRtl)
+  // Same link in two slots (heading on md+, under the slider on mobile); the hidden one is display:none.
+  const renderViewAll = (placementClassName: string) => (
+    <a
+      href={portfolioHref}
+      aria-label={viewAllCompact}
+      className={`group pointer-events-auto items-center gap-0.5 whitespace-nowrap font-sans text-[8px] font-medium uppercase leading-tight tracking-[0.08em] text-gold-900 transition-colors duration-300 hover:text-erythro-500 sm:text-[9px] sm:tracking-[0.1em] ${placementClassName}`}
+    >
+      <span aria-hidden="true">
+        {viewAllCompact.split('').map((char, i) => (
+          <span
+            key={`${char}-${i}`}
+            className="view-all-letter inline-block"
+            style={{ animationDelay: `${i * 35}ms` }}
+          >
+            {char === ' ' ? ' ' : char}
+          </span>
+        ))}
+      </span>
+      <ViewAllChevrons isRtl={isRtl} />
+    </a>
+  )
 
   const go = (step: number) => {
     if (!count) return
@@ -527,6 +548,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
   const headingRef = useRef<HTMLDivElement | null>(null)
   const cardRef = useRef<HTMLAnchorElement | null>(null)
   const mediaBlockRef = useRef<HTMLDivElement | null>(null)
+  const mobileViewAllRef = useRef<HTMLDivElement | null>(null)
   const marqueeRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -614,8 +636,10 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
             opacity: 1,
             y: 24,
           })
+          // Under-slider view-all (display:none from md) fades in with the media.
+          gsap.set(mobileViewAllRef.current, { opacity: 0, y: 0 })
 
-          gsap.to([headingRef.current, mediaBlockRef.current, marqueeRef.current], {
+          gsap.to([headingRef.current, mediaBlockRef.current, mobileViewAllRef.current, marqueeRef.current], {
             opacity: 1,
             y: 0,
             duration: 0.8,
@@ -651,35 +675,22 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
         className="pt-20 pb-0 lg:py-0 lg:pt-20 lg:pb-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col w-full transition-colors duration-500 bg-white border-t border-b border-coal-400/5 dark:border-white/5 relative z-10 select-none max-lg:rounded-t-[28px]"
       >
       <div className="max-w-[1170px] mx-auto px-[30px] w-full lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-center">
-        {/* Headings — centered title + subtitle; compact view-all under the subtitle */}
-        <div ref={headingRef} className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col items-center gap-3">
-          <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-center">
+        {/* Headings — mobile: centered stack, view-all lives under the slider.
+            md+: title + subtitle at the start edge, view-all at the end edge on the subtitle's baseline. */}
+        <div
+          ref={headingRef}
+          className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col items-center gap-3 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-baseline md:gap-x-8"
+        >
+          <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-center md:col-start-1 md:row-start-1 md:text-start">
             <StylizedSectionTitle
               text={t(translations.preTitle)}
               restClassName="text-[#0D0D0D]"
             />
           </h2>
-          <p className="font-sans text-sm lg:text-base font-light leading-relaxed lg:leading-[28px] tracking-[3.2px] text-center text-[var(--gold-800,#8C806D)]">
+          <p className="font-sans text-sm lg:text-base font-light leading-relaxed lg:leading-[28px] tracking-[3.2px] text-center text-[var(--gold-800,#8C806D)] md:col-start-1 md:row-start-2 md:text-start">
             {t(translations.subtitle)}
           </p>
-          <a
-            href={portfolioHref}
-            aria-label={viewAllCompact}
-            className="group pointer-events-auto inline-flex items-center gap-0.5 whitespace-nowrap font-sans text-[8px] font-medium uppercase leading-tight tracking-[0.08em] text-gold-900 transition-colors duration-300 hover:text-erythro-500 sm:text-[9px] sm:tracking-[0.1em]"
-          >
-            <span aria-hidden="true">
-              {viewAllCompact.split('').map((char, i) => (
-                <span
-                  key={`${char}-${i}`}
-                  className="view-all-letter inline-block"
-                  style={{ animationDelay: `${i * 35}ms` }}
-                >
-                  {char === ' ' ? '\u00A0' : char}
-                </span>
-              ))}
-            </span>
-            <ViewAllChevrons isRtl={isRtl} />
-          </a>
+          {renderViewAll('hidden md:col-start-2 md:row-start-2 md:inline-flex md:justify-self-end')}
         </div>
 
         {/* Frame: 1920×1080 desktop, 1080×1080 mobile (fallback); still follows file metadata.
@@ -794,6 +805,11 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
               </div>
             </div>
           ) : null}
+        </div>
+
+        {/* Mobile: view-all sits under the slider (md+ shows it beside the heading). */}
+        <div ref={mobileViewAllRef} className="-mt-3 mb-8 flex justify-center sm:-mt-5 md:hidden">
+          {renderViewAll('inline-flex py-2')}
         </div>
 
       </div>
