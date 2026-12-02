@@ -1,5 +1,6 @@
 import { contactForm } from '@/translations'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
+import { routeHref } from '@/lib/localeRoutes'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -153,22 +154,35 @@ function mailHeaders(autoSubmitted: AutoSubmitted): Record<string, string> {
   }
 }
 
-const ACK_SIGNATURE_TEXT = [
-  'Customer Service Orders',
-  'Tel. +972505308305',
-  `Email: ${CONTACT_MAILBOX}`,
-  'URL: https://erythro.ai',
-  '----------------------------',
-  'Hi-Load Web Development & Ai Agents Automation',
-].join('\n')
+const ACK_SITE_URL = 'https://erythro.ai'
 
-const ACK_SIGNATURE_HTML = `
+/** Home page in the reply language: `https://erythro.ai/ru` while RU routes are live (plan §4 «Фаза 7»). */
+function ackHomeUrl(locale: AckLocale): string {
+  const href = routeHref(locale, '/')
+  return href === '/' ? ACK_SITE_URL : `${ACK_SITE_URL}${href}`
+}
+
+function ackSignatureText(locale: AckLocale): string {
+  return [
+    'Customer Service Orders',
+    'Tel. +972505308305',
+    `Email: ${CONTACT_MAILBOX}`,
+    `URL: ${ackHomeUrl(locale)}`,
+    '----------------------------',
+    'Hi-Load Web Development & Ai Agents Automation',
+  ].join('\n')
+}
+
+function ackSignatureHtml(locale: AckLocale): string {
+  const home = ackHomeUrl(locale)
+  return `
   <p style="color:#000000;margin:0;">Customer Service Orders</p>
   <p style="color:#000000;margin:0;">Tel. +972505308305</p>
   <p style="color:#000000;margin:0;">Email: <a href="mailto:${CONTACT_MAILBOX}" style="color:#000000;">${CONTACT_MAILBOX}</a></p>
-  <p style="color:#000000;margin:0;">URL: <a href="https://erythro.ai" style="color:#000000;">https://erythro.ai</a></p>
+  <p style="color:#000000;margin:0;">URL: <a href="${home}" style="color:#000000;">${home}</a></p>
   <p style="color:#000000;margin:12px 0 0 0;">Hi-Load Web Development &amp; Ai Agents Automation</p>
 `.trim()
+}
 
 export function buildClientAckEmail(
   input: Pick<ContactNotificationInput, 'name' | 'locale' | 'source' | 'submissionId'>,
@@ -190,8 +204,8 @@ export function buildClientAckEmail(
     ? `${contactForm.ackSubject[locale]} #${ticket}`
     : contactForm.ackSubject[locale]
   const text = ticketLine
-    ? [hello, '', body, ticketLine, '', signoff, ACK_SIGNATURE_TEXT].join('\n')
-    : [hello, '', body, '', signoff, ACK_SIGNATURE_TEXT].join('\n')
+    ? [hello, '', body, ticketLine, '', signoff, ackSignatureText(locale)].join('\n')
+    : [hello, '', body, '', signoff, ackSignatureText(locale)].join('\n')
   const align = locale === 'he' ? 'right' : 'left'
   const ticketHtml = ticket
     ? `<p style="color:#000000;margin:0 0 16px 0;text-align:${align};direction:${dir};">${escapeHtml(ticketLine).replace(
@@ -205,7 +219,7 @@ export function buildClientAckEmail(
       <p style="color:#000000;margin:0 0 16px 0;text-align:${align};direction:${dir};">${escapeHtml(body)}</p>
       ${ticketHtml}
       <p style="color:#000000;margin:0 0 4px 0;text-align:${align};direction:${dir};">${escapeHtml(signoff)}</p>
-      ${ACK_SIGNATURE_HTML}
+      ${ackSignatureHtml(locale)}
     </div>
   `.trim()
   return { subject, text, html }

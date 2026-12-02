@@ -18,6 +18,7 @@ import {
   PREFIXED_LOCALES,
   isLocalizablePath,
   isPrefixedLocale,
+  isSiteLocale,
   localePath,
   parsePathLocale,
   stripLocalePrefix,
@@ -178,6 +179,35 @@ export function routeHref(
   if (!isLocalizablePath(href)) return href
   const target = hasLocaleRoute(locale, href, env, sections) ? locale : DEFAULT_LOCALE
   return localePath(target, href)
+}
+
+/**
+ * Absolute site URL in `locale` for links that leave the site's own pages (emails, ads LPs):
+ * the prefixed URL (`https://erythro.ai/ru/audit`) when that version is live, otherwise the EN
+ * URL with `?lang=` so the page still opens in that language (also for EN — it beats a stale
+ * cookie). Service paths (`/unsubscribe`, `/audit/report/…`) always take the `?lang=` form.
+ * Unknown `locale` → the plain EN URL. Plan §4 «Фаза 6», «Фаза 7».
+ */
+export function siteUrlInLocale(
+  siteUrl: string,
+  path: string,
+  locale: string,
+  env?: EnvLike,
+): string {
+  const base = siteUrl.replace(/\/+$/, '')
+  const href = !path ? '/' : path.startsWith('/') ? path : `/${path}`
+  if (!isSiteLocale(locale)) return `${base}${href}`
+  if (locale !== DEFAULT_LOCALE) {
+    const localized = routeHref(locale, href, env)
+    if (localized !== routeHref(DEFAULT_LOCALE, href, env)) return `${base}${localized}`
+  }
+  try {
+    const url = new URL(`${base}${href}`)
+    url.searchParams.set('lang', locale)
+    return url.toString()
+  } catch {
+    return `${base}${href}`
+  }
 }
 
 /** `routeHref` for the locale of the URL the reader is on (`/he/…` → he, else en). */
