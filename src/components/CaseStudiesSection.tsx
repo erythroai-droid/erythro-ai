@@ -675,22 +675,22 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
         className="pt-20 pb-0 lg:py-0 lg:pt-20 lg:pb-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col w-full transition-colors duration-500 bg-white border-t border-b border-coal-400/5 dark:border-white/5 relative z-10 select-none max-lg:rounded-t-[28px]"
       >
       <div className="max-w-[1170px] mx-auto px-[30px] w-full lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-center">
-        {/* Headings — mobile: centered stack, view-all lives under the slider.
-            md+: title + subtitle at the start edge, view-all at the end edge on the subtitle's baseline. */}
+        {/* Headings — title + subtitle always centered. Mobile: view-all lives under the slider.
+            md+: 3-col grid (equal side tracks keep the title centered); view-all in the end column on the subtitle's baseline. */}
         <div
           ref={headingRef}
-          className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col items-center gap-3 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-baseline md:gap-x-8"
+          className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col items-center gap-3 md:grid md:grid-cols-[minmax(7.5rem,1fr)_auto_minmax(7.5rem,1fr)] md:items-baseline md:gap-x-6"
         >
-          <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-center md:col-start-1 md:row-start-1 md:text-start">
+          <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-center md:col-start-2 md:row-start-1">
             <StylizedSectionTitle
               text={t(translations.preTitle)}
               restClassName="text-[#0D0D0D]"
             />
           </h2>
-          <p className="font-sans text-sm lg:text-base font-light leading-relaxed lg:leading-[28px] tracking-[3.2px] text-center text-[var(--gold-800,#8C806D)] md:col-start-1 md:row-start-2 md:text-start">
+          <p className="font-sans text-sm lg:text-base font-light leading-relaxed lg:leading-[28px] tracking-[3.2px] text-center text-[var(--gold-800,#8C806D)] md:col-start-2 md:row-start-2">
             {t(translations.subtitle)}
           </p>
-          {renderViewAll('hidden md:col-start-2 md:row-start-2 md:inline-flex md:justify-self-end')}
+          {renderViewAll('hidden md:col-start-3 md:row-start-2 md:inline-flex md:justify-self-end')}
         </div>
 
         {/* Frame: 1920×1080 desktop, 1080×1080 mobile (fallback); still follows file metadata.
