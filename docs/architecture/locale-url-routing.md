@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) на проде с 2026-12-01 (PR #485), smoke прода ✓ — §4 «Фаза 4 — как устроено». **Фаза 5** (блог) на проде с 2026-12-01 (PR #487), smoke прода ✓ — §4 «Фаза 5 — как устроено». Следующая — **Фаза 6** (audit + order), предусловие — доработанный хаб `/audit`.
+**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) на проде с 2026-12-01 (PR #485), smoke прода ✓ — §4 «Фаза 4 — как устроено». **Фаза 5** (блог) на проде с 2026-12-01 (PR #487), smoke прода ✓ — §4 «Фаза 5 — как устроено». **Фаза 6** (audit + order) — в ветке `feat/locale-routes-phase-6` (2026-12-02), на текущем хабе по решению пользователя; проверена локально (unit, tsc, ESLint, сборки off/`ru,he`, сверка с продом, браузер), оплата не проверена — §4 «Фаза 6 — как устроено».
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -462,15 +462,57 @@ src/app/(frontend)/[locale]/blog/...
 
 ### Фаза 6 — Audit + order (воронка)
 
-- [ ] **Предусловие:** доработанный хаб `/audit` (выбор аудита); `audit-*` / `leak-*` уже 301 на `ai-audit-*` (§3.8).
-- [ ] `/audit`, `/ru/audit`, `/he/audit` — хаб выбора: SSR copy/plans по URL-locale; CTA «бесплатный» → `ai-audit-{locale}`; платные → `/{locale}/order/...`.
-- [ ] `/order/[slug]`, success/cancel по URL-locale.
-- [ ] Формы: `locale` в payload = URL-locale.
-- [ ] Ссылки на отчёт и checkout из `/he/...` не сбрасывают язык.
-- [ ] Ссылки с `ai-audit-{locale}` на хаб → префиксный URL вместо `?lang=`.
+- [ ] **Предусловие:** доработанный хаб `/audit` (выбор аудита); `audit-*` / `leak-*` уже 301 на `ai-audit-*` (§3.8). — **Решение пользователя 2026-12-02: Фаза 6 на текущем хабе**, доработка хаба и 301 старых LP — отдельными задачами.
+- [x] `/audit`, `/ru/audit`, `/he/audit` — хаб выбора: SSR copy/plans по URL-locale; CTA «бесплатный» → `ai-audit-{locale}`; платные → `/{locale}/order/...`.
+- [x] `/order/[slug]`, success/cancel по URL-locale.
+- [x] Формы: `locale` в payload = URL-locale.
+- [x] Ссылки на checkout из `/he/...` не сбрасывают язык. Ссылка на статус отчёта (`/audit/report/{id}`) — служебный путь, остаётся EN-URL с `?lang=` (как решено в Фазе 0).
+- [x] Ссылки с `ai-audit-{locale}` на хаб → префиксный URL вместо `?lang=`.
 
 **Smoke:** `/ru/audit` → CTA бесплатного ведёт на `ai-audit-ru`; платный → `/ru/order/...` с `locale=ru`; PayPlus checkout/return из `/he/order/...`; с `ai-audit-he` ссылка на хаб → `/he/audit`; Ads Final URL без регрессии.  
 **Риск:** высокий (деньги, Turnstile, PayPlus).
+
+#### Фаза 6 — как устроено (2026-12-02, ветка `feat/locale-routes-phase-6`)
+
+- `LOCALIZED_SECTIONS` += `/audit`, `/order` → proxy пропускает `/ru|he/audit`, `/ru|he/order/{slug}`, `/ru|he/order/success`, `/ru|he/order/cancel`; sitemap (`withLocaleVersions` — хаб и публичные тарифы, скрытые/manual как раньше вне карты), hreflang, переключатель, `routeHref` / `LocaleLink` подхватывают сами.
+- **Служебные пути внутри раздела не локализуются:** `isLocalizedSection` теперь отсекает всё, что `isLocalizablePath` считает служебным (`NON_LOCALIZED_PREFIXES`: `/audit/report`, `/unsubscribe`, …). `/ru/audit/report/1` → 404, как до фазы; ссылки на отчёт остаются EN-URL с `?lang=`.
+- Хаб `/audit`: как about — EN SSR `en` + `clientHydratePrefs`, RU/HE — `pathLocale` в `AuditClient`; метаданные через `localePageMetadata` (title/description из `auditPage` на языке URL, картинка `audit-free`); JSON-LD `WebApplication` и FAQ — `@id`/`url` версии (`/ru/audit#app`, `#faq`).
+- Checkout `/order/[slug]` (динамика, cookies): RU/HE — язык URL важнее `?lang=` и cookie (`orderCopyLocale`), `OrderClient` получает `pathLocale` → `useSitePrefs` фиксирует язык → `locale` в `/api/payment/create` и `/api/contact` = язык URL. EN-URL — как раньше (`?lang=` от LP, затем cookie). Метаданные публичного тарифа — `localePageMetadata` (canonical на себя, hreflang при > 1 версии; на EN-URL текст title может быть на языке cookie, как раньше). Скрытый промо-тариф — noindex, как раньше. 308 алиаса и редирект manual → хаб остаются в языке URL.
+- Возврат с оплаты: `/api/payment/create` строит `successUrl` / `cancelUrl` через `routeHref(locale)` → `/ru/order/success?…`, пока RU живой (иначе EN-URL, как раньше). Это касается и оплат с LP (`AuditLpPaidForm` шлёт язык LP). Страницы success/cancel — язык из URL (`returnPageLocale`), на EN-URL — cookie; кнопки «повторить» / «на главную» в языке URL.
+- Ссылки → язык URL: карточки цен на хабе (`AuditBody`, `LocaleLink`), чипы цен и «все пакеты» на главной (`AiAuditHomeSection`), кнопка «AI-аудит» в шапке (`AiAuditHeaderButton`), CTA решений без своей ссылки (`SolutionSection`), переход из AI-консультанта (`ErythroConsultant`), `PaymentReturn`, соседние тарифы и «все аудиты» в `ProjectNav` (уже `LocaleLink`).
+- LP → хаб: `mainSiteUrlWithLang` — префиксный URL (`https://erythro.ai/ru/audit`), если версия живая; иначе EN + `?lang=`, как раньше. Используется в `AuditLpForm` / `AuditLpPaidForm`.
+- **Ранняя аналитика Ads/Meta на страницах конверсии** (`AnalyticsBootstrap` inline + `needsEagerAdAnalytics`) — путь без языкового префикса: `/ru/order/…`, `/he/audit` грузят gtag/Meta сразу, как EN. Без этого на RU/HE checkout конверсии ждали бы согласия cookie.
+- Markdown: `/audit` и `/order/{slug}` — canonical на себя + «Language versions»; ссылка Contacts в markdown хаба — версия языка URL. `llms.txt`: «AI-аудит сайта» рядом с About/Contacts/Portfolio/Blog.
+- Ревалидация не менялась: `localeRevalidationPaths('/audit')` уже покрывает все языки.
+- Не трогали: рекламный редирект `/audit?utm_campaign=…` (только EN-URL, как в Ads Final URL), ссылки в письмах (Фаза 7), `/audit/report`.
+- Тесты: `tests/int/localeAuditOrder.int.spec.ts`; обновлены `localeRoutes`, `localeStaticPages`, `localeServicesPortfolio`, `localeProxy`, `localeLink`, `localeSeo`, `localeBlog` (`/audit`, `/order` больше не «неготовые» разделы; пример неготового пути — `/audit/report/1`).
+- Тесты: при прогоне упали ещё 3 старых ожидания (`localeLink` ×2, `localeSeo` sitemap — `/audit` как «неготовый» раздел) — переписаны на `/unsubscribe` и `/audit/report/1`.
+
+**Проверено (2026-12-02, по команде):**
+
+| Проверка | Результат |
+|---|---|
+| unit как CI (без БД) | 49 файлов / 437 ✓ |
+| API (read-only прод-БД) | 3/3 ✓ (Payload при этом переписал `payload-types.ts` — только EOL, откачено) |
+| tsc | 128 = 128 (как `main`); в изменённых файлах — только старая `order/success/page.tsx` (`doc.source`, в `main` та же строка) |
+| ESLint изменённых файлов | новых ошибок нет; 1 старая в `auditLp.ts` (`usePathLpHref`, в `main` та же); warnings не выросли |
+| `next build`, флаг off | ✓ (после сборки — `SecurityFatalError` проверки версии Next, артефакт готов, как в прошлых фазах) |
+| флаг off vs **прод**: `/audit`, 6 публичных тарифов, `/order/audit-free` (404), алиас `ai-business-card` (308), `audit-manual` (308), промо без токена (404), success, cancel, `/ru/audit`, `/he/order/audit-pro`, `/ru/audit/report/1`, `/audit/report/1` | идентично: статус, `location`, `lang`/`dir`, title, description, robots, canonical, hreflang, og, JSON-LD `@id`, H1, ссылки |
+| `next build`, `ru,he` | ✓ (`● /en|ru|he/audit`; при сборке 5 сбоев соединения с прод-БД — фолбэки «not cached», поэтому title хаба локально статический «Free…») |
+| флаг on: `/ru/audit`, `/he/audit`, `/ru/order/audit-pro`, `/he/order/ai-smart-card` | 200; `lang`/`dir`; title/description на языке URL; canonical на себя; hreflang ×4; `og:locale`; JSON-LD `/ru/audit#app`, `#faq`; ссылки на тарифы, хаб, privacy/terms — в префиксе |
+| флаг on: редиректы / 404 | `/ru/order/ai-business-card` → 308 `/ru/order/ai-smart-card`; `/he/order/audit-manual` → 308 `/he/audit`; `/en/audit` → 308; `/ru/audit/report/1`, `/ru/order/audit-pro-ads` (без токена) — 404 |
+| флаг on: success / cancel | `/ru/order/success` — RU, noindex; `/he/order/cancel?slug=audit-pro` — HE, rtl, «повторить» → `/he/order/audit-pro` |
+| sitemap / `llms.txt` / markdown | 180 URL (на проде 163; +2 хаба RU/HE, +12 тарифов RU/HE, остальное — новый контент), 720 `xhtml:link`; хаб и 6 тарифов × en/ru/he; «AI-аудит сайта» по языкам; markdown API `/he/audit`, `/ru/order/audit-pro` — canonical на себя, «Language versions», Contacts `/he/contacts`; `/ru/audit/report/1` 404 |
+| рекламный редирект | `/audit?utm_campaign=search_ru&gclid=1` → 307 `ai-audit-ru` с query; `/ru/audit?utm_campaign=…` — 200 (не трогаем) |
+| LP → хаб | `audit-ru`, `audit-pro-ru` → `https://erythro.ai/ru/audit`; `audit-pro-he`, `audit-diag-he` → `/he/audit`; `audit-pro-en` → `/audit?lang=en` |
+| аналитика | отрисованный inline `barePath`: `/he/order/audit-pro` → `/order/audit-pro`, `/he` → `/`, `/russia` без изменений |
+| браузер | `/ru/audit` → «Цены»: free → `ai-audit-ru`, Diagnostic/Pro → `/ru/order/…`, Contacts/privacy в `/ru`; клик Pro → `/ru/order/audit-pro` (RU, ссылки в `/ru`); cookie `he` + перезагрузка — страница остаётся RU, cookie → `ru`; переключатель → `/he/order/audit-pro` (rtl, cookie `he`, ссылки в `/he`); `/he/audit` 375 px — rtl, без гориз. скролла. Консоль везде пустая |
+
+**Особенность локальной проверки:** через proxy локальный `next start` на `Accept: text/markdown` отдаёт markdown главной для любого пути (и для `/about`, не от фазы); на проде так не было. Markdown проверен напрямую через `/api/markdown-negotiate?path=…`.
+
+**Найдено (не от фазы):** на `ai-audit-*` нет ссылки на хаб вовсе; ссылки на `erythro.ai/` и `/privacy` там EN-URL — зона Фазы 7 (`mainSiteUrl`). Страницы success/cancel (noindex) наследуют canonical главной из layout — так же на EN.
+
+**Не проверено:** реальная оплата и возврат с Grow/Make на `/he/order/success` (Grow/Make принимают `successUrl` из запроса — белый список путей не ожидается); отправка форм; работа gtag/Meta на проде; реальные устройства.
 
 ### Фаза 7 — Письма и handoff (опционально)
 

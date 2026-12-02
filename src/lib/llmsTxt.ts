@@ -20,6 +20,7 @@ const KEY_PAGES: { path: string; label: Record<SiteLocale, string> }[] = [
   { path: '/contacts', label: { en: 'Contacts', ru: 'Контакты', he: 'יצירת קשר' } },
   { path: '/portfolio', label: { en: 'Portfolio', ru: 'Портфолио', he: 'תיק עבודות' } },
   { path: '/blog', label: { en: 'Blog', ru: 'Блог', he: 'בלוג' } },
+  { path: '/audit', label: { en: 'AI website audit', ru: 'AI-аудит сайта', he: 'ביקורת אתר AI' } },
 ]
 
 const HEAD = `# Erythro.ai

@@ -93,6 +93,11 @@ const ACCORDION_MS = 300
 interface OrderClientProps {
   initialLocale: string
   initialTheme?: 'light' | 'dark'
+  /**
+   * `/ru/order/…`, `/he/order/…` (LOCALE_ROUTES): UI in the URL language, never overridden —
+   * so the form / payment `locale` is the URL language too (plan §4 «Фаза 6»).
+   */
+  pathLocale?: 'ru' | 'he'
   content: SiteContent
   plan: OrderPlan
   prev?: ProjectNavNeighbor | null
@@ -106,6 +111,7 @@ interface OrderClientProps {
 export default function OrderClient({
   initialLocale,
   initialTheme,
+  pathLocale,
   content,
   plan,
   prev = null,
@@ -114,7 +120,12 @@ export default function OrderClient({
   proOfferToken,
 }: OrderClientProps) {
   const a11yTranslations = content.accessibility
-  const { locale, setLocale, theme, setTheme } = useSitePrefs(initialLocale, 'light', initialTheme)
+  const { locale, setLocale, theme, setTheme } = useSitePrefs(
+    initialLocale,
+    'light',
+    initialTheme,
+    pathLocale ? { pathLocale } : undefined,
+  )
   const formCopy = auditForm ?? auditPage.form
   const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false)
 

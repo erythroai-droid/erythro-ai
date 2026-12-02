@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
+import Link from '@/components/LocaleLink'
 import { BorderBeam } from 'border-beam'
 
 /** Header CTA to /audit. Off until audit header CTA is ready to ship again. */

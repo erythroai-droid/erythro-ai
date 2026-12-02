@@ -19,15 +19,17 @@ function setFlag(value: string | undefined) {
 afterEach(() => setFlag(prevBaked))
 
 describe('routing', () => {
-  it('flag on: the static pages are live in RU/HE, other sections are not', () => {
+  it('flag on: the static pages are live in RU/HE, service paths are not', () => {
     setFlag('ru,he')
     for (const path of PAGES) {
       expect(liveLocalesForPath(path)).toEqual(['en', 'ru', 'he'])
       expect(localeProxyDecision(`/ru${path}`)).toEqual({ type: 'pass' })
       expect(localeProxyDecision(`/he${path}`)).toEqual({ type: 'pass' })
     }
-    expect(localeProxyDecision('/ru/audit').type).toBe('not-found')
-    expect(localeProxyDecision('/he/order/audit-pro').type).toBe('not-found')
+    // Phase 6: audit + checkout are live too; service paths inside them are not
+    expect(localeProxyDecision('/ru/audit')).toEqual({ type: 'pass' })
+    expect(localeProxyDecision('/ru/audit/report/1').type).toBe('not-found')
+    expect(localeProxyDecision('/he/order/audit-pro')).toEqual({ type: 'pass' })
   })
 
   it('flag off: still 404, EN only', () => {

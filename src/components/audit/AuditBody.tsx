@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
 import LocaleLink from '@/components/LocaleLink'
 import { BorderBeam } from 'border-beam'
 import Button from '@/components/Button'
@@ -886,12 +885,12 @@ function AuditPricingCard({
               {tAudit(plan.cta, locale)}
             </Button>
           ) : ctaHref ? (
-            <Link
+            <LocaleLink
               href={ctaHref}
               className={`${SOLUTION_CTA_LINK_CLASS} w-full text-center ${solutionButtonClassName}`}
             >
               {tAudit(plan.cta, locale)}
-            </Link>
+            </LocaleLink>
           ) : (
             <Button
               variant="solution-cta"

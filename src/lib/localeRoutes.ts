@@ -79,6 +79,9 @@ export function routableLocales(env?: EnvLike): SiteLocale[] {
  * items additionally need a real translation (plan §3.7, `localeContent.ts`).
  * Phase 5: blog (`/blog`, `/blog/page/{n}`, `/blog/{slug}`) — posts and page counts per language
  * (`blogLocale.ts`). `/blog/rss.xml` stays EN-only (outside `[locale]`).
+ * Phase 6: audit hub (`/audit`) and checkout (`/order/{slug}`, `/order/success`, `/order/cancel`).
+ * Plan copy exists in every language (CMS + static fallback). The private report status page
+ * `/audit/report/{id}` stays EN-URL only (`?lang=`, a service path in `localePath.ts`).
  * Add sections as their phases ship (plan §4).
  */
 export const LOCALIZED_SECTIONS: readonly string[] = [
@@ -91,6 +94,8 @@ export const LOCALIZED_SECTIONS: readonly string[] = [
   '/services',
   '/portfolio',
   '/blog',
+  '/audit',
+  '/order',
 ]
 
 export function isLocalizedSection(
@@ -98,6 +103,9 @@ export function isLocalizedSection(
   sections: readonly string[] = LOCALIZED_SECTIONS,
 ): boolean {
   const bare = stripLocalePrefix(path.split(/[?#]/)[0] || '/')
+  // Service paths inside a section never get a prefix (`/audit/report/{id}` keeps `?lang=`,
+  // `localePath.ts` NON_LOCALIZED_PREFIXES): `/ru/audit/report/1` 404s, as before Phase 6.
+  if (!isLocalizablePath(bare)) return false
   return sections.some((section) =>
     section === '/' ? bare === '/' : bare === section || bare.startsWith(`${section}/`),
   )
