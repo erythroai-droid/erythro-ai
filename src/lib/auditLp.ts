@@ -1,8 +1,7 @@
 import type { SiteLocale } from '@/lib/sitePrefs'
 import { isSiteLocale } from '@/lib/sitePrefs'
 import { normalizeHost } from '@/lib/vercelHost'
-import { DEFAULT_LOCALE } from '@/lib/localePath'
-import { routeHref } from '@/lib/localeRoutes'
+import { siteUrlInLocale } from '@/lib/localeRoutes'
 
 export const AUDIT_LP_LOCALES = ['en', 'ru', 'he'] as const
 export type AuditLpLocale = (typeof AUDIT_LP_LOCALES)[number]
@@ -333,19 +332,7 @@ export function mainSiteUrl(path = '/'): string {
  * otherwise the EN URL with `?lang=` so the apex page still opens in that language (as before).
  */
 export function mainSiteUrlWithLang(path: string, locale: string): string {
-  if (!isSiteLocale(locale)) return mainSiteUrl(path)
-  if (locale !== DEFAULT_LOCALE) {
-    const localized = routeHref(locale, path || '/')
-    if (localized !== routeHref(DEFAULT_LOCALE, path || '/')) return mainSiteUrl(localized)
-  }
-  const base = mainSiteUrl(path)
-  try {
-    const u = new URL(base)
-    u.searchParams.set('lang', locale)
-    return u.toString()
-  } catch {
-    return base
-  }
+  return siteUrlInLocale(SITE_URL, path, locale)
 }
 
 export function toSiteLocale(locale: AuditLpLocale): SiteLocale {
