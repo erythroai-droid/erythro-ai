@@ -1,7 +1,13 @@
 # Latest changes
 
-Обновлено: 2026-12-02 (Фаза 6 на проде + smoke; follow-ups ждут PR)  
-Статус: **Фаза 6 на проде** — PR #493 → `main` `5e4fa2d`, Vercel site deploy, smoke прода ✓ (оплата не проверена — тестовой оплаты на проде нет, реальных оплат ещё не было). Правки после фазы (`449600a`) — в той же ветке `feat/locale-routes-phase-6` (worktree `C:/dev/erythro-ai-locale-p2`), запушены, **нужен новый GitHub PR** (PR #493 уже смержен). CMS HE/RU SEO на проде ✓ (после soft-save Audit Page в Production admin, 12:13): `/he/audit`, `/ru/audit` — исправленные title, description, `og:title`, H1; `/audit` без изменений.
+Обновлено: 2026-12-02 (кейсы: view-all рядом с заголовком)  
+Статус: на главной в «Наши работы» ссылка «Смотреть все проекты» перенесена в строку заголовка (маленькая, с торца). Ветка `cursor/case-studies-view-all-inline-14db`. Проверки не запускались.
+
+## 0. Homepage case studies — view-all beside title (2026-12-02)
+- **Было:** заголовок блока прижат к краю pinned-стека (title + subtitle + баннер + CTA снизу); «Смотреть все проекты» отдельной строкой под видео.
+- **Сделано:** `CaseStudiesSection.tsx` — CTA маленькой ссылкой в одной строке с H2 (`justify-between`, logical start/end); под баннером ссылки нет; `lg:pt-20`; GSAP без отдельного `linkRef`.
+- **Не проверено:** unit/tsc/build/браузер (по AGENTS — только по команде).
+- **Следующий шаг:** GitHub PR → merge → Vercel site deploy → глазами `/`, `/ru`, `/he` (заголовок + ссылка, RTL, 375).
 
 ## 0. Audit hub SEO + LP locale links + return canonical (2026-12-02)
 - **1. HE/RU SEO (CMS `audit-page`):** HE title — убран двойной пробел после удаления «בחינם» → `ביקורת אתר AI וכלי נראות AI`; HE metaDescription — пробел перед `:` убран; RU title — `AI аудит` → `AI-аудит` (как в description). Скрипт `scripts/fix-audit-page-seo-spaces.ts` (уже прогнан). Статический fallback в `auditPage.ts` приведён к тем же HE-строкам.
