@@ -3,7 +3,7 @@
 План поэтапной миграции: **отдельные индексируемые URL** для RU/HE при сохранении всех текущих EN-путей, рекламных Final URL и ads LP.
 
 **Версия:** v2 — 2026-11-29 (пересмотр v1 от 2026-10-20 под Next 16, блог, индексируемые LP и выводы `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).  
-**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) на проде с 2026-12-01 (PR #485), smoke прода ✓ — §4 «Фаза 4 — как устроено». **Фаза 5** (блог) на проде с 2026-12-01 (PR #487), smoke прода ✓ — §4 «Фаза 5 — как устроено». **Фаза 6** (audit + order) на проде с 2026-12-02 (PR #493), на текущем хабе по решению пользователя; smoke прода ✓, оплата не проверена (тестовой оплаты на проде нет, реальных оплат ещё не было) — §4 «Фаза 6 — как устроено». Правки после фазы (CMS-пробелы, LP → `/ru|he/privacy`, canonical success/cancel) — на проде (PR #494, #495). **Фаза 7** (ссылки в письмах сайта) — в ветке `feat/locale-routes-phase-7` (2026-12-02), проверена (unit, tsc, ESLint, рендер писем, цели ссылок на проде) — §4 «Фаза 7 — как устроено».
+**Статус:** Фазы 0–2 на проде (PR #475, #478, #480). **Флаг включён 2026-11-30** (`LOCALE_ROUTES=ru,he`): живые только `/ru`, `/he` (главная), smoke прода ✓ — §4 «Фаза 2». GSC/GA4 сделаны. **Фаза 3** (about, contacts, legal) на проде с 2026-12-01 (PR #483). **Фаза 4** (services, portfolio) на проде с 2026-12-01 (PR #485), smoke прода ✓ — §4 «Фаза 4 — как устроено». **Фаза 5** (блог) на проде с 2026-12-01 (PR #487), smoke прода ✓ — §4 «Фаза 5 — как устроено». **Фаза 6** (audit + order) на проде с 2026-12-02 (PR #493), на текущем хабе по решению пользователя; smoke прода ✓, оплата не проверена (тестовой оплаты на проде нет, реальных оплат ещё не было) — §4 «Фаза 6 — как устроено». Правки после фазы (CMS-пробелы, LP → `/ru|he/privacy`, canonical success/cancel) — на проде (PR #494, #495). **Фаза 7** (ссылки в письмах сайта) на проде с 2026-12-02 (PR #498), smoke прода ✓ — §4 «Фаза 7 — как устроено».
 
 Связано: [`audit-ads-landing.md`](audit-ads-landing.md), PIT-056 (CDN / no locale cookie in proxy), PIT-007 / PIT-036 (client locale maps / fonts), first-visit browser locale в `src/lib/sitePrefs.ts`, отчёт по семантике Израиля (Obsidian `audit/erythro-ai-israel-keywords-ru-en-he-2026-11-29.md`).
 
@@ -522,7 +522,7 @@ src/app/(frontend)/[locale]/blog/...
 - [x] `mainSiteUrlWithLang` — path-aware (Фаза 6) + LP home/privacy/terms (добито после Фазы 6); теперь обёртка над общим `siteUrlInLocale`.
 - [ ] **Не** менять Google Ads Final URL без отдельного решения.
 
-#### Фаза 7 — как устроено (2026-12-02, ветка `feat/locale-routes-phase-7`)
+#### Фаза 7 — как устроено (2026-12-02, в `main` PR #498)
 
 - Общий хелпер `siteUrlInLocale(siteUrl, path, locale)` в `localeRoutes.ts`: префиксный абсолютный URL, если версия живая (`routeHref`); иначе EN-URL + `?lang=` (и для EN — перебивает старую cookie); служебные пути — всегда `?lang=`; неизвестный язык — EN без параметра. Query пути сохраняется (`/ru/order/audit-pro-ads?t=…`). `mainSiteUrlWithLang` (LP) — та же логика через этот хелпер, поведение не изменилось.
 - `auditProOffer.ts`: ссылка оплаты промо `buildProOfferCheckoutUrl` → `/ru|he/order/audit-pro-ads?t=…` (EN — `/order/audit-pro-ads?t=…&lang=en`; гейт по токену тот же); `siteUrlWithLang` (услуги, главная, CTA `paid_dev`) → хелпер; логотип и «erythro.ai» в шапке/подвале письма → главная языка письма (EN — голый домен, как было). Пример отчёта Pro (`/samples/…`), ссылка на отчёт клиента и отписка — без изменений.
@@ -542,6 +542,8 @@ src/app/(frontend)/[locale]/blog/...
 | цели ссылок на проде | `/ru`, `/he`, `/ru|he/services/development|ai-automation`, `/samples/audit/pro-*.html`, `/?lang=en`, `/services/development?lang=en` — 200 в своём языке; `/ru/order/audit-pro-ads` без токена или с плохим — 404, как EN. С валидным токеном не проверено (нужен прод-секрет): по коду гейт `verifyProOfferCheckoutAccess` не зависит от языка URL, `pathLocale` даёт RU |
 
 **Не проверено:** сборка (`next build` — правки только в серверных хелперах писем и LP); реальная отправка писем; промо-страница `/ru|he/order/audit-pro-ads` с валидным токеном.
+
+**Прод (2026-12-02):** PR #498 → `main` `4fe53bc`; Vercel site deploy (прод отдаёт сборку с #499 поверх). Smoke: ссылки LP на сайт — `ai-audit-ru|he` → `/ru|he`, `/ru|he/privacy`; `audit-ru|he`, `audit-pro-ru|he`, `audit-diag-ru|he` → `/ru|he`, `/ru|he/audit`, `/ru|he/privacy`, `/ru|he/terms`, `/ru|he/accessibility`; EN-хосты → `?lang=en`; примеры отчётов `/samples/…` без изменений. `/order/success`, `/ru|he/order/success`, `/ru|he/order/cancel` — свой `lang`, canonical и `og:url` на себя, noindex. Регрессии нет: `/`, `/ru`, `/he`, хаб и тарифы, about / contacts / services / portfolio / blog / privacy / terms на RU/HE — 200, canonical на себя, hreflang ×4; `/en/audit`, `audit-manual`, `ai-business-card` — 308 в языке URL; `/ru/audit/report/1` — 404; `/audit?utm_campaign=…_ru|he` → 307 `ai-audit-ru|he`; sitemap 180 / 720 `xhtml:link`; `llms.txt` и markdown через proxy ✓. Письма на проде не отправляли — проверить на первом реальном RU/HE письме.
 
 ### Фаза 8 — Зачистка и мониторинг
 
