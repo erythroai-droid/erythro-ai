@@ -1,13 +1,12 @@
 # Latest changes
 
-Обновлено: 2026-12-02 (кейсы: title center + view-all mid от 768)  
-Статус: PR #497 — H2 по центру полной ширины; «Все проекты» `absolute end-0 top-1/2` (не `bottom`, чтобы от ~768 не уезжала под строку). Проверки глазами на 768/375 в cloud.
+Обновлено: 2026-12-02 (кейсы: view-all под субзаголовком)  
+Статус: PR #497 — H2 и subtitle по центру; компактная «Все проекты» **под субзаголовком** (не рядом с H2).
 
 ## 0. Homepage case studies — centered title + smaller view-all (2026-12-02)
-- **Запрос:** после #496 заголовок по центру; ссылка «Все проекты» мельче; на мобилке/от 768 не под заголовком.
-- **Сделано:** `CaseStudiesSection.tsx` — `VIEW_ALL_COMPACT`; H2 `text-center` + симметричный `px`; link `absolute end-0 top-1/2 -translate-y-1/2` (grid убран — сдвигал title влево); translations укорочены; admin hint в `CaseStudies.ts`.
-- **Проверено:** cloud browser 768/375 — ссылка в одной линии с H2.
-- **Следующий шаг:** push в PR #497 → merge → Vercel site deploy → глазами `/ru` от 768 и 375.
+- **Запрос:** заголовок по центру; ссылка «Все проекты» мельче; под субзаголовком.
+- **Сделано:** `CaseStudiesSection.tsx` — стек H2 → subtitle → compact link; `VIEW_ALL_COMPACT`; translations укорочены; admin hint в `CaseStudies.ts`.
+- **Следующий шаг:** push в PR #497 → merge → Vercel site deploy → глазами `/`, `/ru`, `/he`.
 
 ## 0. Homepage case studies — view-all beside title (2026-12-02)
 - **Было:** заголовок блока прижат к краю pinned-стека (title + subtitle + баннер + CTA снизу); «Смотреть все проекты» отдельной строкой под видео.
