@@ -411,6 +411,13 @@ const SLIDER_COPY = {
   soundOff: { en: 'Turn sound off', ru: 'Выключить звук', he: 'השתקת סאונד' },
 } as const
 
+/** Compact header link — short on purpose; do not pull the long CMS “View all…” string here. */
+const VIEW_ALL_COMPACT = {
+  en: 'All projects',
+  ru: 'Все проекты',
+  he: 'כל הפרויקטים',
+} as const
+
 function SoundIcon({ muted }: { muted: boolean }) {
   return (
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -508,6 +515,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
     if (measuredAspect != null) lastAspectRef.current = measuredAspect
   }, [measuredAspect])
   const lang = (locale === 'ru' || locale === 'he' ? locale : 'en') as 'en' | 'ru' | 'he'
+  const viewAllCompact = viewAllLabelText(VIEW_ALL_COMPACT[lang], isRtl)
 
   const go = (step: number) => {
     if (!count) return
@@ -654,21 +662,19 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
             </h2>
             <a
               href={portfolioHref}
-              aria-label={viewAllLabelText(t(translations.viewAllProjects), isRtl)}
+              aria-label={viewAllCompact}
               className="group pointer-events-auto absolute end-0 bottom-[0.35em] inline-flex items-center gap-0.5 font-sans text-[8px] font-medium uppercase leading-tight tracking-[0.08em] text-gold-900 transition-colors duration-300 hover:text-erythro-500 sm:text-[9px] sm:tracking-[0.1em]"
             >
               <span aria-hidden="true">
-                {viewAllLabelText(t(translations.viewAllProjects), isRtl)
-                  .split('')
-                  .map((char, i) => (
-                    <span
-                      key={`${char}-${i}`}
-                      className="view-all-letter inline-block"
-                      style={{ animationDelay: `${i * 35}ms` }}
-                    >
-                      {char === ' ' ? '\u00A0' : char}
-                    </span>
-                  ))}
+                {viewAllCompact.split('').map((char, i) => (
+                  <span
+                    key={`${char}-${i}`}
+                    className="view-all-letter inline-block"
+                    style={{ animationDelay: `${i * 35}ms` }}
+                  >
+                    {char === ' ' ? '\u00A0' : char}
+                  </span>
+                ))}
               </span>
               <ViewAllChevrons isRtl={isRtl} />
             </a>
@@ -687,7 +693,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
           <Link
             ref={cardRef}
             href={portfolioHref}
-            aria-label={viewAllLabelText(t(translations.viewAllProjects), isRtl)}
+            aria-label={viewAllCompact}
             className="relative block w-full overflow-hidden bg-[#0D0D0D] transition-opacity duration-300 hover:opacity-95"
             style={{ aspectRatio: String(aspect) }}
           >

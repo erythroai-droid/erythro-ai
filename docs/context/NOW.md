@@ -1,13 +1,13 @@
 # Latest changes
 
-Обновлено: 2026-12-02 (кейсы: title center + мельче view-all)  
-Статус: follow-up после #496 — заголовок снова по центру, «Смотреть все проекты» абсолютом с торца, `8px`/`9px`. Ветка `cursor/case-studies-title-center-14db`. Проверки не запускались.
+Обновлено: 2026-12-02 (кейсы: ссылка «Все проекты»)  
+Статус: follow-up в `cursor/case-studies-title-center-14db` (PR #497) — title по центру, компактная ссылка **Все проекты** / All projects / כל הפרויקטים. Проверки не запускались.
 
 ## 0. Homepage case studies — centered title + smaller view-all (2026-12-02)
-- **Запрос:** после #496 заголовок оставить по центру; ссылку «все проекты» меньше.
-- **Сделано:** `CaseStudiesSection.tsx` — H2 + subtitle `text-center`; view-all `absolute end-0`, `text-[8px] sm:text-[9px]`; у H2 боковой `px` чтобы не наезжала на длинный title.
+- **Запрос:** после #496 заголовок оставить по центру; ссылку «все проекты» меньше; текст — «Все проекты».
+- **Сделано:** `CaseStudiesSection.tsx` — H2 + subtitle `text-center`; view-all `absolute end-0`, `text-[8px] sm:text-[9px]`; компактные лейблы `VIEW_ALL_COMPACT` (не длинная CMS-строка); fallback в `translations` тоже укорочен; admin hint в `CaseStudies.ts`.
 - **Не проверено:** unit/tsc/build/браузер (по AGENTS — только по команде).
-- **Следующий шаг:** GitHub PR → merge → Vercel site deploy → глазами `/`, `/ru`, `/he`.
+- **Следующий шаг:** push в PR #497 → merge → Vercel site deploy → глазами `/`, `/ru`, `/he`.
 
 ## 0. Homepage case studies — view-all beside title (2026-12-02)
 - **Было:** заголовок блока прижат к краю pinned-стека (title + subtitle + баннер + CTA снизу); «Смотреть все проекты» отдельной строкой под видео.
