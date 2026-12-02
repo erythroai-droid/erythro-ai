@@ -1,6 +1,8 @@
 import type { SiteLocale } from '@/lib/sitePrefs'
 import { isSiteLocale } from '@/lib/sitePrefs'
 import { normalizeHost } from '@/lib/vercelHost'
+import { DEFAULT_LOCALE } from '@/lib/localePath'
+import { routeHref } from '@/lib/localeRoutes'
 
 export const AUDIT_LP_LOCALES = ['en', 'ru', 'he'] as const
 export type AuditLpLocale = (typeof AUDIT_LP_LOCALES)[number]
@@ -325,10 +327,18 @@ export function mainSiteUrl(path = '/'): string {
   return path.startsWith('/') ? `${SITE_URL}${path}` : `${SITE_URL}/${path}`
 }
 
-/** Absolute main-site URL with `?lang=` for cross-subdomain locale (ads LP → apex). */
+/**
+ * Absolute main-site URL in `locale` for links from the ads LPs (cross-subdomain → apex).
+ * The prefixed URL (`/ru/audit`) when that version is live (LOCALE_ROUTES, plan §4 «Фаза 6»),
+ * otherwise the EN URL with `?lang=` so the apex page still opens in that language (as before).
+ */
 export function mainSiteUrlWithLang(path: string, locale: string): string {
+  if (!isSiteLocale(locale)) return mainSiteUrl(path)
+  if (locale !== DEFAULT_LOCALE) {
+    const localized = routeHref(locale, path || '/')
+    if (localized !== routeHref(DEFAULT_LOCALE, path || '/')) return mainSiteUrl(localized)
+  }
   const base = mainSiteUrl(path)
-  if (!isSiteLocale(locale)) return base
   try {
     const u = new URL(base)
     u.searchParams.set('lang', locale)

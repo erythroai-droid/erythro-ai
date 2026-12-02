@@ -189,14 +189,14 @@ export async function generateMarkdownForRoute(
   if (pathname === '/audit') {
     return {
       status: 200,
-      markdown: generateAuditMarkdownStub(locale),
+      markdown: generateAuditMarkdownStub(locale, urlLocale),
     }
   }
 
   // 10. Order / Solution Plan detail
   if (pathname.startsWith('/order/')) {
     const slug = pathname.slice('/order/'.length).trim()
-    const md = await generateOrderPlanMarkdown(slug, locale)
+    const md = await generateOrderPlanMarkdown(slug, locale, urlLocale)
     if (md) return { status: 200, markdown: md }
     return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
   }
@@ -888,15 +888,19 @@ async function generateLegalMarkdown(
   return lines.join('\n').trim() + '\n'
 }
 
-function generateAuditMarkdownStub(locale: SupportedLocale): string {
+function generateAuditMarkdownStub(
+  locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
+): string {
   const faq = formatPageFaqMarkdown('audit', locale)
   return [
     `# AI & Website Audit — Erythro.ai`,
     '',
     `> Commercial QA audit on five scales: Speed & Mobile UX, Lead gen & Forms, SEO & Visibility, Security & Stability, AI Visibility & Brand Discovery.`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/audit`,
-    `- **Contact:** [order@erythro.ai](mailto:order@erythro.ai) · [Contacts](${SITE_URL}/contacts)`,
+    `- **Canonical URL:** ${markdownCanonical('/audit', urlLocale)}`,
+    ...[markdownLanguageVersions('/audit')].filter((line): line is string => Boolean(line)),
+    `- **Contact:** [order@erythro.ai](mailto:order@erythro.ai) · [Contacts](${markdownCanonical('/contacts', urlLocale)})`,
     '',
     faq,
   ]
@@ -908,6 +912,7 @@ function generateAuditMarkdownStub(locale: SupportedLocale): string {
 async function generateOrderPlanMarkdown(
   slug: string,
   locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string | null> {
   const plan = await getOrderPlanBySlug(slug)
   if (!plan) return null
@@ -924,7 +929,8 @@ async function generateOrderPlanMarkdown(
     '',
     `> **Base Price:** ${basePrice}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/order/${plan.slug}`,
+    `- **Canonical URL:** ${markdownCanonical(`/order/${plan.slug}`, urlLocale)}`,
+    ...[markdownLanguageVersions(`/order/${plan.slug}`)].filter((line): line is string => Boolean(line)),
   ]
 
   if (subtitle) {

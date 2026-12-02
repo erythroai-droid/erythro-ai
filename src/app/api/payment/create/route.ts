@@ -23,6 +23,7 @@ import { isContactHoneypotTriggered } from '@/lib/contactHoneypot'
 import { AUDIT_LP_TURNSTILE_ENABLED, isAuditLpHost } from '@/lib/auditLp'
 import { readTurnstileToken, verifyTurnstileToken } from '@/lib/turnstile'
 import { requestHost } from '@/lib/vercelHost'
+import { routeHref } from '@/lib/localeRoutes'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -218,6 +219,9 @@ export async function POST(request: NextRequest) {
     const submissionId = String(created.id)
 
     const sig = signPaymentReturn(submissionId)
+    // Return pages in the checkout language: `/ru/order/success` while RU routes are live,
+    // otherwise the EN URL (its copy then follows the locale cookie, as before). Plan §4 «Фаза 6».
+    const returnLocale = locale === 'ru' || locale === 'he' ? locale : 'en'
     const paymentInput = {
       amount: totalMinor,
       currency: 'ILS' as const,
@@ -227,8 +231,8 @@ export async function POST(request: NextRequest) {
         | 'ru'
         | 'he',
       customer: { name: toGrowFullName(name) || name, email, phone: toGrowIsraeliMobile(phone) || phone },
-      successUrl: `${SITE_URL}/order/success?id=${submissionId}&sig=${encodeURIComponent(sig)}`,
-      cancelUrl: `${SITE_URL}/order/cancel?slug=${encodeURIComponent(planSlug)}`,
+      successUrl: `${SITE_URL}${routeHref(returnLocale, '/order/success')}?id=${submissionId}&sig=${encodeURIComponent(sig)}`,
+      cancelUrl: `${SITE_URL}${routeHref(returnLocale, '/order/cancel')}?slug=${encodeURIComponent(planSlug)}`,
       webhookUrl: `${SITE_URL}/api/payment/webhook`,
       metadata: {
         submissionId,

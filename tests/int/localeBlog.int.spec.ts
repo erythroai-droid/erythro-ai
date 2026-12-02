@@ -132,8 +132,11 @@ describe('links inside posts', () => {
       'https://erythro.ai/ru/portfolio/ember?x=1#a',
     )
     expect(localizeBlogHref('https://erythro.ai', 'ru', 'ru')).toBe('https://erythro.ai/ru')
-    // Not live in RU yet → unchanged
-    expect(localizeBlogHref('https://erythro.ai/audit', 'ru', 'ru')).toBe('https://erythro.ai/audit')
+    // Phase 6: the audit hub is live in RU too; the report status page has no versions
+    expect(localizeBlogHref('https://erythro.ai/audit', 'ru', 'ru')).toBe('https://erythro.ai/ru/audit')
+    expect(localizeBlogHref('https://erythro.ai/audit/report/1?k=x', 'ru', 'ru')).toBe(
+      'https://erythro.ai/audit/report/1?k=x',
+    )
     expect(localizeBlogHref('https://ai-audit-en.erythro.ai/', 'ru', 'ru')).toBe(
       'https://ai-audit-ru.erythro.ai/',
     )

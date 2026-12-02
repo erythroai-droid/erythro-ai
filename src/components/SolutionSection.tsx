@@ -80,7 +80,7 @@ function SolutionCard({
   const handleCta = () => {
     const href = (card.ctaHref || sectionCtaHref || '').trim()
     if (!href) {
-      router.push(`/order/${card.id}`)
+      router.push(routeHrefForPathname(window.location.pathname, `/order/${card.id}`))
       return
     }
     if (isContactModalHref(href)) {

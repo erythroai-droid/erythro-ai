@@ -122,10 +122,12 @@ describe('proxy locale routing — flag on (LOCALE_ROUTES=ru,he)', () => {
     }
   })
 
-  it('404s RU/HE sections that are not ready yet', () => {
+  it('404s RU/HE service paths that have no language versions', () => {
     setFlag('ru,he')
-    expect(run('https://erythro.ai/ru/audit').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
-    expect(run('https://erythro.ai/he/order/audit-pro').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
+    // Phase 6: the audit hub and checkout are live, the private report status page is not
+    expect(run('https://erythro.ai/ru/audit').rewritePath).toBeNull()
+    expect(run('https://erythro.ai/ru/audit/report/1').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
+    expect(run('https://erythro.ai/he/order/audit-pro').rewritePath).toBeNull()
     // Phase 5: the blog is live, its EN-only RSS is not
     expect(run('https://erythro.ai/he/blog/x').rewritePath).toBeNull()
     expect(run('https://erythro.ai/ru/blog/rss.xml').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)

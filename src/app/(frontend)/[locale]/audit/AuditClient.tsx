@@ -20,6 +20,7 @@ import PageFaqSection from '@/components/PageFaqSection'
 import { tAudit } from '@/lib/auditPage'
 import { tLocale } from '@/lib/servicePages'
 import { useSitePrefs } from '@/hooks/useSitePrefs'
+import { absoluteLocaleUrl } from '@/lib/localePath'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://erythro.ai'
 const AUDIT_FAQ = getPageFaq('audit')
@@ -29,6 +30,8 @@ interface AuditClientProps {
   initialTheme?: 'light' | 'dark'
   /** ISR pages: hydrate locale/theme from storage after mount (no SSR cookies). */
   clientHydratePrefs?: boolean
+  /** `/ru/audit`, `/he/audit` (LOCALE_ROUTES): SSR + UI in the URL language, never overridden. */
+  pathLocale?: 'ru' | 'he'
   content: SiteContent
   auditPageContent: AuditPageContent
 }
@@ -37,6 +40,7 @@ export default function AuditClient({
   initialLocale,
   initialTheme,
   clientHydratePrefs,
+  pathLocale,
   content,
   auditPageContent,
 }: AuditClientProps) {
@@ -46,9 +50,15 @@ export default function AuditClient({
     initialLocale,
     'dark',
     initialTheme,
-    clientHydratePrefs ? { clientHydratePrefs: true } : undefined,
+    pathLocale
+      ? { pathLocale }
+      : clientHydratePrefs
+        ? { clientHydratePrefs: true }
+        : undefined,
   )
   const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false)
+  /** URL of this language version — JSON-LD `@id`s follow the URL, not the UI language. */
+  const pageUrl = absoluteLocaleUrl(pathLocale ?? 'en', '/audit', SITE_URL)
 
   const pickA11y = (field?: Record<string, string> | null) =>
     (field && (field[locale] || field.en)) || ''
@@ -115,13 +125,13 @@ export default function AuditClient({
             name={`${tAudit(auditPageContent.title, locale)} | Erythro.ai`}
             description={tAudit(auditPageContent.metaDescription, locale)}
             locale={locale}
-            url={`${SITE_URL}/audit`}
-            id={`${SITE_URL}/audit#app`}
+            url={pageUrl}
+            id={`${pageUrl}#app`}
           />
 
           {auditFaq ? (
             <div className="relative z-[28] -mt-8 max-lg:overflow-hidden max-lg:rounded-t-[28px] max-lg:shadow-[0_-12px_30px_rgba(0,0,0,0.28)] lg:mt-0 lg:contents">
-              <FaqJsonLd items={auditFaq.items} locale={locale} id={`${SITE_URL}/audit#faq`} />
+              <FaqJsonLd items={auditFaq.items} locale={locale} id={`${pageUrl}#faq`} />
               <PageFaqSection block={auditFaq} locale={locale} theme={theme} />
             </div>
           ) : null}

@@ -7,6 +7,7 @@ import { useContactModal } from './ContactModal'
 import { useSiteContent } from './SiteContentProvider'
 import { scrollToHomeSectionAfterOverlay } from '@/lib/homeSectionScroll'
 import { whatsAppHref as buildWhatsAppHref } from '@/lib/phoneE164'
+import { routeHrefForPathname } from '@/lib/localeRoutes'
 
 /**
  * Erythro wiring for the reusable consultant module: chips, escalation targets
@@ -279,11 +280,11 @@ export default function ErythroConsultant({
         // There is no /order index — plans live at /order/[slug]; the catalog is #solutions.
         onClose()
         if (target === 'audit') {
-          window.location.assign('/audit')
+          window.location.assign(routeHrefForPathname(window.location.pathname, '/audit'))
           return
         }
         if (slug) {
-          window.location.assign(`/order/${slug}`)
+          window.location.assign(routeHrefForPathname(window.location.pathname, `/order/${slug}`))
           return
         }
         // Wait for overlay body-unlock, then pin-scroll (native /#solutions

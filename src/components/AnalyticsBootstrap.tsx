@@ -27,6 +27,8 @@ var PIXEL='${PIXEL_ID}';
 window.dataLayer = window.dataLayer || [];
 var host = (window.location && window.location.hostname || '').toLowerCase();
 var path = (window.location && window.location.pathname || '/').split('?')[0] || '/';
+// Section path without the URL-language prefix (/ru/order/x -> /order/x, LOCALE_ROUTES).
+var barePath = path.replace(/^\\/(?:en|ru|he)(?=\\/|$)/, '') || '/';
 var q = window.location && window.location.search || '';
 var prod = host === 'erythro.ai' || host.slice(-11) === '.erythro.ai';
 window.__ERYTHRO_ANALYTICS_DISABLED__ = !prod;
@@ -68,9 +70,9 @@ function isAuditLpHost(h){
 }
 function needsEager(){
   if (isAuditLpHost(host)) return true;
-  if (path === '/audit' || path.indexOf('/audit/') === 0) return true;
+  if (barePath === '/audit' || barePath.indexOf('/audit/') === 0) return true;
   if (path.indexOf('/lp/audit') === 0) return true;
-  if (path.indexOf('/order/') === 0) return true;
+  if (barePath.indexOf('/order/') === 0) return true;
   if (!q) return false;
   try {
     var p = new URLSearchParams(q.charAt(0)==='?' ? q.slice(1) : q);

@@ -1,4 +1,5 @@
 import { isAuditLpHost } from '@/lib/auditLp'
+import { stripLocalePrefix } from '@/lib/localePath'
 
 /** Google Ads / GA4 / Meta IDs — keep in sync with Ads & Events Manager. */
 export const ANALYTICS_GA_ID = 'G-F3BTVWGDRS'
@@ -25,7 +26,8 @@ export function needsEagerAdAnalytics(
   search?: string,
   hostname?: string,
 ): boolean {
-  const cleanPath = (pathname || '/').split('?')[0] || '/'
+  // `/ru/order/x` → `/order/x`: conversion pages in every URL language (LOCALE_ROUTES).
+  const cleanPath = stripLocalePrefix((pathname || '/').split('?')[0] || '/')
   const host =
     hostname ?? (typeof window !== 'undefined' ? window.location.hostname : '')
 
