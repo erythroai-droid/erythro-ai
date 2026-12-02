@@ -643,10 +643,10 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
         className="pt-20 pb-0 lg:py-0 lg:pt-20 lg:pb-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col w-full transition-colors duration-500 bg-white border-t border-b border-coal-400/5 dark:border-white/5 relative z-10 select-none max-lg:rounded-t-[28px]"
       >
       <div className="max-w-[1170px] mx-auto px-[30px] w-full lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-center">
-        {/* Headings — view-all sits beside the title so the pinned stack has room from the block edge */}
-        <div ref={headingRef} className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col gap-3">
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-            <h2 className="min-w-0 flex-1 font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-start">
+        {/* Headings — title centered; compact view-all pinned to the trailing edge */}
+        <div ref={headingRef} className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col items-center gap-3">
+          <div className="relative w-full flex items-end justify-center">
+            <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-center px-16 sm:px-24">
               <StylizedSectionTitle
                 text={t(translations.preTitle)}
                 restClassName="text-[#0D0D0D]"
@@ -655,7 +655,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
             <a
               href={portfolioHref}
               aria-label={viewAllLabelText(t(translations.viewAllProjects), isRtl)}
-              className="group pointer-events-auto mb-1 inline-flex shrink-0 items-center gap-1 font-sans text-[10px] font-medium uppercase tracking-[0.1em] text-gold-900 transition-colors duration-300 hover:text-erythro-500 sm:text-[11px] sm:tracking-[0.12em]"
+              className="group pointer-events-auto absolute end-0 bottom-[0.35em] inline-flex items-center gap-0.5 font-sans text-[8px] font-medium uppercase leading-tight tracking-[0.08em] text-gold-900 transition-colors duration-300 hover:text-erythro-500 sm:text-[9px] sm:tracking-[0.1em]"
             >
               <span aria-hidden="true">
                 {viewAllLabelText(t(translations.viewAllProjects), isRtl)
@@ -673,7 +673,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
               <ViewAllChevrons isRtl={isRtl} />
             </a>
           </div>
-          <p className="font-sans text-sm lg:text-base font-light leading-relaxed lg:leading-[28px] tracking-[3.2px] text-start text-[var(--gold-800,#8C806D)]">
+          <p className="font-sans text-sm lg:text-base font-light leading-relaxed lg:leading-[28px] tracking-[3.2px] text-center text-[var(--gold-800,#8C806D)]">
             {t(translations.subtitle)}
           </p>
         </div>

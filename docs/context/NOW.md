@@ -1,13 +1,19 @@
 # Latest changes
 
-Обновлено: 2026-12-02 (кейсы: view-all рядом с заголовком)  
-Статус: на главной в «Наши работы» ссылка «Смотреть все проекты» перенесена в строку заголовка (маленькая, с торца). Ветка `cursor/case-studies-view-all-inline-14db`. Проверки не запускались.
+Обновлено: 2026-12-02 (кейсы: title center + мельче view-all)  
+Статус: follow-up после #496 — заголовок снова по центру, «Смотреть все проекты» абсолютом с торца, `8px`/`9px`. Ветка `cursor/case-studies-title-center-14db`. Проверки не запускались.
+
+## 0. Homepage case studies — centered title + smaller view-all (2026-12-02)
+- **Запрос:** после #496 заголовок оставить по центру; ссылку «все проекты» меньше.
+- **Сделано:** `CaseStudiesSection.tsx` — H2 + subtitle `text-center`; view-all `absolute end-0`, `text-[8px] sm:text-[9px]`; у H2 боковой `px` чтобы не наезжала на длинный title.
+- **Не проверено:** unit/tsc/build/браузер (по AGENTS — только по команде).
+- **Следующий шаг:** GitHub PR → merge → Vercel site deploy → глазами `/`, `/ru`, `/he`.
 
 ## 0. Homepage case studies — view-all beside title (2026-12-02)
 - **Было:** заголовок блока прижат к краю pinned-стека (title + subtitle + баннер + CTA снизу); «Смотреть все проекты» отдельной строкой под видео.
 - **Сделано:** `CaseStudiesSection.tsx` — CTA маленькой ссылкой в одной строке с H2 (`justify-between`, logical start/end); под баннером ссылки нет; `lg:pt-20`; GSAP без отдельного `linkRef`.
-- **Не проверено:** unit/tsc/build/браузер (по AGENTS — только по команде).
-- **Следующий шаг:** GitHub PR → merge → Vercel site deploy → глазами `/`, `/ru`, `/he` (заголовок + ссылка, RTL, 375).
+- **Git / прод:** PR #496 → `main` `cf98961`.
+- **Следующий шаг:** follow-up выше (центр + мельче).
 
 ## 0. Audit hub SEO + LP locale links + return canonical (2026-12-02)
 - **1. HE/RU SEO (CMS `audit-page`):** HE title — убран двойной пробел после удаления «בחינם» → `ביקורת אתר AI וכלי נראות AI`; HE metaDescription — пробел перед `:` убран; RU title — `AI аудит` → `AI-аудит` (как в description). Скрипт `scripts/fix-audit-page-seo-spaces.ts` (уже прогнан). Статический fallback в `auditPage.ts` приведён к тем же HE-строкам.
