@@ -101,6 +101,13 @@ function HeroMedia({
   )
 }
 
+/** Labels of the case facts row — in the page language (indexed `/ru/…`, `/he/…` cases). */
+const META_LABELS: Record<string, { category: string; date: string; stack: string; client: string }> = {
+  en: { category: 'Category', date: 'Date', stack: 'Stack', client: 'Client' },
+  ru: { category: 'Категория', date: 'Дата', stack: 'Стек', client: 'Клиент' },
+  he: { category: 'קטגוריה', date: 'תאריך', stack: 'טכנולוגיות', client: 'לקוח' },
+}
+
 export default function ProjectHero({ project, locale = 'en' }: ProjectHeroProps) {
   const sectionRef = useRef<HTMLElement | null>(null)
   const categoryLabel = tLocale(project.categoryLabel, locale)
@@ -115,11 +122,12 @@ export default function ProjectHero({ project, locale = 'en' }: ProjectHeroProps
     : lexicalFromText(summaryPlain)
   const hasSummary = Boolean(lexicalToPlain(summaryDoc).trim() || summaryPlain.trim())
 
+  const labels = META_LABELS[locale] ?? META_LABELS.en
   const meta = [
-    { label: 'Category', value: categoryLabel },
-    { label: 'Date', value: project.date },
-    { label: 'Stack', value: project.stack.join(' · ') },
-    { label: 'Client', value: project.client },
+    { id: 'category', label: labels.category, value: categoryLabel },
+    { id: 'date', label: labels.date, value: project.date },
+    { id: 'stack', label: labels.stack, value: project.stack.join(' · ') },
+    { id: 'client', label: labels.client, value: project.client },
   ]
 
   // Desktop: pin full-bleed hero so Project Body can ride up over it
@@ -182,12 +190,12 @@ export default function ProjectHero({ project, locale = 'en' }: ProjectHeroProps
 
           <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 border-t border-white/15 pt-6 md:mt-10 md:gap-y-6 md:pt-8 md:grid-cols-4 lg:mt-12 lg:gap-x-10">
             {meta.map((item) => (
-              <div key={item.label} className="flex flex-col gap-1.5">
+              <div key={item.id} className="flex flex-col gap-1.5">
                 <dt className="font-sans text-[10px] uppercase tracking-[0.2em] text-white/45">
                   {item.label}
                 </dt>
                 <dd className="font-sans text-sm font-normal leading-snug text-white md:text-[15px]">
-                  <BidiText forceLtr={item.label === 'Stack'}>{item.value}</BidiText>
+                  <BidiText forceLtr={item.id === 'stack'}>{item.value}</BidiText>
                 </dd>
               </div>
             ))}
