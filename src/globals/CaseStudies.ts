@@ -20,7 +20,10 @@ export const CaseStudies: GlobalConfig = {
       admin: { description: 'Optional link for the card CTA label (if shown).' },
     }),
     locText('viewAllProjects', {
-      admin: { description: 'Text link under the video banner, e.g. "View All Projects" (arrows are added in UI)' },
+      admin: {
+        description:
+          'Legacy/seed copy for “view all”. Homepage header uses compact “All projects / Все проекты / כל הפרויקטים” in code (arrows added in UI).',
+      },
     }),
     ctaHrefField('viewAllHref', {
       defaultValue: '/portfolio',

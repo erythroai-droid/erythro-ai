@@ -1,7 +1,7 @@
 # Latest changes
 
-Обновлено: 2026-12-02 (locale routing — Фаза 7: ссылки в письмах)  
-Статус: **Фаза 7** — в ветке `feat/locale-routes-phase-7` (worktree `C:/dev/erythro-ai-locale-p2`, от `main` `169607f`), проверена (unit, tsc, ESLint, рендер писем, цели ссылок на проде), не закоммичена. **Фаза 6 на проде** — PR #493 → `main` `5e4fa2d`, Vercel site deploy, smoke прода ✓ (оплата не проверена — тестовой оплаты на проде нет, реальных оплат ещё не было). Правки после Фазы 6 — в `main` (PR #494, #495), Vercel site deploy (со слов пользователя; smoke LP-ссылок и canonical success/cancel не делали). CMS HE/RU SEO на проде ✓ (после soft-save Audit Page в Production admin, 12:13): `/he/audit`, `/ru/audit` — исправленные title, description, `og:title`, H1; `/audit` без изменений.
+Обновлено: 2026-12-02 (locale routing — Фаза 7: ссылки в письмах; кейсы на главной)  
+Статус: **Фаза 7** — ветка `feat/locale-routes-phase-7` (worktree `C:/dev/erythro-ai-locale-p2`), закоммичена и запушена (`7cbd3e4`, + merge `main`), проверена (unit, tsc, ESLint, рендер писем, цели ссылок на проде), ждёт GitHub PR. **Кейсы на главной** — PR #496, #497 в `main` (`e0b4d97`): H2 и subtitle по центру, компактная «Все проекты» под субзаголовком. **Фаза 6 на проде** — PR #493 → `main` `5e4fa2d`, Vercel site deploy, smoke прода ✓ (оплата не проверена — тестовой оплаты на проде нет, реальных оплат ещё не было). Правки после Фазы 6 — в `main` (PR #494, #495), Vercel site deploy (со слов пользователя; smoke LP-ссылок и canonical success/cancel не делали). CMS HE/RU SEO на проде ✓ (после soft-save Audit Page в Production admin, 12:13): `/he/audit`, `/ru/audit` — исправленные title, description, `og:title`, H1; `/audit` без изменений.
 
 ## 0. Locale URL routing — Фаза 7: ссылки в письмах (2026-12-02, ветка `feat/locale-routes-phase-7`)
 - **Сделано:** общий `siteUrlInLocale` (`localeRoutes.ts`) — префиксный URL, если версия живая, иначе EN + `?lang=`; `mainSiteUrlWithLang` (LP) — через него. Письма оффера Pro (`auditProOffer.ts`): ссылка оплаты промо → `/ru|he/order/audit-pro-ads?t=…`, услуги/главная/CTA `paid_dev` и логотип/«erythro.ai» → язык письма. Подпись подтверждения заявки (`contactNotification.ts`, и после оплаты) — «URL: https://erythro.ai/ru|he». EN и флаг off — как было.
@@ -11,7 +11,18 @@
 - **Проверено (2026-12-02, по команде):** unit как CI 447: 446 ✓, 1 ✗ — `sitemap.int.spec.ts` падает так же на чистом `main` (локально тест ходит в прод-БД и ловит гонку CMS / статический сид после PIT-189; в CI без БД проходит) — не от фазы; тесты писем и locale 51/51 ✓; tsc 128 = 128, набор ошибок как в `main`; ESLint — новых нет. Письма всех видов × en/ru/he отрисованы с флагом — ссылки как задумано; цели ссылок на проде — 200 в своём языке, промо без токена 404. Таблица — план §4 «Фаза 7».
 - **Не проверено:** сборка; реальная отправка писем; промо `/ru|he/order/audit-pro-ads` с валидным токеном (по коду гейт от языка не зависит).
 - **Найдено, не от фазы:** `tests/int/sitemap.int.spec.ts` нестабилен локально при доступе к прод-БД.
-- **Следующий шаг:** commit/push → GitHub PR (пользователь) → merge → Vercel site deploy → проверить письмо (оффер Pro / подтверждение заявки на RU/HE) на проде.
+- **Следующий шаг:** GitHub PR (пользователь) → merge → Vercel site deploy → проверить письмо (оффер Pro / подтверждение заявки на RU/HE) на проде.
+
+## 0. Homepage case studies — centered title + smaller view-all (2026-12-02)
+- **Запрос:** заголовок по центру; ссылка «Все проекты» мельче; под субзаголовком.
+- **Сделано:** `CaseStudiesSection.tsx` — стек H2 → subtitle → compact link; `VIEW_ALL_COMPACT`; translations укорочены; admin hint в `CaseStudies.ts`.
+- **Следующий шаг:** push в PR #497 → merge → Vercel site deploy → глазами `/`, `/ru`, `/he`.
+
+## 0. Homepage case studies — view-all beside title (2026-12-02)
+- **Было:** заголовок блока прижат к краю pinned-стека (title + subtitle + баннер + CTA снизу); «Смотреть все проекты» отдельной строкой под видео.
+- **Сделано:** `CaseStudiesSection.tsx` — CTA маленькой ссылкой в одной строке с H2 (`justify-between`, logical start/end); под баннером ссылки нет; `lg:pt-20`; GSAP без отдельного `linkRef`.
+- **Git / прод:** PR #496 → `main` `cf98961`.
+- **Следующий шаг:** follow-up выше (центр + мельче).
 
 ## 0. Audit hub SEO + LP locale links + return canonical (2026-12-02)
 - **1. HE/RU SEO (CMS `audit-page`):** HE title — убран двойной пробел после удаления «בחינם» → `ביקורת אתר AI וכלי נראות AI`; HE metaDescription — пробел перед `:` убран; RU title — `AI аудит` → `AI-аудит` (как в description). Скрипт `scripts/fix-audit-page-seo-spaces.ts` (уже прогнан). Статический fallback в `auditPage.ts` приведён к тем же HE-строкам.

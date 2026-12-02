@@ -411,6 +411,13 @@ const SLIDER_COPY = {
   soundOff: { en: 'Turn sound off', ru: 'Выключить звук', he: 'השתקת סאונד' },
 } as const
 
+/** Compact header link — short on purpose; do not pull the long CMS “View all…” string here. */
+const VIEW_ALL_COMPACT = {
+  en: 'All projects',
+  ru: 'Все проекты',
+  he: 'כל הפרויקטים',
+} as const
+
 function SoundIcon({ muted }: { muted: boolean }) {
   return (
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -508,6 +515,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
     if (measuredAspect != null) lastAspectRef.current = measuredAspect
   }, [measuredAspect])
   const lang = (locale === 'ru' || locale === 'he' ? locale : 'en') as 'en' | 'ru' | 'he'
+  const viewAllCompact = viewAllLabelText(VIEW_ALL_COMPACT[lang], isRtl)
 
   const go = (step: number) => {
     if (!count) return
@@ -519,7 +527,6 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
   const headingRef = useRef<HTMLDivElement | null>(null)
   const cardRef = useRef<HTMLAnchorElement | null>(null)
   const mediaBlockRef = useRef<HTMLDivElement | null>(null)
-  const linkRef = useRef<HTMLDivElement | null>(null)
   const marqueeRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -555,7 +562,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
         mm.add('(min-width: 1024px)', () => {
           // Keep the case card (poster) visible so the media slot never reads as empty
           // while the video buffers. Only chrome around it fades/slides in.
-          gsap.set([headingRef.current, linkRef.current, marqueeRef.current], {
+          gsap.set([headingRef.current, marqueeRef.current], {
             opacity: 0,
             y: 60,
           })
@@ -564,7 +571,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
             y: 40,
           })
 
-          gsap.to([headingRef.current, mediaBlockRef.current, linkRef.current, marqueeRef.current], {
+          gsap.to([headingRef.current, mediaBlockRef.current, marqueeRef.current], {
             opacity: 1,
             y: 0,
             duration: 0.8,
@@ -596,7 +603,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
 
         // Mobile/tablet animation: Simple scroll trigger (no pinning/snapping)
         mm.add('(max-width: 1023px)', () => {
-          gsap.set([headingRef.current, linkRef.current], {
+          gsap.set(headingRef.current, {
             opacity: 0,
             y: 40,
           })
@@ -608,7 +615,7 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
             y: 24,
           })
 
-          gsap.to([headingRef.current, mediaBlockRef.current, linkRef.current, marqueeRef.current], {
+          gsap.to([headingRef.current, mediaBlockRef.current, marqueeRef.current], {
             opacity: 1,
             y: 0,
             duration: 0.8,
@@ -641,12 +648,12 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
         id="cases"
         ref={sectionRef}
         data-menu-contrast="light"
-        className="pt-20 pb-0 lg:py-0 lg:pt-16 lg:pb-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col w-full transition-colors duration-500 bg-white border-t border-b border-coal-400/5 dark:border-white/5 relative z-10 select-none max-lg:rounded-t-[28px]"
+        className="pt-20 pb-0 lg:py-0 lg:pt-20 lg:pb-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col w-full transition-colors duration-500 bg-white border-t border-b border-coal-400/5 dark:border-white/5 relative z-10 select-none max-lg:rounded-t-[28px]"
       >
       <div className="max-w-[1170px] mx-auto px-[30px] w-full lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-center">
-        {/* Headings */}
-        <div ref={headingRef} className="mb-8 lg:mb-10 shrink-0 text-center max-w-2xl mx-auto flex flex-col items-center gap-3">
-          <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D]">
+        {/* Headings — centered title + subtitle; compact view-all under the subtitle */}
+        <div ref={headingRef} className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col items-center gap-3">
+          <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-center">
             <StylizedSectionTitle
               text={t(translations.preTitle)}
               restClassName="text-[#0D0D0D]"
@@ -655,18 +662,36 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
           <p className="font-sans text-sm lg:text-base font-light leading-relaxed lg:leading-[28px] tracking-[3.2px] text-center text-[var(--gold-800,#8C806D)]">
             {t(translations.subtitle)}
           </p>
+          <a
+            href={portfolioHref}
+            aria-label={viewAllCompact}
+            className="group pointer-events-auto inline-flex items-center gap-0.5 whitespace-nowrap font-sans text-[8px] font-medium uppercase leading-tight tracking-[0.08em] text-gold-900 transition-colors duration-300 hover:text-erythro-500 sm:text-[9px] sm:tracking-[0.1em]"
+          >
+            <span aria-hidden="true">
+              {viewAllCompact.split('').map((char, i) => (
+                <span
+                  key={`${char}-${i}`}
+                  className="view-all-letter inline-block"
+                  style={{ animationDelay: `${i * 35}ms` }}
+                >
+                  {char === ' ' ? '\u00A0' : char}
+                </span>
+              ))}
+            </span>
+            <ViewAllChevrons isRtl={isRtl} />
+          </a>
         </div>
 
         {/* Frame: 1920×1080 desktop, 1080×1080 mobile (fallback); still follows file metadata.
             Natural height only (no flex-1 overflow over the CTA). */}
         <div
           ref={mediaBlockRef}
-          className={`relative mx-auto w-full shrink-0 ${isPortrait ? 'max-w-[420px]' : 'max-w-full'}`}
+          className={`relative mx-auto mb-8 w-full shrink-0 sm:mb-10 lg:mb-10 ${isPortrait ? 'max-w-[420px]' : 'max-w-full'}`}
         >
           <Link
             ref={cardRef}
             href={portfolioHref}
-            aria-label={viewAllLabelText(t(translations.viewAllProjects), isRtl)}
+            aria-label={viewAllCompact}
             className="relative block w-full overflow-hidden bg-[#0D0D0D] transition-opacity duration-300 hover:opacity-95"
             style={{ aspectRatio: String(aspect) }}
           >
@@ -771,31 +796,6 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
           ) : null}
         </div>
 
-        <div
-          ref={linkRef}
-          className="relative z-20 mt-6 mb-8 shrink-0 flex flex-col items-center gap-4 pointer-events-auto sm:mt-8 lg:mb-10"
-        >
-          <a
-            href={portfolioHref}
-            aria-label={viewAllLabelText(t(translations.viewAllProjects), isRtl)}
-            className="group inline-flex items-center gap-1.5 font-sans text-[11px] font-medium uppercase tracking-[0.12em] text-gold-900 transition-colors duration-300 hover:text-erythro-500"
-          >
-            <span aria-hidden="true">
-              {viewAllLabelText(t(translations.viewAllProjects), isRtl)
-                .split('')
-                .map((char, i) => (
-                  <span
-                    key={`${char}-${i}`}
-                    className="view-all-letter inline-block"
-                    style={{ animationDelay: `${i * 35}ms` }}
-                  >
-                    {char === ' ' ? '\u00A0' : char}
-                  </span>
-                ))}
-            </span>
-            <ViewAllChevrons isRtl={isRtl} />
-          </a>
-        </div>
       </div>
 
       <style jsx global>{`

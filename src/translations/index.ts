@@ -547,8 +547,8 @@ export const caseStudies = {
   },
   cardCtaHref: '/portfolio',
   viewAllProjects: {
-    en: 'View All Projects',
-    ru: 'Смотреть все проекты',
+    en: 'All projects',
+    ru: 'Все проекты',
     he: 'כל הפרויקטים',
   },
   viewAllHref: '/portfolio',
