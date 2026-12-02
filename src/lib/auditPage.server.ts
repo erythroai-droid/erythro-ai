@@ -125,125 +125,143 @@ function withPricingPlans(
   }
 }
 
-export async function fetchAuditPage(): Promise<AuditPageContent> {
+/** Throws on Payload / DB failure (fallbacks are never cached — PIT-189). */
+async function loadAuditPage(): Promise<AuditPageContent> {
   const staticPlans = staticAuditPricingPlans()
   const fallback = withPricingPlans(auditPage, staticPlans)
+  const { getPayload } = await import('payload')
+  const config = (await import('@payload-config')).default
+  const payload = await getPayload({ config })
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const raw = (await (payload as any).findGlobal({
+    slug: 'audit-page',
+    locale: 'all',
+    depth: 0,
+  })) as Record<string, unknown> | null
+
+  // Pricing cards always from solution-plans (kind=audit); ignore global pricing.plans.
+  const pricingPlans = await getAuditPricingPlans()
+
+  if (!raw) return withPricingPlans(fallback, pricingPlans)
+
+  const rawForm = raw.form as Record<string, unknown> | null | undefined
+  const rawHow = raw.how as Record<string, unknown> | null | undefined
+  const rawPricing = raw.pricing as Record<string, unknown> | null | undefined
+  const rawTabs = raw.tabs as Record<string, unknown> | null | undefined
+  const rawLangOpts = rawForm?.auditLanguageOptions as Record<string, unknown> | null | undefined
+
+  // Cast to any to work around `as const` literal / tuple narrowing on `auditPage`.
+  // The runtime structure is a superset of the static shape.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return {
+    ...fallback,
+
+    title: pickAll(raw.title as RawLocalized, fallback.title),
+    metaDescription: pickAll(raw.metaDescription as RawLocalized, fallback.metaDescription),
+
+    tabs: {
+      audit: pickAll(rawTabs?.audit as RawLocalized, fallback.tabs.audit),
+      how: pickAll(rawTabs?.how as RawLocalized, fallback.tabs.how),
+      pricing: pickAll(rawTabs?.pricing as RawLocalized, fallback.tabs.pricing),
+    },
+
+    form: {
+      heading: pickAll(rawForm?.heading as RawLocalized, fallback.form.heading),
+      intro: pickAll(rawForm?.intro as RawLocalized, fallback.form.intro),
+      introNote: pickAll(rawForm?.introNote as RawLocalized, fallback.form.introNote),
+      requiredNote: pickAll(rawForm?.requiredNote as RawLocalized, fallback.form.requiredNote),
+      website: pickAll(rawForm?.website as RawLocalized, fallback.form.website),
+      websitePlaceholder: pickAll(rawForm?.websitePlaceholder as RawLocalized, fallback.form.websitePlaceholder),
+      websiteInvalid: pickAll(rawForm?.websiteInvalid as RawLocalized, fallback.form.websiteInvalid),
+      websiteUnreachable: fallback.form.websiteUnreachable,
+      websitePlatform: fallback.form.websitePlatform,
+      auditLanguage: pickAll(rawForm?.auditLanguage as RawLocalized, fallback.form.auditLanguage),
+      auditLanguageOptions: {
+        en: pickAll(rawLangOpts?.en as RawLocalized, fallback.form.auditLanguageOptions.en as Localized),
+        ru: pickAll(rawLangOpts?.ru as RawLocalized, fallback.form.auditLanguageOptions.ru as Localized),
+        he: pickAll(rawLangOpts?.he as RawLocalized, fallback.form.auditLanguageOptions.he as Localized),
+      },
+      submit: pickAll(rawForm?.submit as RawLocalized, fallback.form.submit),
+      success: pickAll(rawForm?.success as RawLocalized, fallback.form.success),
+    },
+
+    how: {
+      kicker: pickAll(rawHow?.kicker as RawLocalized, fallback.how.kicker),
+      heroTitle: pickAll(rawHow?.heroTitle as RawLocalized, fallback.how.heroTitle),
+      heroIntro: pickAll(rawHow?.heroIntro as RawLocalized, fallback.how.heroIntro),
+      stats: mapStats(rawHow?.stats as unknown[] | undefined, fallback.how.stats as Localized[]),
+      stepsHeading: pickAll(rawHow?.stepsHeading as RawLocalized, fallback.how.stepsHeading),
+      steps: mapSteps(
+        rawHow?.steps as unknown[] | undefined,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        fallback.how.steps as any,
+      ),
+      methodologyTitle: pickAll(rawHow?.methodologyTitle as RawLocalized, fallback.how.methodologyTitle),
+      weightNote: pickAll(rawHow?.weightNote as RawLocalized, fallback.how.weightNote),
+      methodologyIntro: pickAll(rawHow?.methodologyIntro as RawLocalized, fallback.how.methodologyIntro),
+      pillars: mapPillars(
+        rawHow?.pillars as unknown[] | undefined,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        fallback.how.pillars as any,
+      ),
+      categoriesTitle: pickAll(rawHow?.categoriesTitle as RawLocalized, fallback.how.categoriesTitle),
+      categoriesIntro: pickAll(rawHow?.categoriesIntro as RawLocalized, fallback.how.categoriesIntro),
+      categories: mapTitleBody(
+        rawHow?.categories as unknown[] | undefined,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        fallback.how.categories as any,
+      ),
+      principlesTitle: pickAll(rawHow?.principlesTitle as RawLocalized, fallback.how.principlesTitle),
+      principles: mapTitleBody(
+        rawHow?.principles as unknown[] | undefined,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        fallback.how.principles as any,
+      ),
+    },
+
+    pricing: {
+      kicker: pickAll(rawPricing?.kicker as RawLocalized, fallback.pricing.kicker),
+      title: pickAll(rawPricing?.title as RawLocalized, fallback.pricing.title),
+      intro: pickAll(rawPricing?.intro as RawLocalized, fallback.pricing.intro),
+      footnote: pickAll(rawPricing?.footnote as RawLocalized, fallback.pricing.footnote),
+      agency: pickAll(rawPricing?.agency as RawLocalized, fallback.pricing.agency),
+      agencyCta: pickAll(rawPricing?.agencyCta as RawLocalized, fallback.pricing.agencyCta),
+      plans: pricingPlans,
+    },
+
+    faq: pageFaqFromCms(raw.faq, getPageFaq('audit')),
+  } as AuditPageContent
+}
+
+/** Static audit page with static pricing plans — used when the CMS is unreachable. */
+function staticAuditPage(): AuditPageContent {
+  return withPricingPlans(auditPage, staticAuditPricingPlans())
+}
+
+/** CMS audit page merged over the static defaults; static page on any error. */
+export async function fetchAuditPage(): Promise<AuditPageContent> {
   try {
-    const { getPayload } = await import('payload')
-    const config = (await import('@payload-config')).default
-    const payload = await getPayload({ config })
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const raw = (await (payload as any).findGlobal({
-      slug: 'audit-page',
-      locale: 'all',
-      depth: 0,
-    })) as Record<string, unknown> | null
-
-    // Pricing cards always from solution-plans (kind=audit); ignore global pricing.plans.
-    const pricingPlans = await getAuditPricingPlans()
-
-    if (!raw) return withPricingPlans(fallback, pricingPlans)
-
-    const rawForm = raw.form as Record<string, unknown> | null | undefined
-    const rawHow = raw.how as Record<string, unknown> | null | undefined
-    const rawPricing = raw.pricing as Record<string, unknown> | null | undefined
-    const rawTabs = raw.tabs as Record<string, unknown> | null | undefined
-    const rawLangOpts = rawForm?.auditLanguageOptions as Record<string, unknown> | null | undefined
-
-    // Cast to any to work around `as const` literal / tuple narrowing on `auditPage`.
-    // The runtime structure is a superset of the static shape.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return {
-      ...fallback,
-
-      title: pickAll(raw.title as RawLocalized, fallback.title),
-      metaDescription: pickAll(raw.metaDescription as RawLocalized, fallback.metaDescription),
-
-      tabs: {
-        audit: pickAll(rawTabs?.audit as RawLocalized, fallback.tabs.audit),
-        how: pickAll(rawTabs?.how as RawLocalized, fallback.tabs.how),
-        pricing: pickAll(rawTabs?.pricing as RawLocalized, fallback.tabs.pricing),
-      },
-
-      form: {
-        heading: pickAll(rawForm?.heading as RawLocalized, fallback.form.heading),
-        intro: pickAll(rawForm?.intro as RawLocalized, fallback.form.intro),
-        introNote: pickAll(rawForm?.introNote as RawLocalized, fallback.form.introNote),
-        requiredNote: pickAll(rawForm?.requiredNote as RawLocalized, fallback.form.requiredNote),
-        website: pickAll(rawForm?.website as RawLocalized, fallback.form.website),
-        websitePlaceholder: pickAll(rawForm?.websitePlaceholder as RawLocalized, fallback.form.websitePlaceholder),
-        websiteInvalid: pickAll(rawForm?.websiteInvalid as RawLocalized, fallback.form.websiteInvalid),
-        websiteUnreachable: fallback.form.websiteUnreachable,
-        websitePlatform: fallback.form.websitePlatform,
-        auditLanguage: pickAll(rawForm?.auditLanguage as RawLocalized, fallback.form.auditLanguage),
-        auditLanguageOptions: {
-          en: pickAll(rawLangOpts?.en as RawLocalized, fallback.form.auditLanguageOptions.en as Localized),
-          ru: pickAll(rawLangOpts?.ru as RawLocalized, fallback.form.auditLanguageOptions.ru as Localized),
-          he: pickAll(rawLangOpts?.he as RawLocalized, fallback.form.auditLanguageOptions.he as Localized),
-        },
-        submit: pickAll(rawForm?.submit as RawLocalized, fallback.form.submit),
-        success: pickAll(rawForm?.success as RawLocalized, fallback.form.success),
-      },
-
-      how: {
-        kicker: pickAll(rawHow?.kicker as RawLocalized, fallback.how.kicker),
-        heroTitle: pickAll(rawHow?.heroTitle as RawLocalized, fallback.how.heroTitle),
-        heroIntro: pickAll(rawHow?.heroIntro as RawLocalized, fallback.how.heroIntro),
-        stats: mapStats(rawHow?.stats as unknown[] | undefined, fallback.how.stats as Localized[]),
-        stepsHeading: pickAll(rawHow?.stepsHeading as RawLocalized, fallback.how.stepsHeading),
-        steps: mapSteps(
-          rawHow?.steps as unknown[] | undefined,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          fallback.how.steps as any,
-        ),
-        methodologyTitle: pickAll(rawHow?.methodologyTitle as RawLocalized, fallback.how.methodologyTitle),
-        weightNote: pickAll(rawHow?.weightNote as RawLocalized, fallback.how.weightNote),
-        methodologyIntro: pickAll(rawHow?.methodologyIntro as RawLocalized, fallback.how.methodologyIntro),
-        pillars: mapPillars(
-          rawHow?.pillars as unknown[] | undefined,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          fallback.how.pillars as any,
-        ),
-        categoriesTitle: pickAll(rawHow?.categoriesTitle as RawLocalized, fallback.how.categoriesTitle),
-        categoriesIntro: pickAll(rawHow?.categoriesIntro as RawLocalized, fallback.how.categoriesIntro),
-        categories: mapTitleBody(
-          rawHow?.categories as unknown[] | undefined,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          fallback.how.categories as any,
-        ),
-        principlesTitle: pickAll(rawHow?.principlesTitle as RawLocalized, fallback.how.principlesTitle),
-        principles: mapTitleBody(
-          rawHow?.principles as unknown[] | undefined,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          fallback.how.principles as any,
-        ),
-      },
-
-      pricing: {
-        kicker: pickAll(rawPricing?.kicker as RawLocalized, fallback.pricing.kicker),
-        title: pickAll(rawPricing?.title as RawLocalized, fallback.pricing.title),
-        intro: pickAll(rawPricing?.intro as RawLocalized, fallback.pricing.intro),
-        footnote: pickAll(rawPricing?.footnote as RawLocalized, fallback.pricing.footnote),
-        agency: pickAll(rawPricing?.agency as RawLocalized, fallback.pricing.agency),
-        agencyCta: pickAll(rawPricing?.agencyCta as RawLocalized, fallback.pricing.agencyCta),
-        plans: pricingPlans,
-      },
-
-      faq: pageFaqFromCms(raw.faq, getPageFaq('audit')),
-    } as AuditPageContent
+    return await loadAuditPage()
   } catch (err) {
     console.error('[fetchAuditPage] falling back to static:', err)
-    return fallback
+    return staticAuditPage()
   }
 }
 
 /**
  * Cached variant of {@link fetchAuditPage}.
  * Shares the site-content cache tag so Payload admin saves invalidate automatically.
+ * Only real CMS reads are cached; on a DB error the static page is served for this request only
+ * (PIT-189). v12: drops any static page cached by v11.
  */
-export function getCachedAuditPage(): Promise<AuditPageContent> {
-  return unstable_cache(() => fetchAuditPage(), ['audit-page-v11-card-name'], {
-    tags: [SITE_CONTENT_TAG],
-  })()
+export async function getCachedAuditPage(): Promise<AuditPageContent> {
+  try {
+    return await unstable_cache(() => loadAuditPage(), ['audit-page-v12-no-fallback-cache'], {
+      tags: [SITE_CONTENT_TAG],
+    })()
+  } catch (err) {
+    console.error('[getCachedAuditPage] falling back to static (not cached):', err)
+    return staticAuditPage()
+  }
 }
