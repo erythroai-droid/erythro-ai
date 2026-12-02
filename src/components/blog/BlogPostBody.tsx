@@ -20,6 +20,9 @@ type Props = {
 
 export default function BlogPostBody({ locale, theme, post }: Props) {
   const isLight = theme === 'light'
+  // RTL (Hebrew): forward links point left, «back to blog» points right.
+  const forwardArrow = locale === 'he' ? '←' : '→'
+  const backArrow = locale === 'he' ? '→' : '←'
   const title = tBlog(post.title, locale)
   const excerpt = tBlog(post.excerpt, locale)
   const published = formatBlogDate(post.publishedAt, locale)
@@ -185,12 +188,12 @@ export default function BlogPostBody({ locale, theme, post }: Props) {
                           className={className}
                         >
                           {tBlog(link.label, locale)}
-                          <span aria-hidden>→</span>
+                          <span aria-hidden>{forwardArrow}</span>
                         </a>
                       ) : (
                         <Link href={link.href} className={className}>
                           {tBlog(link.label, locale)}
-                          <span aria-hidden>→</span>
+                          <span aria-hidden>{forwardArrow}</span>
                         </Link>
                       )}
                     </li>
@@ -209,7 +212,7 @@ export default function BlogPostBody({ locale, theme, post }: Props) {
                   : 'rounded-[var(--xl,40px)] border border-gold-500 bg-transparent px-8 py-3 text-gold-500 hover:border-[var(--Button-Primary-stroke-hover,#FFE9C7)] hover:bg-[var(--Button-Primary-hover,#FFE9C7)] hover:text-coal-900 hover:shadow-[0_3px_20px_0_var(--Buttons-Primary,rgba(255,233,199,0.30))]'
               }`}
             >
-              ← {tBlog(blogUi.backToBlog, locale)}
+              {backArrow} {tBlog(blogUi.backToBlog, locale)}
             </Link>
           </div>
         </div>

@@ -24,7 +24,7 @@ export type ContactNotificationInput = {
   planTotal?: string
   /** Numeric CMS id; rendered as AUD-{id} for audit orders */
   submissionId?: number | string
-  /** Free-audit traffic: leak_calc = revenue-leak calculator LP */
+  /** Free-audit traffic: leak_calc = free AI-audit landing (ai-audit-{locale}; CMS value kept) */
   leadChannel?: 'organic' | 'meta_ads' | 'leak_calc' | null
 }
 
@@ -225,9 +225,19 @@ export function buildClientAckEmail(
   return { subject, text, html }
 }
 
+/**
+ * Staff-facing label of the lead channel. `leak_calc` stays the CMS value, but the leads come from
+ * the free AI-audit landing (ai-audit-{locale}); the old leak-* hosts 301 there.
+ */
+function leadChannelLabel(channel: string | null | undefined): string {
+  const value = channel?.trim()
+  if (!value) return '—'
+  return value === 'leak_calc' ? 'ai_audit_lp' : value
+}
+
 export function buildContactEmail(input: ContactNotificationInput): { subject: string; text: string; html: string } {
   const source = input.source === 'order' ? 'order' : input.source === 'audit' ? 'audit' : 'contact'
-  const isLeak = source === 'audit' && input.leadChannel === 'leak_calc'
+  const isAiAuditLp = source === 'audit' && input.leadChannel === 'leak_calc'
   const ticket = formatSubmissionTicketId(source, input.submissionId)
   const ticketSuffix = ticket ? ` ${ticket}` : ''
   const displayName = input.name.trim() || input.email
@@ -235,13 +245,13 @@ export function buildContactEmail(input: ContactNotificationInput): { subject: s
   const subject =
     source === 'order'
       ? `Erythro.ai order inquiry${ticketSuffix}: ${displayName}`
-      : isLeak
-        ? `Erythro.ai leak calculator${ticketSuffix}: ${displayName}`
+      : isAiAuditLp
+        ? `Erythro.ai free AI audit${ticketSuffix}: ${displayName}`
         : source === 'audit'
           ? `Erythro.ai AI audit${ticketSuffix}: ${displayName}`
           : `Erythro.ai contact${ticketSuffix}: ${displayName}`
   const lines = [
-    `Source: ${isLeak ? 'leak_calculator' : source}`,
+    `Source: ${isAiAuditLp ? 'ai_audit_lp' : source}`,
     ...(ticket ? [`Ticket: ${ticket}`] : []),
     `Name: ${nameLine}`,
     `Email: ${input.email}`,
@@ -249,11 +259,11 @@ export function buildContactEmail(input: ContactNotificationInput): { subject: s
     `Locale: ${input.locale || '—'}`,
   ]
   if (source === 'audit') {
-    lines.push(`Lead channel: ${input.leadChannel?.trim() || '—'}`)
+    lines.push(`Lead channel: ${leadChannelLabel(input.leadChannel)}`)
     lines.push(`Website: ${input.website?.trim() || '—'}`)
     lines.push(`Report language: ${input.auditLanguage || '—'}`)
     lines.push(`Plan: ${input.planSlug?.trim() || '—'}`)
-    if (isLeak) lines.push('Note: free leak check only — follow up via WhatsApp (no paid audit upsell).')
+    if (isAiAuditLp) lines.push('Note: free AI audit only — follow up via WhatsApp (no paid audit upsell).')
     if (input.planTotal?.trim()) lines.push(`Total: ${input.planTotal.trim()}`)
   }
   lines.push('', input.message)
@@ -261,20 +271,20 @@ export function buildContactEmail(input: ContactNotificationInput): { subject: s
   const auditRows =
     source === 'audit'
       ? `
-    <p><strong>Lead channel:</strong> ${escapeHtml(input.leadChannel?.trim() || '—')}</p>
+    <p><strong>Lead channel:</strong> ${escapeHtml(leadChannelLabel(input.leadChannel))}</p>
     <p><strong>Website:</strong> ${escapeHtml(input.website?.trim() || '—')}</p>
     <p><strong>Report language:</strong> ${escapeHtml(input.auditLanguage || '—')}</p>
     <p><strong>Plan:</strong> ${escapeHtml(input.planSlug?.trim() || '—')}</p>
     ${
-      isLeak
-        ? '<p><strong>Note:</strong> Free leak check only — follow up via WhatsApp (no paid audit upsell).</p>'
+      isAiAuditLp
+        ? '<p><strong>Note:</strong> Free AI audit only — follow up via WhatsApp (no paid audit upsell).</p>'
         : ''
     }
     ${input.planTotal?.trim() ? `<p><strong>Total:</strong> ${escapeHtml(input.planTotal.trim())}</p>` : ''}
       `
       : ''
   const html = `
-    <p><strong>Source:</strong> ${escapeHtml(isLeak ? 'leak_calculator' : source)}</p>
+    <p><strong>Source:</strong> ${escapeHtml(isAiAuditLp ? 'ai_audit_lp' : source)}</p>
     ${ticket ? `<p><strong>Ticket:</strong> <code dir="ltr">${escapeHtml(ticket)}</code></p>` : ''}
     <p><strong>Name:</strong> ${escapeHtml(nameLine)}</p>
     <p><strong>Email:</strong> ${escapeHtml(input.email)}</p>

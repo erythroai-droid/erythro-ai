@@ -31,6 +31,10 @@ export default function BlogIndexBody({
   const title = tBlog(blogUi.indexTitle, locale)
   const description = tBlog(blogUi.indexDescription, locale)
   const moreLabel = locale === 'he' ? 'עוד' : locale === 'ru' ? 'подробнее' : 'more'
+  // Hebrew reads right-to-left: the "more" arrow points left and sits after the word (on its left).
+  const isRtl = locale === 'he'
+  const moreArrow = isRtl ? '←' : '→'
+  const arrowHover = isRtl ? 'group-hover:-translate-x-0.5' : 'group-hover:translate-x-0.5'
 
   return (
     <section
@@ -86,8 +90,8 @@ export default function BlogIndexBody({
               }`}
             >
               {tBlog(blogUi.emptyCta, locale)}
-              <span aria-hidden className="transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5">
-                →
+              <span aria-hidden className={`transition-transform ${arrowHover}`}>
+                {moreArrow}
               </span>
             </Link>
           </div>
@@ -175,6 +179,7 @@ export default function BlogIndexBody({
                           <span aria-hidden className="shrink-0" />
                         )}
                         <span
+                          dir={isRtl ? 'rtl' : undefined}
                           className={`inline-flex shrink-0 items-center gap-2 font-sans text-sm font-medium transition-colors ${
                             isLight
                               ? 'text-coal-900 group-hover:text-erythro-500'
@@ -182,11 +187,8 @@ export default function BlogIndexBody({
                           }`}
                         >
                           {moreLabel}
-                          <span
-                            aria-hidden
-                            className="transition-transform group-hover:translate-x-0.5"
-                          >
-                            →
+                          <span aria-hidden className={`transition-transform ${arrowHover}`}>
+                            {moreArrow}
                           </span>
                         </span>
                       </div>
