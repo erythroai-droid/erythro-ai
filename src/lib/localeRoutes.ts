@@ -299,9 +299,11 @@ export function localeProxyDecision(
   const { prefix, path } = parsePathLocale(pathname)
   if (prefix === DEFAULT_LOCALE) return { type: 'redirect', pathname: path }
   if (prefix) {
-    const routed =
-      isLocaleRoutedPath(path) || (LOCALIZED_FILE_PATHS as readonly string[]).includes(path)
-    if (routed && hasLocaleRoute(prefix, path, env, sections)) {
+    // A file route (`/blog/rss.xml`) is live together with its section (`/blog`): dot paths are
+    // never "localizable" themselves (`isLocalizablePath`).
+    const isFile = (LOCALIZED_FILE_PATHS as readonly string[]).includes(path)
+    const routePath = isFile ? path.slice(0, path.lastIndexOf('/')) || '/' : path
+    if ((isFile || isLocaleRoutedPath(path)) && hasLocaleRoute(prefix, routePath, env, sections)) {
       return { type: 'pass' }
     }
     return { type: 'not-found', pathname: LOCALE_NOT_FOUND_PATH }
