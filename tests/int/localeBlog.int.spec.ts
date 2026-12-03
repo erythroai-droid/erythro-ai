@@ -236,7 +236,7 @@ describe('index metadata', () => {
   it('flag off: EN as before (relative canonical, RSS link, no hreflang)', () => {
     setFlag(undefined)
     const meta = blogIndexMetadata('en', 1, POSTS)
-    expect(meta.title).toBe('Blog | Erythro.ai')
+    expect(meta.title).toBe('Blog: GEO, AI Visibility & Web Development | Erythro.ai')
     expect(meta.alternates).toEqual({
       canonical: '/blog',
       types: { 'application/rss+xml': 'https://erythro.ai/blog/rss.xml' },
@@ -247,7 +247,7 @@ describe('index metadata', () => {
   it('flag on: RU page 1 in Russian with full hreflang; page 2 hreflang without RU', () => {
     setFlag('ru,he')
     const ru = blogIndexMetadata('ru', 1, POSTS)
-    expect(ru.title).toBe('Блог | Erythro.ai')
+    expect(ru.title).toBe('Блог: GEO, видимость в AI и создание сайтов | Erythro.ai')
     expect(ru.alternates).toMatchObject({ canonical: 'https://erythro.ai/ru/blog' })
     expect(ru.alternates).toMatchObject({
       types: { 'application/rss+xml': 'https://erythro.ai/ru/blog/rss.xml' },

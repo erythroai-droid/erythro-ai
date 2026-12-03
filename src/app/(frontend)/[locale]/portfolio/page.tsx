@@ -28,19 +28,19 @@ const PORTFOLIO_SEO: Record<
   { title: string; description: string; ogDescription: string }
 > = {
   en: {
-    title: 'Portfolio | Erythro.ai',
+    title: 'Portfolio: Websites, AI Agents & CRM in Israel | Erythro.ai',
     description:
       'Projects built end-to-end — AI agents, CRM systems, websites, and digital products by Erythro.ai.',
     ogDescription: 'Projects built end-to-end by Erythro.ai.',
   },
   ru: {
-    title: 'Портфолио | Erythro.ai',
+    title: 'Портфолио: сайты, AI-агенты и CRM в Израиле | Erythro.ai',
     description:
       'Проекты под ключ — AI-агенты, CRM-системы, сайты и цифровые продукты от Erythro.ai.',
     ogDescription: 'Проекты под ключ от Erythro.ai.',
   },
   he: {
-    title: 'תיק עבודות | Erythro.ai',
+    title: 'תיק עבודות: אתרים, סוכני AI ו-CRM בישראל | Erythro.ai',
     description:
       'פרויקטים מקצה לקצה — סוכני AI, מערכות CRM, אתרים ומוצרים דיגיטליים מבית Erythro.ai.',
     ogDescription: 'פרויקטים מקצה לקצה מבית Erythro.ai.',

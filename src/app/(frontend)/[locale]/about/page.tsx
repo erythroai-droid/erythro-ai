@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return localePageMetadata({
     path: PATH,
     locale,
-    title: `${tAbout(aboutPage.title, locale)} | Erythro.ai`,
+    title: tAbout(aboutPage.seoTitle, locale),
     description: tAbout(aboutPage.metaDescription, locale),
   })
 }
