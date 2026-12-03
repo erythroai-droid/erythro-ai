@@ -11,6 +11,7 @@ import {
   leakLpInternalPath,
   leakLpLocaleFromHost,
   leakLpLocaleFromPathname,
+  retiredLpLocaleFromHost,
   type AuditLpLocale,
 } from '@/lib/auditLp'
 import { shouldServeMarkdown } from '@/lib/markdownAccept'
@@ -55,18 +56,21 @@ export function proxy(request: NextRequest) {
   const host = requestHost(request.headers, request.nextUrl.hostname)
   const auditLp = auditLpTargetFromHost(host)
   const leakLpLocale = auditLp ? null : leakLpLocaleFromHost(host)
+  const retiredLpLocale = retiredLpLocaleFromHost(host)
 
   // Retired free LPs → 301 to the AI-audit landing ai-audit-{locale}.erythro.ai/, query kept:
   // leak-{locale} (revenue-leak calculator; ?report=&k=&rev=&clients= from old emails — the
   // landing opens the same report) and audit-{locale} / audit-rus (old free audit; ads tags).
-  // /api and /_next stay so an open old page can still finish its request.
+  // /api stays so an old page left open can still finish its request (pages are removed).
   // Plan docs/architecture/locale-url-routing.md §3.8.
-  if (
-    (auditLp?.product === 'calc' || auditLp?.product === 'free') &&
-    !pathname.startsWith('/api/') &&
-    !pathname.startsWith('/_next/')
-  ) {
-    const target = new URL(freeAuditLpUrl(auditLp.locale))
+  if (retiredLpLocale) {
+    if (pathname.startsWith('/api/')) {
+      const api = NextResponse.next({ request: { headers: withLpLocale(request, retiredLpLocale) } })
+      api.headers.set('X-Robots-Tag', 'noindex, nofollow')
+      api.headers.delete('x-powered-by')
+      return api
+    }
+    const target = new URL(freeAuditLpUrl(retiredLpLocale))
     target.search = request.nextUrl.search
     const redirect = NextResponse.redirect(target, 301)
     redirect.headers.set('X-Robots-Tag', 'noindex, nofollow')
@@ -99,7 +103,7 @@ export function proxy(request: NextRequest) {
       response = NextResponse.redirect(location, 308)
     }
 
-    // Indexable: only the AI-audit landing (ai-audit-*). Old free (audit-*) and calc (leak-*) — API only;
+    // Indexable: only the AI-audit landing (ai-audit-*).
     // pro / diagnostic — noindex. Redirects off these hosts always noindex.
     const product = auditLp?.product ?? (leakLpLocale ? 'leak' : null)
     const indexablePage =

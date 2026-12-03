@@ -106,7 +106,7 @@ export default function AuditLpPaidForm({
   page = auditPage,
 }: {
   locale: string
-  product: Exclude<AuditLpProduct, 'free' | 'calc'>
+  product: AuditLpProduct
   theme?: 'light' | 'dark'
   page?: AuditPageContent
 }) {

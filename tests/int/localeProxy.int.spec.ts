@@ -119,6 +119,9 @@ describe('proxy locale routing — flag off (production today)', () => {
     const api = run('https://leak-en.erythro.ai/api/contact')
     expect(api.status).toBe(200)
     expect(api.location).toBeNull()
+    expect(api.robots).toBe('noindex, nofollow')
+    // Old asset paths have no page behind them any more.
+    expect(run('https://leak-en.erythro.ai/_next/static/x.js').status).toBe(301)
     // Other LP hosts keep their own routing.
     expect(run('https://audit-pro-ru.erythro.ai/').rewritePath).toBe('/lp/audit/pro/ru')
   })
@@ -163,9 +166,9 @@ describe('proxy locale routing — flag on (LOCALE_ROUTES=ru,he)', () => {
     expect(run('https://erythro.ai/ru/audit').rewritePath).toBeNull()
     expect(run('https://erythro.ai/ru/audit/report/1').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
     expect(run('https://erythro.ai/he/order/audit-pro').rewritePath).toBeNull()
-    // Phase 5: the blog is live, its EN-only RSS is not
+    // Phase 5: the blog and its RU/HE RSS feeds are live
     expect(run('https://erythro.ai/he/blog/x').rewritePath).toBeNull()
-    expect(run('https://erythro.ai/ru/blog/rss.xml').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
+    expect(run('https://erythro.ai/ru/blog/rss.xml').rewritePath).toBeNull()
   })
 
   it('honours a partial flag', () => {

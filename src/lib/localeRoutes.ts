@@ -79,7 +79,7 @@ export function routableLocales(env?: EnvLike): SiteLocale[] {
  * Phase 4: services (`/services/{slug}`), portfolio (`/portfolio`, `/portfolio/{slug}`) — their
  * items additionally need a real translation (plan §3.7, `localeContent.ts`).
  * Phase 5: blog (`/blog`, `/blog/page/{n}`, `/blog/{slug}`) — posts and page counts per language
- * (`blogLocale.ts`). `/blog/rss.xml` stays EN-only (outside `[locale]`).
+ * (`blogLocale.ts`). RSS: EN `/blog/rss.xml` outside `[locale]`, RU/HE `[locale]/blog/rss.xml`.
  * Phase 6: audit hub (`/audit`) and checkout (`/order/{slug}`, `/order/success`, `/order/cancel`).
  * Plan copy exists in every language (CMS + static fallback). The private report status page
  * `/audit/report/{id}` stays EN-URL only (`?lang=`, a service path in `localePath.ts`).
@@ -259,6 +259,12 @@ export const NON_LOCALE_ROOT_SEGMENTS = [
 /** Paths inside the frontend tree that live outside `[locale]` (file-like routes). */
 export const NON_LOCALE_PATHS = ['/blog/rss.xml'] as const
 
+/**
+ * File routes whose EN version is in NON_LOCALE_PATHS but RU/HE versions live under `[locale]`
+ * (`/ru/blog/rss.xml`). Dot paths skip the proxy in production; the route checks readiness too.
+ */
+export const LOCALIZED_FILE_PATHS = ['/blog/rss.xml'] as const
+
 export function isLocaleRoutedPath(pathname: string): boolean {
   const path = pathname || '/'
   if ((NON_LOCALE_PATHS as readonly string[]).includes(path)) return false
@@ -293,7 +299,11 @@ export function localeProxyDecision(
   const { prefix, path } = parsePathLocale(pathname)
   if (prefix === DEFAULT_LOCALE) return { type: 'redirect', pathname: path }
   if (prefix) {
-    if (isLocaleRoutedPath(path) && hasLocaleRoute(prefix, path, env, sections)) {
+    // A file route (`/blog/rss.xml`) is live together with its section (`/blog`): dot paths are
+    // never "localizable" themselves (`isLocalizablePath`).
+    const isFile = (LOCALIZED_FILE_PATHS as readonly string[]).includes(path)
+    const routePath = isFile ? path.slice(0, path.lastIndexOf('/')) || '/' : path
+    if ((isFile || isLocaleRoutedPath(path)) && hasLocaleRoute(prefix, routePath, env, sections)) {
       return { type: 'pass' }
     }
     return { type: 'not-found', pathname: LOCALE_NOT_FOUND_PATH }

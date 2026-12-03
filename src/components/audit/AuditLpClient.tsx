@@ -6,7 +6,6 @@ import HeaderChipStrip from '@/components/HeaderChipStrip'
 import WhatsAppButton from '@/components/WhatsAppButton'
 import { SiteContentProvider, useSiteContent } from '@/components/SiteContentProvider'
 import StylizedSectionTitle from '@/components/StylizedSectionTitle'
-import AuditLpForm from '@/components/audit/AuditLpForm'
 import AuditLpPaidForm from '@/components/audit/AuditLpPaidForm'
 import type { SiteContent } from '@/lib/defaultContent'
 import type { AuditPageContent } from '@/lib/auditPage'
@@ -25,7 +24,7 @@ import { useSitePrefs } from '@/hooks/useSitePrefs'
 interface AuditLpClientProps {
   locale: AuditLpLocale
   /** Ads LP product — free form or Grow checkout for Pro / Diagnostic. */
-  product?: AuditLpProduct
+  product: AuditLpProduct
   content: SiteContent
   auditPageContent: AuditPageContent
 }
@@ -280,7 +279,7 @@ export function AuditLpFooter({ locale, theme }: { locale: string; theme: 'light
  */
 export default function AuditLpClient({
   locale: lockedLocale,
-  product = 'free',
+  product,
   content,
   auditPageContent,
 }: AuditLpClientProps) {
@@ -381,16 +380,12 @@ export default function AuditLpClient({
           </div>
 
           <div className="w-full min-w-0">
-            {product === 'pro' || product === 'diagnostic' ? (
-              <AuditLpPaidForm
-                locale={locale}
-                product={product}
-                theme={theme}
-                page={auditPageContent}
-              />
-            ) : (
-              <AuditLpForm locale={locale} theme={theme} page={auditPageContent} />
-            )}
+            <AuditLpPaidForm
+              locale={locale}
+              product={product}
+              theme={theme}
+              page={auditPageContent}
+            />
           </div>
 
           <div className="grid w-full grid-cols-1 items-stretch gap-4 sm:gap-5 lg:grid-cols-3 lg:gap-6">

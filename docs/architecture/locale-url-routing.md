@@ -171,8 +171,8 @@ src/app/(frontend)/[locale]/blog/...
 **Старые LP бесплатного аудита — выводятся ✅ решено 2026-11-29:**
 
 - `leak-{en,ru,he}` (калькулятор утечек) — **не нужен**, дублирует новый LP. **301 на проде** (2026-12-03, PR #502): любой путь → `https://ai-audit-{locale}.erythro.ai/` + исходный query, `noindex`; `/api/`, `/_next/` на leak-* оставлены для открытых старых страниц.
-- `audit-{en,ru,he}` (прежний бесплатный аудит) — **входит в новый LP** `ai-audit-{locale}`. **301 сделан** (2026-12-03, ветка `fix/audit-301-cleanup`, ещё не на проде), вместе с алиасом `audit-rus`; поведение как у leak-*.
-- Действие: оба хоста → **`301` на `ai-audit-{locale}`** той же локали с сохранением query (`utm_*`, `gclid`), чтобы не потерять Ads-трафик и атрибуцию. Убрать `free` и `calc` из `isIndexableAuditLpProduct`, из `AUDIT_LP_ALL_HOSTS`-логики индексации и из sitemap/`llms.txt`/`auditLpLanguageAlternates`. ✅ 2026-12-03: индексируется только `ai-audit-*`; в sitemap, `llms.txt`, `robots.txt` и на 180 страницах сайта старых хостов нет; `auditLpLanguageAlternates` остался только на страницах старых LP, до которых после 301 не доходят (мёртвый код — удалить отдельно по желанию).
+- `audit-{en,ru,he}` (прежний бесплатный аудит) — **входит в новый LP** `ai-audit-{locale}`. **301 на проде** (2026-12-03), вместе с алиасом `audit-rus`; поведение как у leak-*.
+- Действие: оба хоста → **`301` на `ai-audit-{locale}`** той же локали с сохранением query (`utm_*`, `gclid`), чтобы не потерять Ads-трафик и атрибуцию. Убрать `free` и `calc` из `isIndexableAuditLpProduct`, из `AUDIT_LP_ALL_HOSTS`-логики индексации и из sitemap/`llms.txt`/`auditLpLanguageAlternates`. ✅ 2026-12-03: индексируется только `ai-audit-*`; в sitemap, `llms.txt`, `robots.txt` и на 180 страницах сайта старых хостов нет; `auditLpLanguageAlternates` остался только на страницах старых LP, до которых после 301 не доходят (мёртвый код). ✅ 2026-12-03, ветка `chore/old-lp-cleanup-rss`: страницы и компоненты старых free/calc LP удалены, продукты LP — только `pro`/`diagnostic`, старые хосты — `RETIRED_LP_HOSTS` (301 + `/api`).
 - Proxy-редирект `/audit?utm_campaign=…` → вести сразу на `ai-audit-{locale}` (не на `audit-{locale}`).
 - Перед 301: проверить в Google Ads, какие Final URL ещё на `audit-*` / `leak-*`, и обновить их на `ai-audit-*` (301 — страховка, не замена правки кампаний). Проверено пользователем 2026-12-03: `audit-*` — в 3 старых Search-кампаниях (+1 удалённая тестовая), все кампании на паузе; Final URL поменять перед включением.
 - `audit-pro-*`, `audit-diag-*` — платные технические, остаются `noindex`; их судьба — вместе с доработкой хаба.
@@ -413,7 +413,7 @@ src/app/(frontend)/[locale]/blog/...
 - [x] `/blog`, `/blog/page/[page]`, `/blog/[slug]` × локали; пагинация по локали.
 - [x] Пост существует в локали только при наличии перевода (§3.7); `BlogIndexJsonLd`/`BlogPosting` с языком страницы.
 - [x] `relatedLinks` / Lexical-ссылки в теле → префикс по локали читателя (сейчас `localizeLeakLpHref` уже делает это для LP).
-- [ ] RSS по локалям (опционально) — не делали: `/blog/rss.xml` остаётся EN, ссылка на него только на EN-индексе.
+- [x] RSS по локалям (опционально) — 2026-12-03, ветка `chore/old-lp-cleanup-rss`: `/ru|he/blog/rss.xml` (`[locale]/blog/rss.xml`, только переведённые посты, сам проверяет флаг — пути с точкой минуют proxy); EN `/blog/rss.xml` без изменений; `alternate` RSS на индексе каждого языка.
 - [x] Hreflang + sitemap только для существующих переводов.
 
 **Риск:** средний.
