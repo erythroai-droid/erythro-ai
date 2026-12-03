@@ -123,6 +123,20 @@ describe('proxy locale routing — flag off (production today)', () => {
     expect(run('https://audit-pro-ru.erythro.ai/').rewritePath).toBe('/lp/audit/pro/ru')
   })
 
+  it('301s the retired audit-* free LP (and the audit-rus alias) to ai-audit-* with the query', () => {
+    setFlag(undefined)
+    const ads = run('https://audit-he.erythro.ai/?utm_source=google&utm_campaign=search_he&gclid=5')
+    expect(ads.status).toBe(301)
+    expect(ads.location).toBe(
+      'https://ai-audit-he.erythro.ai/?utm_source=google&utm_campaign=search_he&gclid=5',
+    )
+    expect(ads.robots).toBe('noindex, nofollow')
+    expect(run('https://audit-en.erythro.ai/terms').location).toBe('https://ai-audit-en.erythro.ai/')
+    expect(run('https://audit-rus.erythro.ai/').location).toBe('https://ai-audit-ru.erythro.ai/')
+    expect(run('https://audit-ru.erythro.ai/api/contact').status).toBe(200)
+    expect(run('https://audit-diag-he.erythro.ai/').rewritePath).toBe('/lp/audit/diagnostic/he')
+  })
+
   it('leaves LP hosts untouched', () => {
     setFlag(undefined)
     expect(run('https://ai-audit-he.erythro.ai/').rewritePath).toBe('/lp/audit/leak/he')

@@ -1909,7 +1909,7 @@ export interface Header {
          */
         description?: string | null;
         /**
-         * Parent link per locale, e.g. #services, #solutions, /contacts, https://audit-ru.erythro.ai. Switch EN/RU/HE in the admin locale bar — each language stores its own Href.
+         * Parent link per locale, e.g. #services, #solutions, /contacts, https://ai-audit-ru.erythro.ai. Switch EN/RU/HE in the admin locale bar — each language stores its own Href.
          */
         href: string;
         /**
@@ -1919,7 +1919,7 @@ export interface Header {
           | {
               label: string;
               /**
-               * Per-locale link, e.g. /audit, https://audit-ru.erythro.ai, https://diag-he.erythro.ai. Switch locale in the admin bar to edit EN/RU/HE separately (Audit technical vs commercial).
+               * Per-locale link, e.g. /audit, https://ai-audit-ru.erythro.ai, https://audit-diag-he.erythro.ai. Switch locale in the admin bar to edit EN/RU/HE separately (Audit technical vs commercial).
                */
               href: string;
               id?: string | null;
