@@ -226,6 +226,21 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-190 — Hero H1 carries another locale's words (layout reserve text)
+
+**Tags:** `seo`, `h1`, `hero`, `i18n`, `layout`
+**Seen:** 2026-12-03 — Googlebot audit: `<h1>` on `/`, `/he`, `/ru` read «МАСШТАБИРУЕМЫЕ СИСТЕМЫ ENGINEERING FUTURE» / «… הנדסת העתיד» / «… Проектируем будущее».
+
+**Symptom:** The homepage H1 text in the HTML (and in `textContent`) starts with a Russian phrase on every locale, before the real headline.
+
+**Cause:** `HeroSection` / `HeroMotionText` size the heading with an invisible `aria-hidden` slot span. Its text is `layoutReserveText` — the longest motion phrase across EN/RU/HE (always the Russian «МАСШТАБИРУЕМЫЕ СИСТЕМЫ»). `aria-hidden` + `visibility: hidden` hide it from screen readers and eyes, but the words are still DOM text inside `<h1>`, so crawlers read them.
+
+**Fix:** The slot span is empty and carries `data-reserve={text}`; the text is drawn by `before:content-[attr(data-reserve)]`. Same box size (pseudo-element is inline content of the block span), `slotRef` geometry for GSAP unchanged, but the H1 DOM text is only the visible headline.
+
+**Prevent:** Layout-reserve / measuring text inside a heading goes into CSS `content` (or outside the heading), never into DOM text nodes.
+
+---
+
 ## PIT-189 — Blog loader caches an empty list on a DB error (RSS / markdown / sitemap lose posts)
 
 **Tags:** `blog`, `cache`, `unstable_cache`, `supabase`, `build`
