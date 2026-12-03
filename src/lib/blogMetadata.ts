@@ -5,11 +5,9 @@
 import type { Metadata } from 'next'
 import type { BlogPost } from '@/lib/blogPosts'
 import { blogIndexHref, blogUi, tBlog } from '@/lib/blogPosts'
-import { blogIndexLiveLocales } from '@/lib/blogLocale'
+import { blogIndexLiveLocales, blogRssUrl } from '@/lib/blogLocale'
 import type { SiteLocale } from '@/lib/localePath'
 import { localePageMetadata } from '@/lib/localePageMetadata'
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://erythro.ai'
 
 /** Metadata of index page `page` in `locale`; `posts` = every published post. */
 export function blogIndexMetadata(
@@ -31,12 +29,12 @@ export function blogIndexMetadata(
   })
   return {
     ...meta,
-    // The RSS feed is EN-only (`/blog/rss.xml`, outside `[locale]`): advertise it on the EN index.
-    ...(page <= 1 && locale === 'en'
+    // Page 1 advertises the feed of its language (`/blog/rss.xml`, `/ru|he/blog/rss.xml`).
+    ...(page <= 1
       ? {
           alternates: {
             ...meta.alternates,
-            types: { 'application/rss+xml': `${SITE_URL}/blog/rss.xml` },
+            types: { 'application/rss+xml': blogRssUrl(locale) },
           },
         }
       : {}),

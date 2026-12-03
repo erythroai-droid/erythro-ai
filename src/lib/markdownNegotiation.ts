@@ -12,6 +12,7 @@ import {
   getOrderPlanBySlug,
 } from './cmsPages'
 import { getCachedPublishedBlogPosts, getBlogPostBySlug, blogBodyPlain } from './blogCms'
+import { blogRssUrl } from './blogLocale'
 import {
   blogIndexHref,
   blogUi,
@@ -461,7 +462,7 @@ async function generateBlogIndexMarkdown(
     ...[markdownLanguageVersions(indexPath, blogIndexLiveLocales(published, safePage))].filter(
       (line): line is string => Boolean(line),
     ),
-    `- **RSS:** ${SITE_URL}/blog/rss.xml`,
+    `- **RSS:** ${blogRssUrl(urlLocale)}`,
     `- **Organization:** ${SITE_URL}/#organization`,
   ]
   if (totalPages > 1) {

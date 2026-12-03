@@ -14,10 +14,19 @@ import type { BlogPost } from '@/lib/blogPosts'
 import { BLOG_PAGE_SIZE, blogIndexHref, blogPageCount } from '@/lib/blogPosts'
 import { lexicalHasContent, lexicalToPlain } from '@/lib/lexical'
 import { localizeLeakLpHref } from '@/lib/auditLp'
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type SiteLocale } from '@/lib/localePath'
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES, absoluteLocaleUrl, type SiteLocale } from '@/lib/localePath'
 import { liveLocalesForPath, routeHref } from '@/lib/localeRoutes'
 
 export const BLOG_SECTION = '/blog'
+
+/** Blog RSS: EN `/blog/rss.xml` (outside `[locale]`), RU/HE `/{locale}/blog/rss.xml` (`blogRss.ts`). */
+export const BLOG_RSS_PATH = '/blog/rss.xml'
+
+/** Absolute feed URL in `locale` (`https://erythro.ai/blog/rss.xml`, `…/ru/blog/rss.xml`). */
+export function blogRssUrl(locale: SiteLocale): string {
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL || 'https://erythro.ai').replace(/\/+$/, '')
+  return absoluteLocaleUrl(locale, BLOG_RSS_PATH, origin)
+}
 
 type PostCopy = Pick<BlogPost, 'title' | 'body'>
 

@@ -54,6 +54,7 @@ const {
   blogPostLiveLocales,
   blogPostLocales,
   blogPostsForLocale,
+  blogRssUrl,
   localizeBlogHref,
   mapLexicalLinks,
 } = await import('@/lib/blogLocale')
@@ -76,21 +77,27 @@ function setFlag(value: string | undefined) {
 afterEach(() => setFlag(prevBaked))
 
 describe('routing', () => {
-  it('flag on: index, pages and posts pass the proxy in RU/HE; RSS stays EN-only', () => {
+  it('flag on: index, pages, posts and the RSS feed pass the proxy in RU/HE', () => {
     setFlag('ru,he')
     for (const path of ['/blog', '/blog/page/2', '/blog/full-1']) {
       expect(liveLocalesForPath(path)).toEqual(['en', 'ru', 'he'])
       expect(localeProxyDecision(`/ru${path}`)).toEqual({ type: 'pass' })
       expect(localeProxyDecision(`/he${path}`)).toEqual({ type: 'pass' })
     }
-    expect(localeProxyDecision('/ru/blog/rss.xml').type).toBe('not-found')
+    expect(localeProxyDecision('/ru/blog/rss.xml')).toEqual({ type: 'pass' })
+    expect(localeProxyDecision('/he/blog/rss.xml')).toEqual({ type: 'pass' })
+    // EN feed lives outside [locale]: never rewritten to /en/…
     expect(localeProxyDecision('/blog/rss.xml')).toEqual({ type: 'pass' })
+    expect(blogRssUrl('en')).toBe('https://erythro.ai/blog/rss.xml')
+    expect(blogRssUrl('ru')).toBe('https://erythro.ai/ru/blog/rss.xml')
+    expect(blogRssUrl('he')).toBe('https://erythro.ai/he/blog/rss.xml')
     expect(localeSwitchTarget('/blog/full-1', 'he')).toBe('/he/blog/full-1')
   })
 
   it('flag off: still 404, EN only', () => {
     setFlag(undefined)
     expect(localeProxyDecision('/ru/blog').type).toBe('not-found')
+    expect(localeProxyDecision('/ru/blog/rss.xml').type).toBe('not-found')
     expect(liveLocalesForPath('/blog/full-1')).toEqual(['en'])
   })
 })
@@ -242,7 +249,9 @@ describe('index metadata', () => {
     const ru = blogIndexMetadata('ru', 1, POSTS)
     expect(ru.title).toBe('Блог | Erythro.ai')
     expect(ru.alternates).toMatchObject({ canonical: 'https://erythro.ai/ru/blog' })
-    expect(ru.alternates).not.toHaveProperty('types')
+    expect(ru.alternates).toMatchObject({
+      types: { 'application/rss+xml': 'https://erythro.ai/ru/blog/rss.xml' },
+    })
     const he2 = blogIndexMetadata('he', 2, POSTS)
     expect(he2.alternates).toEqual({
       canonical: 'https://erythro.ai/he/blog/page/2',

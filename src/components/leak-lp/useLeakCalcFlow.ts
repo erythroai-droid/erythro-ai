@@ -31,7 +31,7 @@ function startedAtFromReport(json: AuditReportPublicPayload): number {
 }
 
 /**
- * Funnel state for the premium leak LP. Same contract as `AuditCalcFlow`:
+ * Funnel state for the AI-audit landing (the old calculator flow it replaced is removed):
  * deep link `?report=&k=&rev=&clients=`, polling, dev `?preview=step2|waiting|ready|failed`.
  */
 export function useLeakCalcFlow() {
