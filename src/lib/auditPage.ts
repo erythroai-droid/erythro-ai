@@ -77,6 +77,15 @@ export const auditPage = {
     // Keep a single space after «AI» — CMS once left a double space when «בחינם» was removed.
     he: 'ביקורת אתר AI וכלי נראות AI',
   } satisfies Localized,
+  /**
+   * `<title>` only (H1 stays `title`). Hub + paid audits: SEO / GEO / AI-visibility intent,
+   * no «free» — free intent belongs to the `ai-audit-{locale}` LP (SEO audit 2026-12-03, п.3).
+   */
+  seoTitle: {
+    en: 'AI Website Audit: SEO, GEO & AI Visibility Check | Erythro.ai',
+    ru: 'AI-аудит сайта: SEO, GEO и видимость в ChatGPT | Erythro.ai',
+    he: 'ביקורת AI לאתר: בדיקת SEO, GEO ונראות ב-ChatGPT | Erythro.ai',
+  } satisfies Localized,
   metaDescription: {
     en: "Get an instant free AI website audit. Test mobile PageSpeed, conversion risks, UX friction, and your brand's AI visibility score across ChatGPT & Perplexity.",
     ru: 'Мгновенный бесплатный AI-аудит сайта: PageSpeed mobile, риски конверсии, UX и AI Visibility в ChatGPT и Perplexity. Оценка 0–100 и топ-3 риска.',
@@ -532,6 +541,7 @@ export const auditPage = {
 export type AuditPageContent = {
   slug: string
   title: Localized
+  seoTitle: Localized
   metaDescription: Localized
   tabs: { audit: Localized; how: Localized; pricing: Localized }
   form: {

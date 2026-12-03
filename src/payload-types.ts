@@ -2469,9 +2469,13 @@ export interface LegalAccessibility {
 export interface AuditPage {
   id: number;
   /**
-   * Page <title> and H1
+   * H1 on the page. Also the <title> when SEO title is empty.
    */
   title: string;
+  /**
+   * Browser / Google <title>, as is (include "| Erythro.ai", ~60 chars). Empty → H1 + " | Erythro.ai".
+   */
+  seoTitle?: string | null;
   /**
    * SEO meta description (~155 chars)
    */
@@ -3016,6 +3020,7 @@ export interface LegalAccessibilitySelect<T extends boolean = true> {
  */
 export interface AuditPageSelect<T extends boolean = true> {
   title?: T;
+  seoTitle?: T;
   metaDescription?: T;
   tabs?:
     | T

@@ -158,6 +158,7 @@ async function loadAuditPage(): Promise<AuditPageContent> {
     ...fallback,
 
     title: pickAll(raw.title as RawLocalized, fallback.title),
+    seoTitle: pickAll(raw.seoTitle as RawLocalized, fallback.seoTitle),
     metaDescription: pickAll(raw.metaDescription as RawLocalized, fallback.metaDescription),
 
     tabs: {
@@ -253,11 +254,11 @@ export async function fetchAuditPage(): Promise<AuditPageContent> {
  * Cached variant of {@link fetchAuditPage}.
  * Shares the site-content cache tag so Payload admin saves invalidate automatically.
  * Only real CMS reads are cached; on a DB error the static page is served for this request only
- * (PIT-189). v12: drops any static page cached by v11.
+ * (PIT-189). v12: drops any static page cached by v11. v13: adds `seoTitle`.
  */
 export async function getCachedAuditPage(): Promise<AuditPageContent> {
   try {
-    return await unstable_cache(() => loadAuditPage(), ['audit-page-v12-no-fallback-cache'], {
+    return await unstable_cache(() => loadAuditPage(), ['audit-page-v13-seo-title'], {
       tags: [SITE_CONTENT_TAG],
     })()
   } catch (err) {
