@@ -261,7 +261,7 @@ export function isIndexableAuditLpProduct(
   product: AuditLpProduct | 'leak' | null | undefined,
 ): boolean {
   // Only the AI-audit landing (ai-audit-*). Old free (audit-*) and calc (leak-*) LPs are
-  // retired for now (2026-11-29) — noindex, nofollow until they 301 to ai-audit-*.
+  // retired (2026-11-29): their hosts 301 to ai-audit-* in proxy (2026-12-03); /api stays noindex.
   return product === 'leak'
 }
 

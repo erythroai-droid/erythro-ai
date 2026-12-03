@@ -56,12 +56,13 @@ export function proxy(request: NextRequest) {
   const auditLp = auditLpTargetFromHost(host)
   const leakLpLocale = auditLp ? null : leakLpLocaleFromHost(host)
 
-  // Retired revenue-leak calculator: leak-{locale}.erythro.ai → 301 to the AI-audit landing
-  // ai-audit-{locale}.erythro.ai/, query kept (ads tags, ?report=&k=&rev=&clients= from old
-  // emails — the landing opens the same report). /api and /_next stay so an open old page can
-  // still finish its request. Plan docs/architecture/locale-url-routing.md §3.8.
+  // Retired free LPs → 301 to the AI-audit landing ai-audit-{locale}.erythro.ai/, query kept:
+  // leak-{locale} (revenue-leak calculator; ?report=&k=&rev=&clients= from old emails — the
+  // landing opens the same report) and audit-{locale} / audit-rus (old free audit; ads tags).
+  // /api and /_next stay so an open old page can still finish its request.
+  // Plan docs/architecture/locale-url-routing.md §3.8.
   if (
-    auditLp?.product === 'calc' &&
+    (auditLp?.product === 'calc' || auditLp?.product === 'free') &&
     !pathname.startsWith('/api/') &&
     !pathname.startsWith('/_next/')
   ) {
@@ -98,7 +99,7 @@ export function proxy(request: NextRequest) {
       response = NextResponse.redirect(location, 308)
     }
 
-    // Indexable: only the AI-audit landing (ai-audit-*). Old free (audit-*), calc (leak-*, API only),
+    // Indexable: only the AI-audit landing (ai-audit-*). Old free (audit-*) and calc (leak-*) — API only;
     // pro / diagnostic — noindex. Redirects off these hosts always noindex.
     const product = auditLp?.product ?? (leakLpLocale ? 'leak' : null)
     const indexablePage =
