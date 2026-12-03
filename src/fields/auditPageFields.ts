@@ -16,7 +16,17 @@ export const auditPageFields: Field[] = [
       {
         label: 'Meta',
         fields: [
-          locText('title', { required: true, admin: { description: 'Page <title> and H1' } }),
+          locText('title', {
+            required: true,
+            admin: { description: 'H1 on the page. Also the <title> when SEO title is empty.' },
+          }),
+          locText('seoTitle', {
+            label: 'SEO title',
+            admin: {
+              description:
+                'Browser / Google <title>, as is (include "| Erythro.ai", ~60 chars). Empty → H1 + " | Erythro.ai".',
+            },
+          }),
           locTextarea('metaDescription', { admin: { description: 'SEO meta description (~155 chars)' } }),
           {
             name: 'tabs',

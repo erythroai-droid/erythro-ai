@@ -29,7 +29,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return localePageMetadata({
     path: PATH,
     locale,
-    title: `${tAudit(page.title, locale)} | Erythro.ai`,
+    // SEO title is separate from the H1 (`title`); empty → H1 + brand.
+    title: tAudit(page.seoTitle, locale) || `${tAudit(page.title, locale)} | Erythro.ai`,
     description: tAudit(page.metaDescription, locale),
     // Child openGraph replaces layout OG — must include images (PIT-079).
     ogImage: ogImageForPlan('audit-free'),

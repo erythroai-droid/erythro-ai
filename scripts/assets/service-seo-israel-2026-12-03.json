@@ -1,0 +1,58 @@
+{
+ "ai-automation": {
+  "en": [
+   "AI Automation Agency Israel: AI Agents & Chatbots | Erythro.ai",
+   "AI agents, RAG chatbots and voice assistants for businesses in Israel. We automate sales, support and back-office work with n8n and LangChain."
+  ],
+  "ru": [
+   "AI-автоматизация бизнеса и ИИ-агенты в Израиле | Erythro.ai",
+   "ИИ-агенты, чат-боты с RAG и голосовые ассистенты для бизнеса в Израиле. Автоматизируем продажи, поддержку и рутину на n8n и LangChain."
+  ],
+  "he": [
+   "סוכנות אוטומציה עסקית וסוכני AI לעסקים | Erythro.ai",
+   "סוכני AI, צ'אטבוטים מבוססי RAG ועוזרים קוליים לעסקים בישראל. אוטומציה למכירות, לשירות ולעבודה השוטפת עם n8n ו-LangChain."
+  ]
+ },
+ "development": {
+  "en": [
+   "Web Development Agency in Israel: Next.js | Erythro.ai",
+   "Websites and web apps for businesses in Israel: fast Next.js front-ends, Java Spring Boot back-ends, GSAP motion, RTL and multilingual SEO built in."
+  ],
+  "ru": [
+   "Создание сайтов в Израиле на Next.js | Erythro.ai",
+   "Сайты и веб-приложения для бизнеса в Израиле: быстрый Next.js, бэкенд на Java Spring Boot, анимация GSAP, RTL и мультиязычное SEO с первого дня."
+  ],
+  "he": [
+   "בניית אתרים לעסקים ופיתוח Next.js בישראל | Erythro.ai",
+   "בניית אתרים ואפליקציות ווב לעסקים בישראל: Next.js מהיר, צד-שרת ב-Java Spring Boot, אנימציות GSAP, תמיכה מלאה ב-RTL ו-SEO רב-לשוני."
+  ]
+ },
+ "design-branding": {
+  "en": [
+   "Web Design & Branding Agency in Israel: UI/UX | Erythro.ai",
+   "Web design, UI/UX and brand identity for businesses in Israel: conversion-focused websites, Figma interfaces, logos, print and motion graphics."
+  ],
+  "ru": [
+   "Веб-дизайн и брендинг в Израиле: UI/UX | Erythro.ai",
+   "Дизайн сайтов, UI/UX и фирменный стиль для бизнеса в Израиле: продающие сайты, интерфейсы в Figma с RTL, логотип, полиграфия и моушн-графика."
+  ],
+  "he": [
+   "סטודיו לעיצוב אתרים, UI/UX ומיתוג לעסקים | Erythro.ai",
+   "עיצוב אתרים, UI/UX וזהות מותגית לעסקים בישראל: אתרים שממירים, ממשקים ב-Figma, לוגו, חומרי דפוס וגרפיקה בתנועה."
+  ]
+ },
+ "enterprise-engineering": {
+  "en": [
+   "Custom Software & High-Load Back-end in Israel | Erythro.ai",
+   "Custom business systems in Israel: Java Spring Boot back-ends, Next.js with Payload CMS, secure OAuth/JWT, integrations and n8n AI automation."
+  ],
+  "ru": [
+   "Корпоративные системы и бэкенд в Израиле | Erythro.ai",
+   "Корпоративные системы под задачи бизнеса в Израиле: бэкенд на Java Spring Boot, Next.js с Payload CMS, защита OAuth/JWT, интеграции и AI на n8n."
+  ],
+  "he": [
+   "פיתוח מערכות ארגוניות ו-Backend בישראל | Erythro.ai",
+   "פיתוח מערכות מותאמות לעסקים בישראל: צד-שרת ב-Java Spring Boot, Next.js עם Payload CMS, אבטחת OAuth/JWT, אינטגרציות ואוטומציית AI עם n8n."
+  ]
+ }
+}

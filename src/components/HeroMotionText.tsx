@@ -3466,14 +3466,14 @@ export default function HeroMotionText({
         ref={rootRef}
         className={`relative inline-flex min-w-0 w-full max-w-full items-center justify-center overflow-visible lg:w-auto ${className}`}
       >
-        {/* Layout slot — measures normal size/position for the bounce target */}
+        {/* Layout slot — measures normal size/position for the bounce target.
+            Text comes from ::before so the H1 holds no other-locale words (PIT-190). */}
         <span
           ref={slotRef}
           aria-hidden
-          className="invisible block w-full max-w-full whitespace-normal py-[0.12em] text-center lg:w-auto lg:max-w-[min(100%,calc(100%-2rem))] lg:whitespace-nowrap"
-        >
-          {slotPhrase}
-        </span>
+          data-reserve={slotPhrase}
+          className="invisible block w-full max-w-full whitespace-normal py-[0.12em] text-center before:content-[attr(data-reserve)] lg:w-auto lg:max-w-[min(100%,calc(100%-2rem))] lg:whitespace-nowrap"
+        />
 
         <span
           ref={inlineRef}
