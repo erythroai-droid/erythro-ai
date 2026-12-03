@@ -110,9 +110,9 @@ export const blogUi = {
     he: 'עודכן',
   } satisfies LocaleMap,
   metaTitle: {
-    en: 'Blog | Erythro.ai',
-    ru: 'Блог | Erythro.ai',
-    he: 'בלוג | Erythro.ai',
+    en: 'Blog: GEO, AI Visibility & Web Development | Erythro.ai',
+    ru: 'Блог: GEO, видимость в AI и создание сайтов | Erythro.ai',
+    he: 'בלוג: GEO, נראות ב-AI ובניית אתרים | Erythro.ai',
   } satisfies LocaleMap,
   metaDescription: {
     en: 'GEO, AI visibility, CRO, and engineering articles from Erythro.ai — structured for search engines and AI citation.',

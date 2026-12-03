@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import BlogPostClient from './BlogPostClient'
 import { BlogPostJsonLd } from '@/components/blog/BlogPostJsonLd'
 import FaqJsonLd from '@/components/FaqJsonLd'
+import { faqItemsFromBlogBody } from '@/lib/blogBodyFaq'
 import { getCachedSiteContent } from '@/lib/getSiteContent'
 import {
   getAllPublishedBlogSlugs,
@@ -115,13 +116,15 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const content = await getCachedSiteContent()
   const liveLocales = blogPostLiveLocales(post)
   const pageUrl = absoluteLocaleUrl(locale, `${BLOG_SECTION}/${post.slug}`, SITE_URL)
+  // CMS `faq` field first; otherwise the «FAQ» section written in the body (same language as the page).
+  const faqItems = post.faq?.items?.length
+    ? post.faq.items
+    : faqItemsFromBlogBody(post.body?.[locale] ?? post.body?.en, locale)
 
   return (
     <>
       <BlogPostJsonLd post={post} locale={locale} urlLocale={locale} liveLocales={liveLocales} />
-      {post.faq?.items?.length ? (
-        <FaqJsonLd items={post.faq.items} locale={locale} id={`${pageUrl}#faq`} />
-      ) : null}
+      {faqItems.length ? <FaqJsonLd items={faqItems} locale={locale} id={`${pageUrl}#faq`} /> : null}
       {locale === 'en' ? (
         <BlogPostClient initialLocale="en" content={content} post={post} clientHydratePrefs />
       ) : (

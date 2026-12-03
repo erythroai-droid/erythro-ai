@@ -11,6 +11,12 @@ export const contactsPage = {
     ru: 'Контакты',
     he: 'יצירת קשר',
   } satisfies Localized,
+  /** `<title>` only (the H1 is `title`). */
+  seoTitle: {
+    en: 'Contact Erythro.ai — Web & AI Agency in Eilat, Israel',
+    ru: 'Контакты Erythro.ai — сайты и AI-автоматизация, Эйлат',
+    he: 'יצירת קשר עם Erythro.ai — אתרים ואוטומציית AI באילת',
+  } satisfies Localized,
   intro: {
     en: 'Tell us about your project — or just say hello. We reply within one business day.',
     ru: 'Расскажите о проекте — или просто напишите. Ответим в течение одного рабочего дня.',
