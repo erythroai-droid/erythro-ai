@@ -62,7 +62,7 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
       ru: 'Последнее обновление',
       he: 'עודכן לאחרונה',
     },
-    updatedAt: '2026-11-25',
+    updatedAt: '2026-12-04',
     intro: {
       en: 'This Privacy Policy explains how Erythro.ai (“we”, “us”) processes personal information when you visit erythro.ai, contact us, or use our services. We process data in accordance with the Israeli Privacy Protection Law, 5741-1981 (including Amendment 13), the Privacy Protection Regulations (Data Security), 5777-2017, and other applicable rules.',
       ru: 'Настоящая Политика конфиденциальности объясняет, как Erythro.ai («мы») обрабатывает персональные данные при посещении сайта erythro.ai, обращении к нам или использовании наших услуг. Мы обрабатываем данные в соответствии с Законом Израиля о защите частной жизни 5741-1981 (включая Поправку 13), Правилами защиты частной жизни (информационная безопасность) 5777-2017 и иными применимыми нормами.',
@@ -154,13 +154,13 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
         },
         paragraphs: {
           en: [
-            'Necessary cookies support basic site functions such as language preference (en/ru/he), accessibility settings, theme, and storing your cookie consent choice. The Google tag and Meta Pixel base code are present site-wide with consent denied / revoked by default. Measurement cookies for Google Analytics / Google Ads, Meta Pixel, and Vercel Web Analytics activate only after you press Accept. If you Decline, non-essential measurement cookies should not be set; necessary cookies may still be set. You can reopen cookie settings from the site footer at any time.',
+            'Necessary cookies support basic site functions such as language preference (en/ru/he), accessibility settings, theme, and storing your cookie consent choice. The Google tag and Meta Pixel base code are present site-wide with consent denied / revoked by default. The LinkedIn Insight Tag is not loaded at all until you accept. Measurement cookies for Google Analytics / Google Ads, Meta Pixel, LinkedIn Insight Tag, and Vercel Web Analytics activate only after you press Accept. If you Decline, non-essential measurement cookies should not be set; necessary cookies may still be set. You can reopen cookie settings from the site footer at any time.',
           ],
           ru: [
-            'Обязательные cookie обеспечивают базовую работу сайта: язык (en/ru/he), настройки доступности, тему и сохранение выбора согласия на cookie. Google-тег и базовый код Meta Pixel присутствуют на сайте с согласием по умолчанию denied / revoke. Измерительные cookie Google Analytics / Google Ads, Meta Pixel и Vercel Web Analytics включаются только после «Accept». При отказе необязательные измерительные cookie не должны устанавливаться; обязательные cookie могут сохраняться. Настройки cookie можно снова открыть из футера сайта.',
+            'Обязательные cookie обеспечивают базовую работу сайта: язык (en/ru/he), настройки доступности, тему и сохранение выбора согласия на cookie. Google-тег и базовый код Meta Pixel присутствуют на сайте с согласием по умолчанию denied / revoke. LinkedIn Insight Tag до согласия не загружается вовсе. Измерительные cookie Google Analytics / Google Ads, Meta Pixel, LinkedIn Insight Tag и Vercel Web Analytics включаются только после «Accept». При отказе необязательные измерительные cookie не должны устанавливаться; обязательные cookie могут сохраняться. Настройки cookie можно снова открыть из футера сайта.',
           ],
           he: [
-            'Cookie חיוניים תומכים בתפקוד בסיסי של האתר: העדפת שפה (en/ru/he), הגדרות נגישות, ערכת נושא ושמירת בחירת ההסכמה ל־Cookie. תג Google וקוד הבסיס של Meta Pixel קיימים באתר עם הסכמה חסומה / revoked כברירת מחדל. Cookie למדידה של Google Analytics / Google Ads, Meta Pixel ו־Vercel Web Analytics מופעלים רק לאחר Accept. אם תבחרו Decline, Cookie מדידה שאינם חיוניים לא אמורים להישמר; Cookie חיוניים עשויים להישמר. ניתן לפתוח מחדש את הגדרות ה־Cookie מכותרת התחתונה של האתר בכל עת.',
+            'Cookie חיוניים תומכים בתפקוד בסיסי של האתר: העדפת שפה (en/ru/he), הגדרות נגישות, ערכת נושא ושמירת בחירת ההסכמה ל־Cookie. תג Google וקוד הבסיס של Meta Pixel קיימים באתר עם הסכמה חסומה / revoked כברירת מחדל. LinkedIn Insight Tag אינו נטען כלל לפני האישור. Cookie למדידה של Google Analytics / Google Ads, Meta Pixel, LinkedIn Insight Tag ו־Vercel Web Analytics מופעלים רק לאחר Accept. אם תבחרו Decline, Cookie מדידה שאינם חיוניים לא אמורים להישמר; Cookie חיוניים עשויים להישמר. ניתן לפתוח מחדש את הגדרות ה־Cookie מכותרת התחתונה של האתר בכל עת.',
           ],
         },
       },
@@ -190,6 +190,7 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
             'n8n — workflow automation that may receive inquiry data to notify our team.',
             'Google LLC — Google Analytics and Google Ads measurement, only after you accept analytics cookies.',
             'Meta Platforms, Inc. — Meta Pixel for ad measurement and conversion tracking (Lead on free-audit submit), only after you accept analytics cookies.',
+            'LinkedIn Ireland Unlimited Company — LinkedIn Insight Tag for ad measurement and conversion tracking (free-audit submit, WhatsApp click), loaded only after you accept analytics cookies.',
           ],
           ru: [
             'Vercel Inc. — хостинг сайта, CDN, serverless-функции и Vercel Web Analytics (только после согласия на аналитические cookie).',
@@ -199,6 +200,7 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
             'n8n — автоматизация процессов, которая может получать данные обращений для уведомления команды.',
             'Google LLC — Google Analytics и измерение Google Ads только после согласия на аналитические cookie.',
             'Meta Platforms, Inc. — Meta Pixel для измерения рекламы и конверсий (Lead при отправке бесплатного аудита), только после согласия на аналитические cookie.',
+            'LinkedIn Ireland Unlimited Company — LinkedIn Insight Tag для измерения рекламы и конверсий (отправка бесплатного аудита, клик в WhatsApp), загружается только после согласия на аналитические cookie.',
           ],
           he: [
             'Vercel Inc. — אחסון האתר, CDN, פונקציות serverless ו־Vercel Web Analytics (רק לאחר אישור Cookie אנליטיים).',
@@ -208,6 +210,7 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
             'n8n — אוטומציה של תהליכים שעשויה לקבל נתוני פנייה כדי לעדכן את הצוות.',
             'Google LLC — Google Analytics ומדידת Google Ads, רק לאחר אישור Cookie אנליטיים.',
             'Meta Platforms, Inc. — Meta Pixel למדידת פרסום ומעקב המרות (Lead בשליחת ביקורת חינם), רק לאחר אישור Cookie אנליטיים.',
+            'LinkedIn Ireland Unlimited Company — LinkedIn Insight Tag למדידת פרסום ומעקב המרות (שליחת ביקורת חינם, לחיצה על WhatsApp), נטען רק לאחר אישור Cookie אנליטיים.',
           ],
         },
       },
@@ -220,19 +223,19 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
         paragraphs: {
           en: [
             'Processing and storage of contact and related operational data are carried out in line with the Basic security level (רמה בסיסית) under the Privacy Protection Regulations (Data Security), 5777-2017, for a database of ordinary contact details with a limited number of authorised accessors.',
-            'Contact-form submissions are retained for up to 24 months from receipt, or until you request deletion / withdraw consent where applicable, unless a longer period is required for legal, accounting, or dispute-resolution purposes. Analytics data follows the retention configured in Google Analytics and Vercel Web Analytics. Necessary cookies expire according to their functional purpose (for example, language and consent preferences).',
+            'Contact-form submissions are retained for up to 24 months from receipt, or until you request deletion / withdraw consent where applicable, unless a longer period is required for legal, accounting, or dispute-resolution purposes. Analytics and ad-measurement data follow the retention set by Google, Meta, LinkedIn, and Vercel Web Analytics. Necessary cookies expire according to their functional purpose (for example, language and consent preferences).',
             'The AI chat consultant stores the wording of general questions without a name or email, so the team can see what visitors ask. A short visitor code groups questions from the same connection; it is not an account. If you ask us to prepare a project brief or to escalate a technical question, we confirm your email with a one-time code and — for a brief — also ask for a phone number; the full chat transcript is then stored as well. Question notes and transcripts are kept for up to 12 months. You are told this in the chat before contact details are requested, and you may ask us to delete them earlier.',
             'We apply technical and organisational measures appropriate to the risk, including HTTPS in transit and provider-side encryption at rest where available. No method of transmission or storage is completely secure.',
           ],
           ru: [
             'Обработка и хранение контактных и связанных операционных данных осуществляются в соответствии с Базовым уровнем безопасности (רמה בסיסית / Basic Level) Правил защиты частной жизни (информационная безопасность) 5777-2017 — для базы обычных контактных данных с ограниченным кругом лиц, имеющих доступ.',
-            'Заявки из контактных форм хранятся до 24 месяцев с момента получения либо до вашего запроса на удаление / отзыва согласия (где применимо), если более длительный срок не требуется для юридических, бухгалтерских целей или разрешения споров. Данные аналитики хранятся согласно настройкам Google Analytics и Vercel Web Analytics. Срок жизни обязательных cookie определяется их функцией (например, язык и выбор согласия).',
+            'Заявки из контактных форм хранятся до 24 месяцев с момента получения либо до вашего запроса на удаление / отзыва согласия (где применимо), если более длительный срок не требуется для юридических, бухгалтерских целей или разрешения споров. Данные аналитики и измерения рекламы хранятся по правилам Google, Meta, LinkedIn и Vercel Web Analytics. Срок жизни обязательных cookie определяется их функцией (например, язык и выбор согласия).',
             'ИИ-консультант сохраняет формулировки общих вопросов без имени и email, чтобы команда видела, о чём спрашивают. Короткий код посетителя объединяет вопросы с одного подключения и не является аккаунтом. Если вы просите составить ТЗ на проект или передать технический вопрос специалисту, мы подтверждаем ваш email одноразовым кодом, а для ТЗ дополнительно запрашиваем телефон; после этого сохраняется и полная переписка. Записи вопросов и переписка хранятся до 12 месяцев. Об этом сообщается в чате до запроса контактов, и вы можете попросить удалить их раньше.',
             'Мы применяем технические и организационные меры, соразмерные риску, включая HTTPS при передаче и шифрование хранилища на стороне провайдера, где оно доступно. Ни один способ передачи или хранения не является полностью безопасным.',
           ],
           he: [
             'עיבוד ושמירה של מידע ליצירת קשר ומידע תפעולי קשור מתבצעים בהתאם לרמה הבסיסית (Basic Level) שבתקנות הגנת הפרטיות (אבטחת מידע), התשע״ז-2017, למאגר של פרטי קשר רגילים עם מספר מוגבל של בעלי הרשאה.',
-            'פניות מטפסי יצירת קשר נשמרות עד 24 חודשים ממועד הקבלה, או עד לבקשת מחיקה / ביטול הסכמה ככל שרלוונטי, אלא אם נדרשת תקופה ארוכה יותר לצרכים משפטיים, חשבונאיים או ליישוב מחלוקות. נתוני אנליטיקה נשמרים לפי הגדרות Google Analytics ו־Vercel Web Analytics. Cookie חיוניים פוקעים בהתאם לייעודם (למשל שפה והעדפת הסכמה).',
+            'פניות מטפסי יצירת קשר נשמרות עד 24 חודשים ממועד הקבלה, או עד לבקשת מחיקה / ביטול הסכמה ככל שרלוונטי, אלא אם נדרשת תקופה ארוכה יותר לצרכים משפטיים, חשבונאיים או ליישוב מחלוקות. נתוני אנליטיקה ומדידת פרסום נשמרים לפי הכללים של Google, Meta, LinkedIn ו־Vercel Web Analytics. Cookie חיוניים פוקעים בהתאם לייעודם (למשל שפה והעדפת הסכמה).',
             'עוזר ה-AI שומר את ניסוח השאלות הכלליות בלי שם ובלי אימייל, כדי שהצוות יראה על מה שואלים. קוד מבקר קצר מקבץ שאלות מאותו חיבור ואינו חשבון. אם תבקשו לבנות מסמך אפיון לפרויקט או להעביר שאלה טכנית למומחה, נאמת את כתובת האימייל בקוד חד-פעמי, ולצורך אפיון נבקש גם מספר טלפון; לאחר מכן נשמרת גם השיחה המלאה. רישומי שאלות והשיחה נשמרים עד 12 חודשים. הדבר נמסר בצ׳אט לפני בקשת פרטי הקשר, ואפשר לבקש למחוק אותם מוקדם יותר.',
             'אנו מיישמים אמצעים טכניים וארגוניים התואמים את הסיכון, לרבות HTTPS בתעבורה והצפנה במנוחה אצל הספק ככל שזמינה. אין שיטת העברה או אחסון בטוחה לחלוטין.',
           ],

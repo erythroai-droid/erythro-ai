@@ -361,9 +361,9 @@ export const auditCalcCopy = {
       he: 'ביקורת אתר AI בחינם',
     } satisfies Localized,
     step1Sub: {
-      en: 'Enter your website and email: get a 230+ check audit (CRO, speed, AI search) & revenue loss estimate.',
-      ru: 'Укажите сайт и email: получите аудит по 230+ параметрам (CRO, скорость, AI) и расчёт потерь.',
-      he: 'הזינו כתובת אתר ומייל: קבלו דוח של 230+ בדיקות (המרות, מהירות, AI) וחישוב הפסדים.',
+      en: 'Enter your website and email: get a 60+ check audit (CRO, speed, AI search) & revenue loss estimate.',
+      ru: 'Укажите сайт и email: получите аудит по 60+ параметрам (CRO, скорость, AI) и расчёт потерь.',
+      he: 'הזינו כתובת אתר ומייל: קבלו דוח של 60+ בדיקות (המרות, מהירות, AI) וחישוב הפסדים.',
     } satisfies Localized,
     submit: {
       en: 'Run Free AI Audit →',
@@ -617,9 +617,9 @@ export const auditCalcCopy = {
     he: 'ביקורת עומק Pro כלולה',
   } satisfies Localized,
   offerBody: {
-    en: 'Pro audit, 230+ checks, goes with the fix sprint at no extra charge.',
-    ru: 'Аудит Pro на 230+ проверок идёт в составе спринта без доплаты.',
-    he: 'ביקורת Pro עם 230+ בדיקות כלולה בספרינט התיקונים ללא תוספת.',
+    en: 'Pro audit, 60+ checks, goes with the fix sprint at no extra charge.',
+    ru: 'Аудит Pro на 60+ проверок идёт в составе спринта без доплаты.',
+    he: 'ביקורת Pro עם 60+ בדיקות כלולה בספרינט התיקונים ללא תוספת.',
   } satisfies Localized,
   offerOldPrice: '₪490',
   offerNewPrice: '₪0',
@@ -635,9 +635,15 @@ export const auditCalcCopy = {
     he: 'תהיה זמינה ברגע שהתוכנית תהיה מוכנה.',
   } satisfies Localized,
   waNote: {
-    en: 'Text chat only, no calls.',
-    ru: 'Только переписка, без созвонов.',
-    he: 'רק הודעות, בלי שיחות.',
+    en: 'An engineer replies within 2 hours. Text chat only, no calls.',
+    ru: 'Инженер отвечает в течение 2 часов. Только переписка, без созвонов.',
+    he: 'מהנדס עונה תוך שעתיים. רק הודעות, בלי שיחות.',
+  } satisfies Localized,
+  // Under the first WhatsApp CTA of the result. Reply time confirmed by the owner (2026-12-04): 24/7, within ~2 hours.
+  waReplyNote: {
+    en: 'An engineer replies on WhatsApp within 2 hours.',
+    ru: 'Инженер отвечает в WhatsApp в течение 2 часов.',
+    he: 'מהנדס עונה בוואטסאפ תוך שעתיים.',
   } satisfies Localized,
   waMessageWithLoss: {
     en: 'Hello! The audit for {domain} identified key funnel barriers and up to {percent}% inquiry loss. How can we eliminate them?',
@@ -673,9 +679,9 @@ export const auditCalcCopy = {
     he: 'במשפך ההמרה של האתר',
   } satisfies Localized,
   step4SubPrefix: {
-    en: 'Chromium Audit Lab tested the website across 230+ parameters, probing user journeys and ',
-    ru: 'Лаборатория Chromium проверила сайт по 230+ параметрам, протестировала путь клиента и ',
-    he: 'מעבדת Chromium בדקה את האתר בלמעלה מ-230 פרמטרים, בחנה את מסלול המשתמש ו-',
+    en: 'Chromium Audit Lab tested the website across 60+ parameters, probing user journeys and ',
+    ru: 'Лаборатория Chromium проверила сайт по 60+ параметрам, протестировала путь клиента и ',
+    he: 'מעבדת Chromium בדקה את האתר בלמעלה מ-60 פרמטרים, בחנה את מסלול המשתמש ו-',
   } satisfies Localized,
   step4SubHighlight: {
     en: 'identifying critical bottlenecks',
@@ -688,9 +694,9 @@ export const auditCalcCopy = {
     he: 'אותרו הכשלים המרכזיים במשפך ההמרה',
   } satisfies Localized,
   step4Subtitle: {
-    en: 'Chromium Audit Lab tested the website across 230+ parameters. Critical barriers were found causing a loss of up to {percent}% of potential customer inquiries. Below is the 5-area diagnosis and remediation plan.',
-    ru: 'Лаборатория Chromium протестировала сайт по 230+ параметрам. Обнаружены критические барьеры, из-за которых теряется до {percent}% потенциальных обращений. Ниже — детальный разбор уязвимостей и план их устранения.',
-    he: 'מעבדת Chromium בדקה את האתר בלמעלה מ-230 פרמטרים. אותרו כשלים קריטיים הגורמים לאובדן של עד {percent}% מהפניות הפוטנציאליות. להלן ניתוח נקודות התורפה ותוכנית תיקון הנדסית.',
+    en: 'Chromium Audit Lab tested the website across 60+ parameters. Critical barriers were found causing a loss of up to {percent}% of potential customer inquiries. Below is the 5-area diagnosis and remediation plan.',
+    ru: 'Лаборатория Chromium протестировала сайт по 60+ параметрам. Обнаружены критические барьеры, из-за которых теряется до {percent}% потенциальных обращений. Ниже — детальный разбор уязвимостей и план их устранения.',
+    he: 'מעבדת Chromium בדקה את האתר בלמעלה מ-60 פרמטרים. אותרו כשלים קריטיים הגורמים לאובדן של עד {percent}% מהפניות הפוטנציאליות. להלן ניתוח נקודות התורפה ותוכנית תיקון הנדסית.',
   } satisfies Localized,
   step4OverallScore: {
     en: 'Overall Health Score',
@@ -758,9 +764,9 @@ export const auditCalcCopy = {
     he: 'ספרינט תיקון כשלים',
   } satisfies Localized,
   step3TestsBadge: {
-    en: '230+ funnel tests',
-    ru: '230+ тестов воронки',
-    he: '230+ בדיקות משפך',
+    en: '60+ funnel tests',
+    ru: '60+ тестов воронки',
+    he: '60+ בדיקות משפך',
   } satisfies Localized,
   step4HealthLabel: {
     green: { en: 'Optimal condition', ru: 'В норме', he: 'מצב תקין' },
@@ -803,9 +809,9 @@ export const auditCalcCopy = {
     he: 'בדיקות שבוצעו',
   } satisfies Localized,
   step4TestsMetricVal: {
-    en: '230+ checks',
-    ru: '230+ проверок воронки',
-    he: '230+ בדיקות משפך',
+    en: '60+ checks',
+    ru: '60+ проверок воронки',
+    he: '60+ בדיקות משפך',
   } satisfies Localized,
   step4TestsMetricSub: {
     en: 'mobile, desktop, SEO & AI',
@@ -893,9 +899,9 @@ export const auditCalcCopy = {
     he: 'פתרון הנדסי',
   } satisfies Localized,
   step4FullChecklistTitle: {
-    en: 'Full Audit Checklist (230+ Parameters)',
-    ru: 'Полный чеклист аудита (230+ тестов)',
-    he: 'צ׳ק-ליסט בדיקה מלא (230+ פרמטרים)',
+    en: 'Full Audit Checklist (60+ Parameters)',
+    ru: 'Полный чеклист аудита (60+ тестов)',
+    he: 'צ׳ק-ליסט בדיקה מלא (60+ פרמטרים)',
   } satisfies Localized,
   step4FullChecklistSub: {
     en: 'Interactive inspection across all technical diagnostic criteria',
@@ -1033,9 +1039,9 @@ export const auditCalcCopy = {
     he: 'מדד תקינות המשפך',
   } satisfies Localized,
   step4JourneySummaryScoreSub: {
-    en: 'out of 100 (230+ checks)',
-    ru: 'из 100 по 230+ тестам',
-    he: 'מתוך 100 (230+ בדיקות)',
+    en: 'out of 100 (60+ checks)',
+    ru: 'из 100 по 60+ тестам',
+    he: 'מתוך 100 (60+ בדיקות)',
   } satisfies Localized,
   step4JourneyTimelineHeading: {
     en: 'Step-by-Step Funnel Journey: Where Visitors Drop Off',
@@ -1226,9 +1232,9 @@ export const auditCalcCopy = {
 
   /* Step 4 funnel ledger: headline, funnel bars, stage list */
   step4MetaReport: {
-    en: 'Audit report · 230+ checks',
-    ru: 'Отчёт об аудите · 230+ проверок',
-    he: 'דוח ביקורת · 230+ בדיקות',
+    en: 'Audit report · 60+ checks',
+    ru: 'Отчёт об аудите · 60+ проверок',
+    he: 'דוח ביקורת · 60+ בדיקות',
   } satisfies Localized,
   step4FunnelHeadline: {
     en: 'Out of 100 visitors, only {kept} reach an inquiry',
@@ -1357,9 +1363,9 @@ export const auditCalcCopy = {
   step4FixBonusTag: { en: 'Bonus', ru: 'Бонус', he: 'בונוס' } satisfies Localized,
   step4FixBonusTitle: { en: 'Deep Pro audit as a gift', ru: 'Глубокий аудит Pro в подарке', he: 'ביקורת Pro מעמיקה במתנה' } satisfies Localized,
   step4FixBonusBody: {
-    en: '230+ site checks are included in the sprint price.',
-    ru: '230+ проверок сайта входят в стоимость спринта.',
-    he: '230+ בדיקות לאתר כלולות במחיר הספרינט.',
+    en: '60+ site checks are included in the sprint price.',
+    ru: '60+ проверок сайта входят в стоимость спринта.',
+    he: '60+ בדיקות לאתר כלולות במחיר הספרינט.',
   } satisfies Localized,
   step4FixTotal: { en: 'Fix total', ru: 'Сумма исправлений', he: 'סכום התיקונים' } satisfies Localized,
   /** Shown under the sprint price on the lilac plate: price + turnaround. */
@@ -1368,7 +1374,7 @@ export const auditCalcCopy = {
     ru: 'Срок исправления',
     he: 'משך התיקון',
   } satisfies Localized,
-  step4FixIncludesPro: { en: 'The price includes the Pro audit: full report on 230+ checks', ru: 'В стоимость входит аудит Pro: полный отчёт по 230+ проверкам', he: 'המחיר כולל ביקורת Pro: דוח מלא על 230+ בדיקות' } satisfies Localized,
+  step4FixIncludesPro: { en: 'The price includes the Pro audit: full report on 60+ checks', ru: 'В стоимость входит аудит Pro: полный отчёт по 60+ проверкам', he: 'המחיר כולל ביקורת Pro: דוח מלא על 60+ בדיקות' } satisfies Localized,
   step4FixEstimateNote: {
     en: '* Preliminary estimate. The final price and timeline are agreed with you.',
     ru: '* Предварительный расчёт. Точная цена и сроки — после согласования.',
@@ -1575,9 +1581,9 @@ export const auditCalcCopy = {
       he: 'ההחזר משווה את ההפסד למחיר הקבוע של ספרינט התיקונים.',
     },
     {
-      en: 'The site was checked on 230+ parameters; the free audit shows a short summary. The full report on every check is in the Pro audit, which comes with the fix sprint.',
-      ru: 'Сайт проверен по 230+ параметрам, в бесплатном аудите показана краткая сводка. Полный отчёт по каждой проверке даёт аудит Pro, он входит в спринт исправлений.',
-      he: 'האתר נבדק לפי 230+ פרמטרים; בביקורת החינמית מוצג סיכום קצר. הדוח המלא על כל בדיקה נמצא בביקורת Pro, הכלולה בספרינט התיקונים.',
+      en: 'The site was checked on 60+ parameters; the free audit shows a short summary. The full report on every check is in the Pro audit, which comes with the fix sprint.',
+      ru: 'Сайт проверен по 60+ параметрам, в бесплатном аудите показана краткая сводка. Полный отчёт по каждой проверке даёт аудит Pro, он входит в спринт исправлений.',
+      he: 'האתר נבדק לפי 60+ פרמטרים; בביקורת החינמית מוצג סיכום קצר. הדוח המלא על כל בדיקה נמצא בביקורת Pro, הכלולה בספרינט התיקונים.',
     },
   ] as const,
   sprintBadge: { en: 'Sprint', ru: 'Спринт', he: 'ספרינט' } satisfies Localized,
@@ -1615,9 +1621,9 @@ export const auditCalcCopy = {
 
   /* ---- hero (giant headings, background words) ---- */
   heroKicker: {
-    en: 'AI Website Audit · CRO & GEO · 230+ Checks',
-    ru: 'AI-аудит сайта · CRO и GEO · 230+ проверок',
-    he: 'ביקורת אתר AI · המרות ו-GEO · 230+ בדיקות',
+    en: 'AI Website Audit · CRO & GEO · 60+ Checks',
+    ru: 'AI-аудит сайта · CRO и GEO · 60+ проверок',
+    he: 'ביקורת אתר AI · המרות ו-GEO · 60+ בדיקות',
   } satisfies Localized,
   heroFreeBadge: { en: 'Free', ru: 'Бесплатно', he: 'חינם' } satisfies Localized,
   /** Step 1 under submit — opens live calc sample (`?report=&k=`), not Free HTML. */
@@ -1633,9 +1639,9 @@ export const auditCalcCopy = {
   heroVariants: {
     ai_geo: {
       kicker: {
-        en: 'AI Search & GEO Readiness · 230+ Checks',
-        ru: 'AI-видимость (GEO) и аудит · 230+ проверок',
-        he: 'נראות ב-AI (GEO) וביקורת אתר · 230+ בדיקות',
+        en: 'AI Search & GEO Readiness · 60+ Checks',
+        ru: 'AI-видимость (GEO) и аудит · 60+ проверок',
+        he: 'נראות ב-AI (GEO) וביקורת אתר · 60+ בדיקות',
       } satisfies Localized,
       l1: { en: 'AI & GEO website audit:', ru: 'AI и GEO аудит сайта:', he: 'אודיט AI ו-GEO לאתר:' } satisfies Localized,
       l2: { en: 'where you lose clients', ru: 'где вы теряете клиентов', he: 'איפה אתם מאבדים לקוחות' } satisfies Localized,
@@ -1643,9 +1649,9 @@ export const auditCalcCopy = {
     },
     cro: {
       kicker: {
-        en: 'CRO & Funnel Diagnostics · 230+ Checks',
-        ru: 'CRO-диагностика воронки · 230+ проверок',
-        he: 'אבחון המרות (CRO) ומשפך · 230+ בדיקות',
+        en: 'CRO & Funnel Diagnostics · 60+ Checks',
+        ru: 'CRO-диагностика воронки · 60+ проверок',
+        he: 'אבחון המרות (CRO) ומשפך · 60+ בדיקות',
       } satisfies Localized,
       l1: { en: 'CRO & funnel audit:', ru: 'CRO-аудит воронки:', he: 'אבחון המרות ולידים:' } satisfies Localized,
       l2: { en: 'why visitors leave', ru: 'почему уходят клиенты', he: 'למה גולשים נוטשים' } satisfies Localized,
@@ -1768,9 +1774,9 @@ export const auditCalcCopy = {
     he: 'ממש עכשיו',
   } satisfies Localized,
   heroStep3L3: {
-    en: 'ACROSS 230+ METRICS',
-    ru: 'ПО 230+ ПАРАМЕТРАМ',
-    he: 'לפי 230+ פרמטרים',
+    en: 'ACROSS 60+ METRICS',
+    ru: 'ПО 60+ ПАРАМЕТРАМ',
+    he: 'לפי 60+ פרמטרים',
   } satisfies Localized,
   heroStep3SubPrefix: {
     en: 'Chromium browser running: simulating mobile and desktop visits, probing funnel and ',
@@ -1823,9 +1829,9 @@ export const auditCalcCopy = {
     he: 'אומדן דליפת הכנסות מדויק בש״ח או ב-% לאורך המשפך',
   } satisfies Localized,
   step3Deliverable2Title: {
-    en: 'Summary of 230+ checks',
-    ru: 'Итоги 230+ тестов',
-    he: 'סיכום 230+ בדיקות',
+    en: 'Summary of 60+ checks',
+    ru: 'Итоги 60+ тестов',
+    he: 'סיכום 60+ בדיקות',
   } satisfies Localized,
   step3Deliverable2Desc: {
     en: 'speed on mobile & desktop, order forms, SEO & AI',
@@ -1963,7 +1969,7 @@ export const auditCalcCopy = {
       label: { en: 'maximum revenue loss on flawed sites', ru: 'максимальная утечка выручки', he: 'אובדן הכנסה מרבי באתרים לקויים' },
     },
     {
-      big: '230+',
+      big: '60+',
       tag: 'CHECKS',
       label: { en: 'automated technical tests', ru: 'проверок кода, скорости и SEO', he: 'בדיקות קוד, מהירות ו-SEO' },
     },

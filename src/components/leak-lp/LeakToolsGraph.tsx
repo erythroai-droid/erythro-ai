@@ -22,6 +22,9 @@ const PERF: Tool[] = [
 ]
 
 const COUNTER_LABEL: Record<Lang, string> = { en: 'Checks run', ru: 'Проверок проведено', he: 'בדיקות בוצעו' }
+// Live "checks run" counter. Hidden until real orders exist (decision 2026-12-04): the base below is a placeholder,
+// not a real total, and paid traffic must not see a made-up number. To bring it back, set the real total and flip the flag.
+const SHOW_COUNTER = false
 // Starting value of the live counter. Placeholder: replace with the real total (audits × checks) when known.
 const COUNTER_BASE = 1284517
 const fmtCount = (n: number, lang: Lang) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, lang === 'ru' ? ' ' : ',')
@@ -559,7 +562,7 @@ export default function LeakToolsGraph({ locale, searchLabel, perfLabel }: { loc
   // Live counter: ticks up by a few checks at irregular intervals while on screen (text is written directly, no re-render).
   const count = useRef(COUNTER_BASE)
   useEffect(() => {
-    if (!play || reduced) return
+    if (!SHOW_COUNTER || !play || reduced) return
     const els = Array.from(ref.current?.querySelectorAll<SVGTextElement>('[data-count]') ?? [])
     let timer = 0
     const tick = () => {
@@ -574,7 +577,8 @@ export default function LeakToolsGraph({ locale, searchLabel, perfLabel }: { loc
   const countText = fmtCount(COUNTER_BASE, lang)
 
   // Desktop: two columns of tool cards feeding a central cloud.
-  const D = { W: 1000, H: 420, nw: 236, nh: 68 }
+  // Without the counter the viewBox ends just under the last row of tool cards (302 + 68).
+  const D = { W: 1000, H: SHOW_COUNTER ? 420 : 372, nw: 236, nh: 68 }
   const rowsY = [62, 142, 222, 302]
   const dc: Pt = [500, 206]
   const drx = 175
@@ -628,7 +632,7 @@ export default function LeakToolsGraph({ locale, searchLabel, perfLabel }: { loc
           const [ex, ey] = dRight[i]
           return <Wire key={`wp${i}`} i={i + 4} reduced={reduced} d={`M${D.W - D.nw},${y} C${D.W - D.nw - 90},${y} ${ex + 70},${ey} ${ex},${ey}`} />
         })}
-        <Counter cx={dc[0]} y={362} w={232} lang={lang} value={countText} big={19} />
+        {SHOW_COUNTER && <Counter cx={dc[0]} y={362} w={232} lang={lang} value={countText} big={19} />}
         {SEARCH.map((t, i) => (
           <Node key={`ns${i}`} i={i} x={0.5} y={rowsY[i]} w={D.nw - 0.5} h={D.nh} tool={t} fs={15} lang={lang} port={[D.nw, rowsY[i] + D.nh / 2]} meter />
         ))}
@@ -660,6 +664,7 @@ export default function LeakToolsGraph({ locale, searchLabel, perfLabel }: { loc
         ))}
       </svg>
       {/* Mobile: the live counter, full width, right under the performance cards. */}
+      {SHOW_COUNTER && (
       <div dir={he ? 'rtl' : 'ltr'} className="mx-auto mt-2 flex w-full max-w-[420px] items-center justify-between gap-3 rounded-[5px] border border-[var(--lk-line)] bg-white px-4 py-3.5 sm:hidden">
         <span className="text-[14px] leading-[1.2] text-[var(--lk-faint)]">{COUNTER_LABEL[lang]}</span>
         <span className="inline-flex items-center gap-2" dir="ltr">
@@ -669,6 +674,7 @@ export default function LeakToolsGraph({ locale, searchLabel, perfLabel }: { loc
           </span>
         </span>
       </div>
+      )}
     </div>
   )
 }

@@ -407,7 +407,7 @@ export function CalcHeroStatsBar({ locale, dark = false }: { locale: string; dar
     },
     {
       category: isHe ? 'טסטים' : isRu ? 'ТЕСТЫ' : 'TESTS',
-      val: '230+',
+      val: '60+',
       label: isHe ? 'בדיקות קוד, טפסים ו-SEO + GEO. פירוט מלא בביקורת Pro' : isRu ? 'Проверок кода, форм и SEO + GEO. Полный разбор в аудите Pro' : 'Checks of code, forms & SEO + GEO. Full breakdown in the Pro audit',
     },
     {
@@ -1446,7 +1446,7 @@ function LossHero({
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-14 xl:items-center">
           {/* Left: the loss itself */}
           <div className="flex flex-col items-center text-center lg:items-start lg:text-start">
-            {/* Domain + “audit report · 230+” — on the leak LP this lives in the black header strip (`.calc-hero-meta` hidden there). */}
+            {/* Domain + “audit report · 60+” — on the leak LP this lives in the black header strip (`.calc-hero-meta` hidden there). */}
             <div className="calc-hero-meta flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13px] leading-[1.5] text-white/70 lg:justify-start">
               <span className="inline-flex items-center gap-1.5 rounded-[4px] border-[0.75px] border-white/25 bg-white/10 px-2 py-[3px] text-xs text-white">
                 <svg className="size-3.5 text-white/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -1720,6 +1720,9 @@ function LossHero({
               {tCalc(copy.step4HeroMore, locale)}
               <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
             </a>
+            {waHref ? (
+              <p className="calc-hero-wa-note m-0 basis-full text-center text-sm leading-[1.5] text-[#6b6254]">{tCalc(copy.waReplyNote, locale)}</p>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -2863,7 +2866,7 @@ function FixSprintHero({
     paybackDays
       ? { value: fillCalc(tCalc(copy.step4FixPaybackValue, locale), { n: paybackDays }), label: tCalc(copy.step4FixTilePayback, locale), gain: true, estimate: true }
       : null,
-    { value: '230+', label: tCalc(copy.step4FixTileChecks, locale), gain: false, estimate: false },
+    { value: '60+', label: tCalc(copy.step4FixTileChecks, locale), gain: false, estimate: false },
     { value: String(issueCount), label: tCalc(copy.step4FixTileIssues, locale), gain: false, estimate: false },
   ]
     .filter((t): t is FixTile => t !== null)

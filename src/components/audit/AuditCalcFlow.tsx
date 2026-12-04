@@ -671,7 +671,7 @@ export default function AuditCalcFlow({ locale, page }: { locale: string; page: 
                   </span>
                   <span className="inline-flex items-center gap-2">
                     <span className="size-1.5 rounded-full bg-[#ff4542]" />
-                    {locale === 'he' ? '230+ בדיקות אוטומטיות' : locale === 'ru' ? '230+ тестов воронки' : '230+ funnel tests'}
+                    {locale === 'he' ? '60+ בדיקות אוטומטיות' : locale === 'ru' ? '60+ тестов воронки' : '60+ funnel tests'}
                   </span>
                   <span className="inline-flex items-center gap-2">
                     <span className="size-1.5 rounded-full bg-white/50" />
