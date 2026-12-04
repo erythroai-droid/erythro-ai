@@ -5,61 +5,58 @@ import AuditClient from './AuditClient'
 import { getCachedSiteContent } from '@/lib/getSiteContent'
 import { getCachedAuditPage } from '@/lib/auditPage.server'
 import { tAudit } from '@/lib/auditPage'
-import { ogImageFields, ogImageForPlan } from '@/lib/ogImages'
+import { ogImageForPlan } from '@/lib/ogImages'
+import { isSiteLocale } from '@/lib/localePath'
+import { localePageMetadata } from '@/lib/localePageMetadata'
 
 /**
  * Full Route Cache / CDN: static HTML with ISR. Must not call cookies()/headers()
- * anywhere in this tree. Locale/theme hydrate client-side (PIT-056).
+ * anywhere in this tree (PIT-056).
+ * EN (`/audit`): SSR `en`, locale hydrates client-side from cookie/browser (as before).
+ * RU/HE (`/ru/audit`, `/he/audit`, behind LOCALE_ROUTES): SSR in the URL language (plan §4 «Фаза 6»).
  */
 export const dynamic = 'force-static'
 export const revalidate = 3600
 
-const DEFAULT_LOCALE = 'en'
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://erythro.ai'
+const PATH = '/audit'
 
-export async function generateMetadata(): Promise<Metadata> {
+type Props = { params: LocaleRouteParams }
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params
+  if (!isSiteLocale(locale)) return {}
   const page = await getCachedAuditPage()
-  const title = `${tAudit(page.title, DEFAULT_LOCALE)} | Erythro.ai`
-  const description = tAudit(page.metaDescription, DEFAULT_LOCALE)
-  const slug = page.slug || 'audit'
-  // Child openGraph replaces layout OG — must include images (PIT-079).
-  const ogImage = ogImageForPlan('audit-free')
-  const ogImages = [ogImageFields(ogImage, title)]
-
-  return {
-    title,
-    description,
-    alternates: { canonical: `/${slug}` },
-    openGraph: {
-      title,
-      description,
-      url: `${SITE_URL}/${slug}`,
-      siteName: 'Erythro.ai',
-      type: 'website',
-      images: ogImages,
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title,
-      description,
-      images: [ogImage],
-    },
-  }
+  return localePageMetadata({
+    path: PATH,
+    locale,
+    // SEO title is separate from the H1 (`title`); empty → H1 + brand.
+    title: tAudit(page.seoTitle, locale) || `${tAudit(page.title, locale)} | Erythro.ai`,
+    description: tAudit(page.metaDescription, locale),
+    // Child openGraph replaces layout OG — must include images (PIT-079).
+    ogImage: ogImageForPlan('audit-free'),
+  })
 }
 
-export default async function AuditPage({ params }: { params: LocaleRouteParams }) {
-  await requireRouteLocale(params, '/audit')
+export default async function AuditPage({ params }: Props) {
+  const locale = await requireRouteLocale(params, PATH)
   const [content, auditPageContent] = await Promise.all([
     getCachedSiteContent(),
     getCachedAuditPage(),
   ])
 
-  return (
+  return locale === 'en' ? (
     <AuditClient
-      initialLocale={DEFAULT_LOCALE}
+      initialLocale="en"
       content={content}
       auditPageContent={auditPageContent}
       clientHydratePrefs
+    />
+  ) : (
+    <AuditClient
+      initialLocale={locale}
+      content={content}
+      auditPageContent={auditPageContent}
+      pathLocale={locale}
     />
   )
 }

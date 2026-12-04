@@ -29,7 +29,7 @@ export const Header: GlobalConfig = {
           required: true,
           admin: {
             description:
-              'Parent link per locale, e.g. #services, #solutions, /contacts, https://audit-ru.erythro.ai. Switch EN/RU/HE in the admin locale bar — each language stores its own Href.',
+              'Parent link per locale, e.g. #services, #solutions, /contacts, https://ai-audit-ru.erythro.ai. Switch EN/RU/HE in the admin locale bar — each language stores its own Href.',
           },
         }),
         {
@@ -47,7 +47,7 @@ export const Header: GlobalConfig = {
               required: true,
               admin: {
                 description:
-                  'Per-locale link, e.g. /audit, https://audit-ru.erythro.ai, https://diag-he.erythro.ai. Switch locale in the admin bar to edit EN/RU/HE separately (Audit technical vs commercial).',
+                  'Per-locale link, e.g. /audit, https://ai-audit-ru.erythro.ai, https://audit-diag-he.erythro.ai. Switch locale in the admin bar to edit EN/RU/HE separately (Audit technical vs commercial).',
               },
             }),
           ],

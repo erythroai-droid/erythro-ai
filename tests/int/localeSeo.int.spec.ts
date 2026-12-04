@@ -41,15 +41,15 @@ describe('liveLocalesForPath / liveUrlLocale / isLiveHomePath', () => {
     expect(isLiveHomePath('/ru')).toBe(false)
   })
 
-  it('home in every enabled locale; other sections stay EN-only', () => {
+  it('home in every enabled locale; service paths stay EN-only', () => {
     setFlag('ru,he')
     expect(liveLocalesForPath('/')).toEqual(['en', 'ru', 'he'])
     expect(liveLocalesForPath('/he')).toEqual(['en', 'ru', 'he'])
-    expect(liveLocalesForPath('/audit')).toEqual(['en'])
+    expect(liveLocalesForPath('/audit/report/1')).toEqual(['en'])
     expect(liveLocalesForPath('/api/contact')).toEqual(['en'])
     expect(liveUrlLocale('/he')).toBe('he')
     expect(liveUrlLocale('/en/audit')).toBe('en')
-    expect(liveUrlLocale('/ru/audit')).toBeNull()
+    expect(liveUrlLocale('/ru/audit/report/1')).toBeNull()
     expect(isLiveHomePath('/ru')).toBe(true)
     expect(isLiveHomePath('/en')).toBe(false)
     expect(isLiveHomePath('/ru/audit')).toBe(false)
@@ -66,14 +66,14 @@ describe('liveLocalesForPath / liveUrlLocale / isLiveHomePath', () => {
 describe('sitemap withLocaleVersions', () => {
   const rows = [
     { path: '/', priority: 1 },
-    { path: '/audit', priority: 0.75 },
+    { path: '/unsubscribe', priority: 0.75 },
   ]
 
   it('flag off: EN URLs only, no alternates (unchanged)', () => {
     setFlag(undefined)
     expect(withLocaleVersions(rows)).toEqual([
       { url: 'https://erythro.ai', priority: 1 },
-      { url: 'https://erythro.ai/audit', priority: 0.75 },
+      { url: 'https://erythro.ai/unsubscribe', priority: 0.75 },
     ])
   })
 
@@ -89,7 +89,7 @@ describe('sitemap withLocaleVersions', () => {
       { url: 'https://erythro.ai', priority: 1, alternates: { languages } },
       { url: 'https://erythro.ai/ru', priority: 1, alternates: { languages } },
       { url: 'https://erythro.ai/he', priority: 1, alternates: { languages } },
-      { url: 'https://erythro.ai/audit', priority: 0.75 },
+      { url: 'https://erythro.ai/unsubscribe', priority: 0.75 },
     ])
   })
 })
@@ -203,7 +203,7 @@ describe('markdown negotiation by URL language', () => {
     expect(markdown).toContain('**Language versions:**')
     const ru = await generateMarkdownForRoute('/', 'ru')
     expect(ru.markdown).toContain('- **Canonical URL:** https://erythro.ai/\n')
-    const notLive = await generateMarkdownForRoute('/ru/audit', 'ru')
+    const notLive = await generateMarkdownForRoute('/ru/audit/report/1', 'ru')
     expect(notLive.status).toBe(404)
   }, 30_000)
 })

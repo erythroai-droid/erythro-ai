@@ -1,10 +1,16 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
+// Keeps the reader in the URL language (`/ru/…`) when the target page exists there (Phase 4).
+import Link, { usePathLocale } from '@/components/LocaleLink'
 import { tLocale, type PortfolioProject } from '@/lib/portfolioProjects'
+import { itemLinkLocale } from '@/lib/localeContent'
+import type { SiteLocale } from '@/lib/localePath'
 
-type RelatedCase = Pick<PortfolioProject, 'slug' | 'title'>
+type RelatedCase = Pick<PortfolioProject, 'slug' | 'title'> & {
+  /** Translated language versions of the case (plan §3.7); missing → assume all. */
+  locales?: SiteLocale[]
+}
 
 interface RelatedCasesProps {
   locale: string
@@ -55,6 +61,7 @@ function freeAuditLabel(locale: string): string {
 
 /** SSR-friendly related portfolio links on service pages. */
 export function RelatedCases({ locale, theme = 'dark', cases }: RelatedCasesProps) {
+  const urlLocale = usePathLocale()
   if (!cases.length) return null
   const isLight = theme === 'light'
   return (
@@ -63,7 +70,11 @@ export function RelatedCases({ locale, theme = 'dark', cases }: RelatedCasesProp
       <ul className="flex flex-col gap-2">
         {cases.map((item) => (
           <li key={item.slug}>
-            <Link href={`/portfolio/${item.slug}`} className={linkClass(isLight)}>
+            <Link
+              href={`/portfolio/${item.slug}`}
+              locale={itemLinkLocale(urlLocale, item.locales)}
+              className={linkClass(isLight)}
+            >
               {tLocale(item.title, locale)}
             </Link>
           </li>

@@ -21,6 +21,7 @@ import {
 import { buildMailOpenPixelUrl } from '@/lib/mailOpenTrack'
 import { signProOfferCheckoutAccess } from '@/lib/proOfferCheckoutAccess'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
+import { siteUrlInLocale } from '@/lib/localeRoutes'
 
 export const PRO_OFFER_DELAY_MS = 15 * 60 * 1000
 export const PRO_OFFER_PROMO_MS = 72 * 60 * 60 * 1000
@@ -104,6 +105,8 @@ function isUsableEmail(value: string | null | undefined): value is string {
 /**
  * Email-only checkout URL. Requires HMAC `t` (free-audit submission id + 72h expiry).
  * Bare `/order/audit-pro-ads` returns 404 without a valid token.
+ * In the offer language: `/ru/order/audit-pro-ads?t=…` while RU routes are live, otherwise the
+ * EN URL with `?lang=` (plan §4 «Фаза 7»).
  */
 export function buildProOfferCheckoutUrl(
   locale: string | null | undefined,
@@ -112,26 +115,12 @@ export function buildProOfferCheckoutUrl(
 ): string {
   const lang = offerLocale(locale)
   const t = signProOfferCheckoutAccess(submissionId, expiresAtMs)
-  try {
-    const u = new URL(`${SITE_URL}/order/audit-pro-ads`)
-    u.searchParams.set('lang', lang)
-    u.searchParams.set('t', t)
-    return u.toString()
-  } catch {
-    return `${SITE_URL}/order/audit-pro-ads?lang=${lang}&t=${encodeURIComponent(t)}`
-  }
+  return siteUrlInLocale(SITE_URL, `/order/audit-pro-ads?t=${encodeURIComponent(t)}`, lang)
 }
 
+/** Site page in the offer language: `/ru/services/…` while live, otherwise EN + `?lang=`. */
 function siteUrlWithLang(path: string, locale: OfferLocale): string {
-  try {
-    const u = new URL(
-      path.startsWith('http') ? path : `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`,
-    )
-    u.searchParams.set('lang', locale)
-    return u.toString()
-  } catch {
-    return `${SITE_URL}${path}?lang=${locale}`
-  }
+  return siteUrlInLocale(SITE_URL, path, locale)
 }
 
 export function computeProOfferDueAt(fromMs = Date.now()): string {
@@ -656,6 +645,8 @@ function shellHtml(input: {
   const logoUrl = `${SITE_URL}/images/logo/letterhead-full-email.png?v=3`
   const headerPlateUrl = `${SITE_URL}/images/logo/email-header-plate.png?v=2`
   const footerLine = letterheadFooterLine(input.locale)
+  // Logo / «erythro.ai» → the home page in the email language (EN keeps the bare domain).
+  const homeUrl = input.locale === 'en' ? SITE_URL : siteUrlWithLang('/', input.locale)
   const unsubLabel = unsubscribeCopy(input.locale).linkLabel
   // Header: full-bleed white plate image + logo / contacts on top (dir flips cells in RTL).
   const headerBlock = `
@@ -664,12 +655,12 @@ function shellHtml(input: {
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" dir="${input.dir}" style="border-collapse:collapse;">
               <tr>
                 <td style="padding:0;vertical-align:middle;">
-                  <a href="${escapeHtml(SITE_URL)}" style="text-decoration:none;">
+                  <a href="${escapeHtml(homeUrl)}" style="text-decoration:none;">
                     <img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(input.brand)}" width="177" height="56" style="display:block;border:0;outline:none;width:177px;height:auto;max-width:177px;"/>
                   </a>
                 </td>
                 <td dir="ltr" align="${contactsAlign}" style="padding:0;vertical-align:middle;font-size:11px;line-height:16px;color:#686868 !important;">
-                  <a href="${escapeHtml(SITE_URL)}" style="color:#686868 !important;text-decoration:none;">erythro.ai</a><br/>
+                  <a href="${escapeHtml(homeUrl)}" style="color:#686868 !important;text-decoration:none;">erythro.ai</a><br/>
                   <a href="mailto:${TEAM_MAILBOX}" style="color:#686868 !important;text-decoration:none;">${TEAM_MAILBOX}</a><br/>
                   <span style="white-space:nowrap;color:#686868 !important;">+972 50 530 83 05</span>
                 </td>
@@ -709,7 +700,7 @@ function shellHtml(input: {
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="height:1px;line-height:1px;font-size:0;background:#b5a58d;">&nbsp;</td></tr></table>
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" dir="${input.dir}" style="margin-top:10px;">
             <tr>
-              <td align="${align}" style="font-size:11px;line-height:16px;color:#686868;text-align:${align};">${escapeHtml(footerLine).replace(/erythro\.ai$/, `<a href="${escapeHtml(SITE_URL)}" style="color:#686868;text-decoration:none;">erythro.ai</a>`)}</td>
+              <td align="${align}" style="font-size:11px;line-height:16px;color:#686868;text-align:${align};">${escapeHtml(footerLine).replace(/erythro\.ai$/, `<a href="${escapeHtml(homeUrl)}" style="color:#686868;text-decoration:none;">erythro.ai</a>`)}</td>
               <td align="${contactsAlign}" style="font-size:11px;line-height:16px;color:#686868;text-align:${contactsAlign};">
                 <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:#686868;text-decoration:underline;">${escapeHtml(unsubLabel)}</a>
               </td>

@@ -14,6 +14,15 @@ const HOME_VERSIONS: Record<SiteLocale, { name: string; note: string }> = {
   he: { name: 'עברית', note: 'דף הבית בעברית' },
 }
 
+/** Key pages listed next to each language's home once their language versions are live. */
+const KEY_PAGES: { path: string; label: Record<SiteLocale, string> }[] = [
+  { path: '/about', label: { en: 'About', ru: 'О компании', he: 'אודות' } },
+  { path: '/contacts', label: { en: 'Contacts', ru: 'Контакты', he: 'יצירת קשר' } },
+  { path: '/portfolio', label: { en: 'Portfolio', ru: 'Портфолио', he: 'תיק עבודות' } },
+  { path: '/blog', label: { en: 'Blog', ru: 'Блог', he: 'בלוג' } },
+  { path: '/audit', label: { en: 'AI website audit', ru: 'AI-аудит сайта', he: 'ביקורת אתר AI' } },
+]
+
 const HEAD = `# Erythro.ai
 
 > Erythro.ai is a digital agency in Eilat, Israel — high-performance websites, brand identity, and AI automation from strategy to launch.
@@ -65,7 +74,10 @@ export function llmsLanguageSection(locales: readonly SiteLocale[] = liveLocales
   const rows = locales.map((locale) => {
     const url = locale === DEFAULT_LOCALE ? `${SITE_URL}/` : absoluteLocaleUrl(locale, '/', SITE_URL)
     const { name, note } = HOME_VERSIONS[locale]
-    return `- [${name}](${url}): ${note}`
+    const pages = KEY_PAGES.filter(({ path }) => liveLocalesForPath(path).includes(locale)).map(
+      ({ path, label }) => `[${label[locale]}](${absoluteLocaleUrl(locale, path, SITE_URL)})`,
+    )
+    return `- [${name}](${url}): ${note}${pages.length ? ` · ${pages.join(' · ')}` : ''}`
   })
   return [
     '',

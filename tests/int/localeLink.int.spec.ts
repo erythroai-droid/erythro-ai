@@ -60,13 +60,16 @@ describe('usePathLocale', () => {
 })
 
 describe('useLocalePath', () => {
-  it('flag on: prefixes only live URLs (home), unready sections stay EN', () => {
+  it('flag on: prefixes only live URLs, service paths stay EN', () => {
     setFlag('ru,he')
     pathnameRef.current = '/he'
     const { result } = renderHook(() => useLocalePath())
     expect(result.current('/')).toBe('/he')
     expect(result.current('/#cases')).toBe('/he#cases')
-    expect(result.current('/contacts')).toBe('/contacts')
+    expect(result.current('/contacts')).toBe('/he/contacts')
+    expect(result.current('/accessibility')).toBe('/he/accessibility')
+    expect(result.current('/audit')).toBe('/he/audit')
+    expect(result.current('/audit/report/1?k=x')).toBe('/audit/report/1?k=x')
     expect(result.current('/he', 'en')).toBe('/')
     expect(result.current('/he', 'ru')).toBe('/ru')
     expect(result.current('https://example.com')).toBe('https://example.com')
@@ -88,15 +91,22 @@ describe('LocaleLink', () => {
     )
   })
 
-  it('flag on: keeps home links in the URL locale, other sections on EN URLs', () => {
+  it('flag on: keeps live links in the URL locale, unready sections on EN URLs', () => {
     setFlag('ru,he')
     expect(hrefOf('/ru', React.createElement(LocaleLink, { href: '/' }, 'x'))).toBe('/ru')
     expect(hrefOf('/he', React.createElement(LocaleLink, { href: '/#cases' }, 'x'))).toBe(
       '/he#cases',
     )
     expect(hrefOf('/ru', React.createElement(LocaleLink, { href: '/contacts' }, 'x'))).toBe(
-      '/contacts',
+      '/ru/contacts',
     )
+    expect(hrefOf('/ru/about', React.createElement(LocaleLink, { href: '/privacy' }, 'x'))).toBe(
+      '/ru/privacy',
+    )
+    expect(hrefOf('/ru', React.createElement(LocaleLink, { href: '/audit' }, 'x'))).toBe('/ru/audit')
+    expect(
+      hrefOf('/ru', React.createElement(LocaleLink, { href: '/audit/report/1?k=x' }, 'x')),
+    ).toBe('/audit/report/1?k=x')
   })
 
   it('flag off: same hrefs as plain next/link', () => {
@@ -130,6 +140,19 @@ describe('LocaleLink', () => {
         '/ru',
         React.createElement(LocaleLink, { href: { pathname: '/blog', search: '?page=2' } }, 'x'),
       ),
-    ).toBe('/blog?page=2')
+    ).toBe('/ru/blog?page=2')
+    // Phase 6: the audit hub is live in RU too; a service path keeps its EN pathname
+    expect(
+      hrefOf(
+        '/ru',
+        React.createElement(LocaleLink, { href: { pathname: '/audit', search: '?x=1' } }, 'x'),
+      ),
+    ).toBe('/ru/audit?x=1')
+    expect(
+      hrefOf(
+        '/ru',
+        React.createElement(LocaleLink, { href: { pathname: '/unsubscribe', search: '?t=1' } }, 'x'),
+      ),
+    ).toBe('/unsubscribe?t=1')
   })
 })

@@ -102,6 +102,44 @@ describe('proxy locale routing — flag off (production today)', () => {
     expect(r.rewritePath).toBe('/api/markdown-negotiate')
   })
 
+  it('301s the retired leak-* calculator to ai-audit-* with the query; API stays', () => {
+    setFlag(undefined)
+    const root = run('https://leak-ru.erythro.ai/?utm_campaign=calc_ru&gclid=7')
+    expect(root.status).toBe(301)
+    expect(root.location).toBe('https://ai-audit-ru.erythro.ai/?utm_campaign=calc_ru&gclid=7')
+    expect(root.robots).toBe('noindex, nofollow')
+    const report = run('https://leak-he.erythro.ai/?report=42&k=abc&rev=50000&clients=120')
+    expect(report.status).toBe(301)
+    expect(report.location).toBe(
+      'https://ai-audit-he.erythro.ai/?report=42&k=abc&rev=50000&clients=120',
+    )
+    const deep = run('https://leak-en.erythro.ai/privacy')
+    expect(deep.status).toBe(301)
+    expect(deep.location).toBe('https://ai-audit-en.erythro.ai/')
+    const api = run('https://leak-en.erythro.ai/api/contact')
+    expect(api.status).toBe(200)
+    expect(api.location).toBeNull()
+    expect(api.robots).toBe('noindex, nofollow')
+    // Old asset paths have no page behind them any more.
+    expect(run('https://leak-en.erythro.ai/_next/static/x.js').status).toBe(301)
+    // Other LP hosts keep their own routing.
+    expect(run('https://audit-pro-ru.erythro.ai/').rewritePath).toBe('/lp/audit/pro/ru')
+  })
+
+  it('301s the retired audit-* free LP (and the audit-rus alias) to ai-audit-* with the query', () => {
+    setFlag(undefined)
+    const ads = run('https://audit-he.erythro.ai/?utm_source=google&utm_campaign=search_he&gclid=5')
+    expect(ads.status).toBe(301)
+    expect(ads.location).toBe(
+      'https://ai-audit-he.erythro.ai/?utm_source=google&utm_campaign=search_he&gclid=5',
+    )
+    expect(ads.robots).toBe('noindex, nofollow')
+    expect(run('https://audit-en.erythro.ai/terms').location).toBe('https://ai-audit-en.erythro.ai/')
+    expect(run('https://audit-rus.erythro.ai/').location).toBe('https://ai-audit-ru.erythro.ai/')
+    expect(run('https://audit-ru.erythro.ai/api/contact').status).toBe(200)
+    expect(run('https://audit-diag-he.erythro.ai/').rewritePath).toBe('/lp/audit/diagnostic/he')
+  })
+
   it('leaves LP hosts untouched', () => {
     setFlag(undefined)
     expect(run('https://ai-audit-he.erythro.ai/').rewritePath).toBe('/lp/audit/leak/he')
@@ -122,10 +160,15 @@ describe('proxy locale routing — flag on (LOCALE_ROUTES=ru,he)', () => {
     }
   })
 
-  it('404s RU/HE sections that are not ready yet', () => {
+  it('404s RU/HE service paths that have no language versions', () => {
     setFlag('ru,he')
-    expect(run('https://erythro.ai/ru/audit').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
-    expect(run('https://erythro.ai/he/blog/x').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
+    // Phase 6: the audit hub and checkout are live, the private report status page is not
+    expect(run('https://erythro.ai/ru/audit').rewritePath).toBeNull()
+    expect(run('https://erythro.ai/ru/audit/report/1').rewritePath).toBe(LOCALE_NOT_FOUND_PATH)
+    expect(run('https://erythro.ai/he/order/audit-pro').rewritePath).toBeNull()
+    // Phase 5: the blog and its RU/HE RSS feeds are live
+    expect(run('https://erythro.ai/he/blog/x').rewritePath).toBeNull()
+    expect(run('https://erythro.ai/ru/blog/rss.xml').rewritePath).toBeNull()
   })
 
   it('honours a partial flag', () => {

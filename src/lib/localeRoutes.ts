@@ -18,6 +18,7 @@ import {
   PREFIXED_LOCALES,
   isLocalizablePath,
   isPrefixedLocale,
+  isSiteLocale,
   localePath,
   parsePathLocale,
   stripLocalePrefix,
@@ -74,15 +75,38 @@ export function routableLocales(env?: EnvLike): SiteLocale[] {
 /**
  * Sections whose RU/HE versions are ready (SSR in the URL language, metadata, links).
  * `/` = home page only (exact). Any other entry matches itself and its sub-paths.
- * Phase 1: home only. Add sections as their phases ship (plan §4).
+ * Phase 1: home. Phase 3: about, contacts, legal (privacy / terms / accessibility).
+ * Phase 4: services (`/services/{slug}`), portfolio (`/portfolio`, `/portfolio/{slug}`) — their
+ * items additionally need a real translation (plan §3.7, `localeContent.ts`).
+ * Phase 5: blog (`/blog`, `/blog/page/{n}`, `/blog/{slug}`) — posts and page counts per language
+ * (`blogLocale.ts`). RSS: EN `/blog/rss.xml` outside `[locale]`, RU/HE `[locale]/blog/rss.xml`.
+ * Phase 6: audit hub (`/audit`) and checkout (`/order/{slug}`, `/order/success`, `/order/cancel`).
+ * Plan copy exists in every language (CMS + static fallback). The private report status page
+ * `/audit/report/{id}` stays EN-URL only (`?lang=`, a service path in `localePath.ts`).
+ * Add sections as their phases ship (plan §4).
  */
-export const LOCALIZED_SECTIONS: readonly string[] = ['/']
+export const LOCALIZED_SECTIONS: readonly string[] = [
+  '/',
+  '/about',
+  '/contacts',
+  '/privacy',
+  '/terms',
+  '/accessibility',
+  '/services',
+  '/portfolio',
+  '/blog',
+  '/audit',
+  '/order',
+]
 
 export function isLocalizedSection(
   path: string,
   sections: readonly string[] = LOCALIZED_SECTIONS,
 ): boolean {
   const bare = stripLocalePrefix(path.split(/[?#]/)[0] || '/')
+  // Service paths inside a section never get a prefix (`/audit/report/{id}` keeps `?lang=`,
+  // `localePath.ts` NON_LOCALIZED_PREFIXES): `/ru/audit/report/1` 404s, as before Phase 6.
+  if (!isLocalizablePath(bare)) return false
   return sections.some((section) =>
     section === '/' ? bare === '/' : bare === section || bare.startsWith(`${section}/`),
   )
@@ -157,6 +181,35 @@ export function routeHref(
   return localePath(target, href)
 }
 
+/**
+ * Absolute site URL in `locale` for links that leave the site's own pages (emails, ads LPs):
+ * the prefixed URL (`https://erythro.ai/ru/audit`) when that version is live, otherwise the EN
+ * URL with `?lang=` so the page still opens in that language (also for EN — it beats a stale
+ * cookie). Service paths (`/unsubscribe`, `/audit/report/…`) always take the `?lang=` form.
+ * Unknown `locale` → the plain EN URL. Plan §4 «Фаза 6», «Фаза 7».
+ */
+export function siteUrlInLocale(
+  siteUrl: string,
+  path: string,
+  locale: string,
+  env?: EnvLike,
+): string {
+  const base = siteUrl.replace(/\/+$/, '')
+  const href = !path ? '/' : path.startsWith('/') ? path : `/${path}`
+  if (!isSiteLocale(locale)) return `${base}${href}`
+  if (locale !== DEFAULT_LOCALE) {
+    const localized = routeHref(locale, href, env)
+    if (localized !== routeHref(DEFAULT_LOCALE, href, env)) return `${base}${localized}`
+  }
+  try {
+    const url = new URL(`${base}${href}`)
+    url.searchParams.set('lang', locale)
+    return url.toString()
+  } catch {
+    return `${base}${href}`
+  }
+}
+
 /** `routeHref` for the locale of the URL the reader is on (`/he/…` → he, else en). */
 export function routeHrefForPathname(
   pathname: string,
@@ -206,6 +259,12 @@ export const NON_LOCALE_ROOT_SEGMENTS = [
 /** Paths inside the frontend tree that live outside `[locale]` (file-like routes). */
 export const NON_LOCALE_PATHS = ['/blog/rss.xml'] as const
 
+/**
+ * File routes whose EN version is in NON_LOCALE_PATHS but RU/HE versions live under `[locale]`
+ * (`/ru/blog/rss.xml`). Dot paths skip the proxy in production; the route checks readiness too.
+ */
+export const LOCALIZED_FILE_PATHS = ['/blog/rss.xml'] as const
+
 export function isLocaleRoutedPath(pathname: string): boolean {
   const path = pathname || '/'
   if ((NON_LOCALE_PATHS as readonly string[]).includes(path)) return false
@@ -240,7 +299,11 @@ export function localeProxyDecision(
   const { prefix, path } = parsePathLocale(pathname)
   if (prefix === DEFAULT_LOCALE) return { type: 'redirect', pathname: path }
   if (prefix) {
-    if (isLocaleRoutedPath(path) && hasLocaleRoute(prefix, path, env, sections)) {
+    // A file route (`/blog/rss.xml`) is live together with its section (`/blog`): dot paths are
+    // never "localizable" themselves (`isLocalizablePath`).
+    const isFile = (LOCALIZED_FILE_PATHS as readonly string[]).includes(path)
+    const routePath = isFile ? path.slice(0, path.lastIndexOf('/')) || '/' : path
+    if ((isFile || isLocaleRoutedPath(path)) && hasLocaleRoute(prefix, routePath, env, sections)) {
       return { type: 'pass' }
     }
     return { type: 'not-found', pathname: LOCALE_NOT_FOUND_PATH }

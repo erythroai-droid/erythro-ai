@@ -1,0 +1,62 @@
+{
+  "ai-automation": {
+    "id": 4,
+    "seo": {
+      "title": {
+        "en": "AI & Automation Services: Custom AI Agents, Chatbots & Voice AI | Erythro.ai",
+        "ru": "Услуги искусственного интеллекта и автоматизации: специальные агенты искусственного интеллекта, чат-боты и голосовой искусственный интеллект | Erythro.ai",
+        "he": "שירותי בינה מלאכותית ואוטומציה: סוכני בינה מלאכותית ייעודיים, צ'אטבוטים ובינה מלאכותית קולית | Erythro.ai"
+      },
+      "description": {
+        "en": "End-to-end AI integration & business process automation in Israel. We build autonomous AI agents, intelligent chatbots with RAG, and custom voice assistants powered by n8n & LangChain.",
+        "ru": "Комплексная интеграция искусственного интеллекта и автоматизация бизнес-процессов в Израиле. Мы создаем автономных агентов искусственного интеллекта, интеллектуальных чат-ботов с помощью RAG и настраиваемую голосовую помощь на базе n8n и LangChain.",
+        "he": "שילוב מקיף של בינה מלאכותית ואוטומציה של תהליכים עסקיים בישראל. אנו יוצרים סוכני בינה מלאכותית אוטונומיים, צ'אטבוטים חכמים באמצעות RAG וסיוע קולי הניתן להתאמה אישית המבוסס על n8n ו-LangChain."
+      }
+    }
+  },
+  "development": {
+    "id": 2,
+    "seo": {
+      "title": {
+        "en": "Enterprise Web Development, Java Spring Boot & Next.js Services | Erythro.ai",
+        "ru": "Разработка B2B Веб-Решений, Java Spring Boot и Next.js | Erythro.ai",
+        "he": "פיתוח פתרונות אינטרנט B2B, Java Spring Boot ו-Next.js | Erythro.ai"
+      },
+      "description": {
+        "en": "High-end web development & AI automation agency in Israel. Custom Java Spring Boot backends, performance-driven Next.js apps with premium GSAP animation, and advanced multi-lingual i18n SEO.",
+        "ru": "Профессиональная веб-разработка и ИИ-автоматизация в Израиле. Проектирование enterprise-систем на Java Spring Boot, разработка сайтов на Next.js с анимацией GSAP и бесшовным мультиязычным SEO.",
+        "he": "סוכנות פיתוח פרימיום ואוטומציית AI בישראל. פיתוח מערכות Enterprise ב-Java Spring Boot, בניית אתרים ב-Next.js עם אנימציות GSAP מתקדמות, התאמה מלאה ל-RTL וקידום SEO מובנה."
+      }
+    }
+  },
+  "design-branding": {
+    "id": 1,
+    "seo": {
+      "title": {
+        "en": "Premium Web Design, Branding & Motion UX/UI Services | Erythro.ai",
+        "ru": "Веб-Дизайн, Премиальный Брендинг и Проектирование UI/UX | Erythro.ai",
+        "he": "שירותי עיצוב אתרים, מיתוג ו-Motion UX/UI פרימיום | Erythro.ai"
+      },
+      "description": {
+        "en": "High-end digital design agency in Israel. We build a unified corporate digital identity: from high-converting websites and software UI/UX layouts in Figma to custom visual identity, print-ready premium corporate materials, and dynamic motion graphics.",
+        "ru": "Агентство Erythro.ai создает комплексную цифровую айдентику b2b-брендов в Израиле. Проектирование корпоративных сайтов и UI/UX интерфейсов в Figma с поддержкой RTL, премиальный брендинг, полиграфия и интерактивный моушн-дизайн любой сложности. ",
+        "he": "סוכנות עיצוב דיגיטלי מתקדמת בישראל. אנו בונים זהות דיגיטלית תאגידית מאוחדת: מאתרי אינטרנט בעלי המרות גבוהות ותוכנות UI/UX ב-Figma ועד לזהות חזותית בהתאמה אישית, חומרי ארגון פרימיום מוכנים לדפוס וגרפיקה בתנועה דינמית."
+      }
+    }
+  },
+  "enterprise-engineering": {
+    "id": 3,
+    "seo": {
+      "title": {
+        "en": "Enterprise Web Development & High-Load Back-end Services | Erythro.ai",
+        "ru": "Разработка корпоративных веб-приложений и высоконагруженных бэкэнд-сервисов | Erythro.ai",
+        "he": "פיתוח אתרים ארגוניים ושירותי Backend בעומס גבוה | Erythro.ai"
+      },
+      "description": {
+        "en": "Premium full-stack engineering in Israel. Java Spring Boot back-ends, Next.js with Payload CMS, Drizzle ORM, secure OAuth/JWT layers, and n8n AI integrations built on the Antigravity 2.0 scalability standard.",
+        "ru": "Премиум-разработка полного стека в Израиле. Бэкэнд на Java Spring Boot, Next.js с Payload CMS, Drizzle ORM, защищенные уровни OAuth/JWT и интеграция n8n AI, построенные на стандарте масштабируемости Antigravity 2.0.",
+        "he": "הנדסת Full-Stack פרימיום בישראל. ארכיטקטורת צד-שרת (Backend) ב-Java Spring Boot, Next.js עם Payload CMS, Drizzle ORM, שכבות OAuth/JWT מאובטחות, ואינטגרציות n8n AI הבנויות על תקן Antigravity 2.0 להרחבה."
+      }
+    }
+  }
+}

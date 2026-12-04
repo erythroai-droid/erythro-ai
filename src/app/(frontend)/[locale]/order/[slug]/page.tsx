@@ -18,6 +18,9 @@ import { ogImageFields, ogImageForPlan } from '@/lib/ogImages'
 import { verifyProOfferCheckoutAccess } from '@/lib/proOfferCheckoutAccess'
 import { getRequestPrefs } from '@/lib/requestPrefs'
 import { isSiteLocale } from '@/lib/sitePrefs'
+import { absoluteLocaleUrl, localePath, type SiteLocale } from '@/lib/localePath'
+import { routeHref } from '@/lib/localeRoutes'
+import { localePageMetadata } from '@/lib/localePageMetadata'
 
 const SUPPORTED_LOCALES = ['en', 'ru', 'he']
 const DEFAULT_LOCALE = 'en'
@@ -26,6 +29,22 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://erythro.ai'
 interface OrderPageProps {
   params: Promise<{ locale: string; slug: string }>
   searchParams: Promise<{ lang?: string; t?: string }>
+}
+
+/**
+ * Locale of the page copy.
+ * `/ru/order/…`, `/he/order/…` (LOCALE_ROUTES, plan §4 «Фаза 6») — always the URL language.
+ * `/order/…` (EN URL) — as before: `?lang=` from ads LP (cross-subdomain), then the locale cookie.
+ */
+function orderCopyLocale(
+  urlLocale: string,
+  langParam: string | undefined,
+  cookieLocale: string | undefined,
+): SiteLocale {
+  if (urlLocale === 'ru' || urlLocale === 'he') return urlLocale
+  if (isSiteLocale(langParam)) return langParam
+  if (cookieLocale && SUPPORTED_LOCALES.includes(cookieLocale)) return cookieLocale as SiteLocale
+  return DEFAULT_LOCALE
 }
 
 export async function generateStaticParams() {
@@ -46,8 +65,10 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params, searchParams }: OrderPageProps): Promise<Metadata> {
-  const { slug } = await params
+  const { locale: urlLocaleRaw, slug } = await params
   const { lang: langParam, t: accessToken } = await searchParams
+  if (!isSiteLocale(urlLocaleRaw)) return {}
+  const urlLocale: SiteLocale = urlLocaleRaw
   const plan = await getOrderPlanBySlug(slug)
 
   if (!plan) {
@@ -59,12 +80,7 @@ export async function generateMetadata({ params, searchParams }: OrderPageProps)
   }
 
   const cookieStore = await cookies()
-  const cookieLocale = cookieStore.get('NEXT_LOCALE')?.value
-  const locale = isSiteLocale(langParam)
-    ? langParam
-    : cookieLocale && SUPPORTED_LOCALES.includes(cookieLocale)
-      ? cookieLocale
-      : DEFAULT_LOCALE
+  const locale = orderCopyLocale(urlLocale, langParam, cookieStore.get('NEXT_LOCALE')?.value)
 
   const customTitle = tLocale(plan.seoTitle, locale)
   const customDescription = tLocale(plan.seoDescription, locale)
@@ -74,21 +90,30 @@ export async function generateMetadata({ params, searchParams }: OrderPageProps)
   const subtitle = customDescription || tLocale(plan.subtitle, locale)
   const seo = await getCachedSeoSettings()
   const ogImage = ogImageForPlan(plan.slug, seo.ogImage)
-  const ogImages = [ogImageFields(ogImage, title)]
+  const path = `/order/${plan.slug}`
 
-  const gated = isHiddenAuditOrderSlug(plan.slug)
+  // Public plan: canonical on this URL version; hreflang / og:locale while RU/HE versions are
+  // live (flag off → the same output as before Phase 6). `locale` here is the URL language —
+  // on the EN URL the copy may still follow `?lang=` / cookie, as before.
+  if (!isHiddenAuditOrderSlug(plan.slug)) {
+    return localePageMetadata({
+      path,
+      locale: urlLocale,
+      title,
+      description: subtitle,
+      ogImage,
+    })
+  }
+
+  const ogImages = [ogImageFields(ogImage, title)]
   return {
     title,
     description: subtitle,
-    ...(gated
-      ? {
-          robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
-        }
-      : { alternates: { canonical: `/order/${plan.slug}` } }),
+    robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
     openGraph: {
       title,
       description: subtitle,
-      url: `${SITE_URL}/order/${plan.slug}`,
+      url: absoluteLocaleUrl(urlLocale, path, SITE_URL),
       siteName: 'Erythro.ai',
       type: 'website',
       images: ogImages,
@@ -103,7 +128,8 @@ export async function generateMetadata({ params, searchParams }: OrderPageProps)
 }
 
 export default async function OrderPage({ params, searchParams }: OrderPageProps) {
-  await requireRouteLocale(params, '/order')
+  const urlLocale = await requireRouteLocale(params, '/order')
+  const pathLocale = urlLocale === 'en' ? undefined : urlLocale
   const { slug } = await params
   const { lang: langParam, t: accessToken } = await searchParams
   const plan = await getOrderPlanBySlug(slug)
@@ -115,16 +141,17 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
     plan.planId === 'manual' ||
     plan.slug === 'audit-manual'
   ) {
-    permanentRedirect('/audit')
+    permanentRedirect(routeHref(urlLocale, '/audit'))
   }
 
-  // Redirect legacy aliases (e.g. /order/ai-business-card → /order/ai-smart-card) with 308.
+  // Redirect legacy aliases (e.g. /order/ai-business-card → /order/ai-smart-card) with 308,
+  // staying in the URL language (`/ru/order/…` → `/ru/order/…`).
   if (slug !== plan.slug && !isHiddenAuditOrderSlug(plan.slug)) {
     const qs = new URLSearchParams()
     if (langParam) qs.set('lang', langParam)
     if (accessToken) qs.set('t', accessToken)
     const suffix = qs.toString() ? `?${qs.toString()}` : ''
-    permanentRedirect(`/order/${plan.slug}${suffix}`)
+    permanentRedirect(`${localePath(urlLocale, `/order/${plan.slug}`)}${suffix}`)
   }
 
   // Meta ads Pro promo: only from signed email link (?t=).
@@ -136,8 +163,9 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
   }
 
   const prefs = await getRequestPrefs('light')
-  // Prefer ?lang= from ads LP (cross-subdomain; cookie on audit-* does not apply here).
-  const initialLocale = isSiteLocale(langParam) ? langParam : prefs.initialLocale
+  // `/ru|he/order/…` → URL language. EN URL: prefer ?lang= from ads LP (cross-subdomain;
+  // cookie on audit-* does not apply here), then the cookie.
+  const initialLocale = pathLocale ?? (isSiteLocale(langParam) ? langParam : prefs.initialLocale)
   const initialTheme = prefs.initialTheme
   const [content, plans, auditPageContent] = await Promise.all([
     getCachedSiteContent(),
@@ -187,6 +215,7 @@ export default async function OrderPage({ params, searchParams }: OrderPageProps
     <OrderClient
       initialLocale={initialLocale}
       initialTheme={initialTheme}
+      pathLocale={pathLocale}
       content={content}
       plan={plan}
       prev={toNeighbor(prevPlan)}

@@ -3,7 +3,9 @@ import React from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { paymentCopy } from '@/lib/payments/returnCopy'
-import { getRequestPrefs } from '@/lib/requestPrefs'
+import { returnPageLocale } from '@/lib/payments/returnLocale'
+import { absoluteLocaleUrl, isSiteLocale, type SiteLocale } from '@/lib/localePath'
+import { routeHref } from '@/lib/localeRoutes'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,20 +14,28 @@ interface CancelPageProps {
   searchParams: Promise<{ slug?: string }>
 }
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { initialLocale } = await getRequestPrefs()
+export async function generateMetadata({ params }: CancelPageProps): Promise<Metadata> {
+  const { locale: urlLocaleRaw } = await params
+  const urlLocale: SiteLocale = isSiteLocale(urlLocaleRaw) ? urlLocaleRaw : 'en'
+  const initialLocale = await returnPageLocale(params)
+  // Self-canonical + og:url — layout otherwise inherits the locale home (noindex + wrong URL).
+  const pageUrl = absoluteLocaleUrl(urlLocale, '/order/cancel')
   return {
     title: `${paymentCopy('cancelTitle', initialLocale)} | Erythro.ai`,
     robots: { index: false, follow: false },
+    alternates: { canonical: pageUrl },
+    openGraph: { url: pageUrl },
   }
 }
 
 export default async function PaymentCancelPage({ params: routeParams, searchParams }: CancelPageProps) {
-  await requireRouteLocale(routeParams, '/order')
+  const urlLocale = await requireRouteLocale(routeParams, '/order')
   const params = await searchParams
-  const { initialLocale } = await getRequestPrefs()
+  const initialLocale = await returnPageLocale(routeParams)
   const slug = (params.slug || '').replace(/[^a-z0-9-]/gi, '')
-  const orderHref = slug ? `/order/${slug}` : '/'
+  // Back into the URL language (`/ru/order/cancel` → `/ru/order/{slug}`, `/ru`).
+  const orderHref = routeHref(urlLocale, slug ? `/order/${slug}` : '/')
+  const homeHref = routeHref(urlLocale, '/')
   const dir = initialLocale === 'he' ? 'rtl' : 'ltr'
 
   return (
@@ -56,7 +66,7 @@ export default async function PaymentCancelPage({ params: routeParams, searchPar
             {paymentCopy('tryAgain', initialLocale)}
           </Link>
           <Link
-            href="/"
+            href={homeHref}
             className="inline-flex items-center justify-center rounded-[40px] border border-white/20 px-8 py-3 text-sm uppercase tracking-widest text-white/80 transition-colors hover:border-white/40 hover:text-white"
           >
             {paymentCopy('home', initialLocale)}

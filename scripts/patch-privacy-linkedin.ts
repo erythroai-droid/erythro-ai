@@ -5,7 +5,7 @@
  * - legal-privacy.statementDate, §4 paragraphs, §5 bullets ← legalPages.privacy
  * - legal-privacy §6: one retention sentence swapped in place
  *
- * Usage (env must be set before the process starts, see PIT-187):
+ * Usage (env must be set before the process starts, see PIT-191):
  *   pnpm exec cross-env PAYLOAD_DISABLE_PUSH=1 tsx scripts/patch-privacy-linkedin.ts --dry
  *   pnpm exec cross-env PAYLOAD_DISABLE_PUSH=1 tsx scripts/patch-privacy-linkedin.ts
  * Live site cache: soft-save Legal — Privacy Policy in the production admin afterwards.
@@ -40,7 +40,7 @@ const short = (s: string) => (s.length > 110 ? `${s.slice(0, 110)}…` : s)
 
 async function main() {
   if (process.env.PAYLOAD_DISABLE_PUSH !== '1') {
-    throw new Error('Run with cross-env PAYLOAD_DISABLE_PUSH=1 (PIT-187)')
+    throw new Error('Run with cross-env PAYLOAD_DISABLE_PUSH=1 (PIT-191)')
   }
   const payload = await getPayload({ config })
   console.log(DRY ? 'DRY RUN' : 'APPLY')

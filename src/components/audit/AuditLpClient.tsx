@@ -6,7 +6,6 @@ import HeaderChipStrip from '@/components/HeaderChipStrip'
 import WhatsAppButton from '@/components/WhatsAppButton'
 import { SiteContentProvider, useSiteContent } from '@/components/SiteContentProvider'
 import StylizedSectionTitle from '@/components/StylizedSectionTitle'
-import AuditLpForm from '@/components/audit/AuditLpForm'
 import AuditLpPaidForm from '@/components/audit/AuditLpPaidForm'
 import type { SiteContent } from '@/lib/defaultContent'
 import type { AuditPageContent } from '@/lib/auditPage'
@@ -14,7 +13,7 @@ import {
   AUDIT_LP_LOCALES,
   auditLpCopyFor,
   auditLpHrefForLocale,
-  mainSiteUrl,
+  mainSiteUrlWithLang,
   tAuditLp,
   type AuditLpLocale,
   type AuditLpProduct,
@@ -25,7 +24,7 @@ import { useSitePrefs } from '@/hooks/useSitePrefs'
 interface AuditLpClientProps {
   locale: AuditLpLocale
   /** Ads LP product — free form or Grow checkout for Pro / Diagnostic. */
-  product?: AuditLpProduct
+  product: AuditLpProduct
   content: SiteContent
   auditPageContent: AuditPageContent
 }
@@ -204,7 +203,7 @@ export function AuditLpHeader({
       {bare ? null : <HeaderChipStrip page="legal" pin={false} />}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex w-full items-center justify-between gap-3 px-[30px] py-5 lg:px-[50px] lg:py-8">
         <a
-          href={mainSiteUrl('/')}
+          href={mainSiteUrlWithLang('/', locale)}
           className="pointer-events-auto flex min-w-0 items-center text-white transition-opacity hover:opacity-80"
           aria-label={logoAlt}
         >
@@ -252,7 +251,7 @@ export function AuditLpFooter({ locale, theme }: { locale: string; theme: 'light
           {footer.legalLinks.map((link) => (
             <a
               key={link.id}
-              href={mainSiteUrl(link.href)}
+              href={mainSiteUrlWithLang(link.href, locale)}
               className={`text-xs uppercase leading-[1.5] transition-colors ${
                 isLight ? 'text-coal-900 hover:text-[#e52421]' : 'text-white hover:text-gold-500'
               }`}
@@ -280,7 +279,7 @@ export function AuditLpFooter({ locale, theme }: { locale: string; theme: 'light
  */
 export default function AuditLpClient({
   locale: lockedLocale,
-  product = 'free',
+  product,
   content,
   auditPageContent,
 }: AuditLpClientProps) {
@@ -381,16 +380,12 @@ export default function AuditLpClient({
           </div>
 
           <div className="w-full min-w-0">
-            {product === 'pro' || product === 'diagnostic' ? (
-              <AuditLpPaidForm
-                locale={locale}
-                product={product}
-                theme={theme}
-                page={auditPageContent}
-              />
-            ) : (
-              <AuditLpForm locale={locale} theme={theme} page={auditPageContent} />
-            )}
+            <AuditLpPaidForm
+              locale={locale}
+              product={product}
+              theme={theme}
+              page={auditPageContent}
+            />
           </div>
 
           <div className="grid w-full grid-cols-1 items-stretch gap-4 sm:gap-5 lg:grid-cols-3 lg:gap-6">
@@ -490,7 +485,7 @@ export default function AuditLpClient({
         <CookieConsent
           locale={locale}
           theme={theme}
-          privacyHref={mainSiteUrl('/privacy')}
+          privacyHref={mainSiteUrlWithLang('/privacy', locale)}
         />
       </div>
     </SiteContentProvider>

@@ -67,14 +67,38 @@ describe('flag helpers', () => {
   })
 })
 
-describe('section readiness (Phase 1: home only)', () => {
-  it('home is ready; inner sections are not', () => {
+describe('section readiness (Phase 1: home, 3: static pages, 4: services / portfolio, 5: blog)', () => {
+  it('home, static pages, services, portfolio and blog are ready; other sections are not', () => {
     expect(isLocalizedSection('/')).toBe(true)
     expect(isLocalizedSection('/ru')).toBe(true)
     expect(isLocalizedSection('/#cases')).toBe(true)
     expect(isLocalizedSection('/?utm_source=x')).toBe(true)
-    expect(isLocalizedSection('/audit')).toBe(false)
-    expect(isLocalizedSection('/he/blog/x')).toBe(false)
+    for (const path of [
+      '/about',
+      '/contacts',
+      '/privacy',
+      '/terms',
+      '/accessibility',
+      '/he/privacy',
+      '/services/development',
+      '/portfolio',
+      '/portfolio/ember',
+      '/ru/portfolio/ember',
+      '/blog',
+      '/blog/page/2',
+      '/he/blog/x',
+    ]) {
+      expect(isLocalizedSection(path)).toBe(true)
+    }
+    expect(isLocalizedSection('/audit')).toBe(true)
+    expect(isLocalizedSection('/ru/order/audit-pro')).toBe(true)
+    expect(isLocalizedSection('/order/success')).toBe(true)
+    expect(isLocalizedSection('/he/audit/report/1')).toBe(false)
+    expect(isLocalizedSection('/audit/report/1')).toBe(false)
+    expect(isLocalizedSection('/unsubscribe')).toBe(false)
+    expect(isLocalizedSection('/blogger')).toBe(false)
+    expect(isLocalizedSection('/abouts')).toBe(false)
+    expect(isLocalizedSection('/portfolios')).toBe(false)
   })
 
   it('matches custom sections on whole segments', () => {
@@ -88,7 +112,8 @@ describe('section readiness (Phase 1: home only)', () => {
     expect(hasLocaleRoute('en', '/audit', off)).toBe(true)
     expect(hasLocaleRoute('ru', '/', off)).toBe(false)
     expect(hasLocaleRoute('ru', '/', both)).toBe(true)
-    expect(hasLocaleRoute('ru', '/audit', both)).toBe(false)
+    expect(hasLocaleRoute('ru', '/audit', both)).toBe(true)
+    expect(hasLocaleRoute('ru', '/audit/report/1', both)).toBe(false)
     expect(hasLocaleRoute('ru', '/', heOnly)).toBe(false)
   })
 })
@@ -100,11 +125,14 @@ describe('routeHref (links never point at a 404)', () => {
     expect(routeHref('ru', '/audit', off)).toBe('/audit')
   })
 
-  it('flag on: home links keep the prefix, unready sections fall back to EN', () => {
+  it('flag on: links keep the prefix, service paths stay EN', () => {
     expect(routeHref('ru', '/', both)).toBe('/ru')
     expect(routeHref('he', '/#cases', both)).toBe('/he#cases')
-    expect(routeHref('he', '/audit', both)).toBe('/audit')
-    expect(routeHref('he', '/he/audit', both)).toBe('/audit')
+    expect(routeHref('he', '/audit', both)).toBe('/he/audit')
+    expect(routeHref('ru', '/order/audit-pro?lang=ru', both)).toBe('/ru/order/audit-pro?lang=ru')
+    expect(routeHref('ru', '/audit/report/1?k=x', both)).toBe('/audit/report/1?k=x')
+    expect(routeHref('he', '/he/audit', both)).toBe('/he/audit')
+    expect(routeHref('en', '/he/audit', both)).toBe('/audit')
     expect(routeHref('ru', '/', heOnly)).toBe('/')
     expect(routeHref('en', '/', both)).toBe('/')
   })
@@ -146,9 +174,10 @@ describe('localeSwitchTarget (language switcher)', () => {
     expect(localeSwitchTarget('/', 'ru', heOnly)).toBeNull()
   })
 
-  it('unready sections switch in place', () => {
-    expect(localeSwitchTarget('/audit', 'ru', both)).toBeNull()
-    expect(localeSwitchTarget('/blog/post', 'he', both)).toBeNull()
+  it('audit and checkout move between language versions; service paths switch in place', () => {
+    expect(localeSwitchTarget('/audit', 'ru', both)).toBe('/ru/audit')
+    expect(localeSwitchTarget('/order/audit-pro', 'he', both)).toBe('/he/order/audit-pro')
+    expect(localeSwitchTarget('/audit/report/1', 'ru', both)).toBeNull()
   })
 })
 
@@ -210,10 +239,13 @@ describe('localeProxyDecision', () => {
     }
   })
 
-  it('flag on: live locale URLs pass, unready sections 404', () => {
+  it('flag on: live locale URLs pass, service paths 404', () => {
     expect(localeProxyDecision('/ru', both)).toEqual({ type: 'pass' })
     expect(localeProxyDecision('/he', both)).toEqual({ type: 'pass' })
-    expect(localeProxyDecision('/ru/audit', both).type).toBe('not-found')
+    expect(localeProxyDecision('/ru/audit', both)).toEqual({ type: 'pass' })
+    expect(localeProxyDecision('/he/order/audit-pro', both)).toEqual({ type: 'pass' })
+    expect(localeProxyDecision('/ru/audit/report/1', both).type).toBe('not-found')
+    expect(localeProxyDecision('/he/unsubscribe', both).type).toBe('not-found')
     expect(localeProxyDecision('/ru', heOnly).type).toBe('not-found')
     expect(localeProxyDecision('/he/api/contact', both).type).toBe('not-found')
   })

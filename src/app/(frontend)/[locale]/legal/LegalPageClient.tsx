@@ -20,6 +20,8 @@ interface LegalPageClientProps {
   initialTheme?: 'light' | 'dark'
   /** ISR pages: hydrate locale/theme from storage after mount (no SSR cookies). */
   clientHydratePrefs?: boolean
+  /** `/ru/…`, `/he/…` (LOCALE_ROUTES): SSR + UI in the URL language, never overridden. */
+  pathLocale?: 'ru' | 'he'
   content: SiteContent
   page: LegalPage
 }
@@ -28,6 +30,7 @@ export default function LegalPageClient({
   initialLocale,
   initialTheme,
   clientHydratePrefs,
+  pathLocale,
   content,
   page,
 }: LegalPageClientProps) {
@@ -36,7 +39,11 @@ export default function LegalPageClient({
     initialLocale,
     'dark',
     initialTheme,
-    clientHydratePrefs ? { clientHydratePrefs: true } : undefined,
+    pathLocale
+      ? { pathLocale }
+      : clientHydratePrefs
+        ? { clientHydratePrefs: true }
+        : undefined,
   )
   const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false)
 

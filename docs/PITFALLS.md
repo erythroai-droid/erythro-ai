@@ -226,7 +226,7 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
-## PIT-187 — `tsx scripts/*.ts` with Payload prompts a destructive schema push against prod
+## PIT-191 — `tsx scripts/*.ts` with Payload prompts a destructive schema push against prod
 
 **Tags:** `payload`, `drizzle`, `push`, `supabase`, `scripts`, `esm`
 **Seen:** 2026-12-04 — a one-off CMS script on branch `feat/locale-routes-phase-0` (`tsx`, prod `DATABASE_URL`) stopped at «Accept warnings and push schema to database? (y/N)» listing deletes: `mail_opens` (68 rows), `mail_unsubscribes`, `solution_plans_features.home_only`, `solution_plans_features_locales.full`, `audit_page_locales.seo_title`, … Nobody answered, the process was killed; read-only check confirmed nothing was dropped.
@@ -236,6 +236,70 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 **Fix:** For that task the CMS row was changed with a plain parameterized SQL `UPDATE` (no Payload), then cache busted by soft-save.
 
 **Prevent:** Run Payload scripts as `cross-env PAYLOAD_DISABLE_PUSH=1 tsx scripts/<name>.ts` (env set before Node starts), or put the env line in a separate first import. Never answer `y` to that prompt. Before any script against prod from a feature branch, assume its schema may be behind `main`.
+
+---
+
+## PIT-190 — Hero H1 carries another locale's words (layout reserve text)
+
+**Tags:** `seo`, `h1`, `hero`, `i18n`, `layout`
+**Seen:** 2026-12-03 — Googlebot audit: `<h1>` on `/`, `/he`, `/ru` read «МАСШТАБИРУЕМЫЕ СИСТЕМЫ ENGINEERING FUTURE» / «… הנדסת העתיד» / «… Проектируем будущее».
+
+**Symptom:** The homepage H1 text in the HTML (and in `textContent`) starts with a Russian phrase on every locale, before the real headline.
+
+**Cause:** `HeroSection` / `HeroMotionText` size the heading with an invisible `aria-hidden` slot span. Its text is `layoutReserveText` — the longest motion phrase across EN/RU/HE (always the Russian «МАСШТАБИРУЕМЫЕ СИСТЕМЫ»). `aria-hidden` + `visibility: hidden` hide it from screen readers and eyes, but the words are still DOM text inside `<h1>`, so crawlers read them.
+
+**Fix:** The slot span is empty and carries `data-reserve={text}`; the text is drawn by `before:content-[attr(data-reserve)]`. Same box size (pseudo-element is inline content of the block span), `slotRef` geometry for GSAP unchanged, but the H1 DOM text is only the visible headline.
+
+**Prevent:** Layout-reserve / measuring text inside a heading goes into CSS `content` (or outside the heading), never into DOM text nodes.
+
+---
+
+## PIT-189 — Blog loader caches an empty list on a DB error (RSS / markdown / sitemap lose posts)
+
+**Tags:** `blog`, `cache`, `unstable_cache`, `supabase`, `build`
+**Seen:** 2026-12-02 — local `next build` while verifying PIT-188: first attempt hit Supabase «remaining connection slots are reserved» (15 build workers); afterwards `/blog/rss.xml` had 0 items and `/api/markdown-negotiate?path=/ru/blog` showed «no articles yet», while the prerendered blog pages were full. Prod was fine at that moment (RSS 25, markdown OK).
+
+**Symptom:** Blog disappears from route handlers (RSS, markdown, possibly sitemap rows) until a blog save / `revalidateTag`; pages may still be full because another bundle cached a good list.
+
+**Cause:** `fetchPublishedBlogPosts()` (`src/lib/blogCms.ts`) catches DB errors and returns `[]`; `getCachedPublishedBlogPosts` wraps it in `unstable_cache` with `revalidate: false`, so the fallback is cached forever — the same pattern PIT-186 removed from the site-content loaders. Each server bundle (pages vs route handlers) gets its own cache key, so one can hold the posts and another `[]`. Locally `.next/cache/fetch-cache` also survives rebuilds, so a retry build reuses the poisoned entry.
+
+**Fix (2026-12-02, branch `fix/blog-cache-no-fallback`):** as in PIT-186 — `fetchPublishedBlogPosts` throws on Payload/DB failure; `getCachedPublishedBlogPosts` (now an `async function` around a module-level `unstable_cache`) catches and returns `[]` for the current request only. Cache key `blog-posts-v1` → `blog-posts-v2-no-fallback-cache` (drops any cached `[]` on deploy). Test: `tests/int/blogCacheFallback.int.spec.ts` with a Next-like `unstable_cache` (stores resolved values, never rejections): DB error → `[]` and nothing cached → next call returns the posts; a cached good list survives a later DB error. On the old loader the first case fails (the `[]` is cached). Verified in a real `next build`: the blog query failed mid-build (`Failed query … blog_posts`), the log showed «fallback not cached», `fetch-cache` held only full lists, and RSS / markdown served all 25 posts afterwards.
+
+**Same pattern in the other CMS loaders (fixed 2026-12-02, branch `fix/cms-cache-no-fallback`):** `src/lib/cmsPages.ts` — portfolio projects / cards / categories, services, order plans (audit pricing plans read the same cache) — and `src/lib/legalPages.server.ts` caught the DB error *inside* `unstable_cache` and returned the static seed, cached until the next CMS save (stale content; the static `ORDER_PLANS` could bring a CMS-disabled package back). Now the `fetch*` loaders and `loadLegalPage` throw; `cachedCmsRead(load, key, fallback, label)` in `cmsPages.ts` and `getCachedLegalPage` serve the static seed for that request only. New keys: `portfolio-projects-v37-…`, `portfolio-project-cards-v10-…`, `portfolio-categories-v3-…`, `service-pages-v5-…`, `order-plans-v12-…`, `legal-page-{id}-v6-…` (all `-no-fallback-cache`). An empty CMS collection still returns the seed — a real result, cached as before. Found while verifying and fixed the same way: `src/lib/auditPage.server.ts` (`loadAuditPage` / `getCachedAuditPage`, key `audit-page-v12-…`) — a local build with DB errors had cached the static «Free AI Website Audit…» title while prod shows the CMS one; `src/lib/consultantKnowledge.server.ts` — knowledge (snapshot with `live: false`, key `consultant-knowledge-v4-…`) and rules (defaults, key `consultant-rules-v2-…`). `getSiteContent.ts` was already fixed in PIT-186; no other `unstable_cache` user in `src/`. Test: `tests/int/cmsCacheFallback.int.spec.ts` (portfolio cards, services, audit page, consultant rules, privacy; fails 5/6 on the old loaders). `vitest.config.mts` aliases `server-only` to Next's empty module so `*.server.ts` modules can be tested. Verified with a real `next build` under DB errors (434 «cannot connect» / «Failed query»): every fallback logged «not cached», the data cache held only CMS results, and `/audit`, portfolio, services, `/order/audit-pro` and the legal pages matched prod.
+
+**Prevent:** Never return a soft fallback from inside `unstable_cache`. Local verification: `rm -rf .next/cache/fetch-cache` before a build and check the build log for «cannot connect to Postgres» before trusting route handlers.
+
+---
+
+## PIT-188 — Blog dates: hydration mismatch when a post is published near midnight (time zone)
+
+**Tags:** `blog`, `hydration`, `react-418`, `timezone`, `intl`
+**Seen:** 2026-12-01 — prod smoke after locale Phase 5: React #418 (`args[]=text`) on `/blog`, `/ru/blog`, `/he/blog` (page 1) and on the two newest posts; clean on posts with other dates. Not found locally: `next start` ran in the reader's time zone.
+
+**Symptom:** Console error #418 for readers in Israel; React re-renders the page root on the client. Visible text is right after hydration («1 декабря 2026 г.»), the SSR HTML says «30 ноября 2026 г.» / «November 30, 2026».
+
+**Cause:** `formatBlogDate()` (`src/lib/blogPosts.ts`) formats `publishedAt` / `updatedAt` with `Intl.DateTimeFormat` without `timeZone`. Vercel renders in UTC, the browser in `Asia/Jerusalem`: `2026-11-30T23:38:21Z` is 30 Nov in UTC and 1 Dec in Israel. Hits every post published between 22:00 and 24:00 UTC (21:00–24:00 in summer). Present since the blog shipped; not related to locale routes (same on the EN `/blog`).
+
+**Fix (2026-12-02, branch `fix/blog-date-timezone`):** `SITE_TIME_ZONE = 'Asia/Jerusalem'` (`src/lib/siteTimeZone.ts` — the business and most readers are in Israel) passed as `timeZone` in `formatBlogDate` (blog index, post header, markdown) and in `LegalBody` `formatUpdatedAt` (same risk for full ISO «updated» dates; date-only values were already pinned to noon). Test: `tests/int/blogDateTimeZone.int.spec.ts` — the PIT-188 post prints «December 1, 2026» / «1 декабря 2026 г.» and the same text under `TZ` = UTC, Jerusalem, Los Angeles, Tokyo (fails on the old code in a UTC run, like CI). On prod since 2026-12-02 (PR #488): SSR prints «December 1, 2026», console clean on `/blog`, `/ru/blog`, the newest post and `/ru/privacy`.
+
+**Prevent:** Any date/time text rendered on the server and hydrated on the client needs an explicit `timeZone`. Smoke-check the console on pages with dates near midnight; a local `next start` in your own time zone will not show it.
+
+---
+
+## PIT-187 — Hydration mismatch on every inner page below 1024px (splash)
+
+**Tags:** `splash`, `hydration`, `mobile`, `react-418`
+**Seen:** 2026-12-01 — locale Phase 3 smoke (`next start`) and prod `erythro.ai/privacy`: React #418 «server rendered HTML didn't match the client» on `/privacy`, `/he/privacy`, `/ru/about`… at widths ≤ 1023px; none at 1280.
+
+**Symptom:** Console error #418 on mobile/tablet widths; React throws away the SSR tree and re-renders the whole root on the client (cost on mobile LCP/INP — the opposite of what the splash skip was for).
+
+**Cause:** `SplashHost` → `shouldSkipSplashSurface()` for organic inner pages returns `false` on the server (`typeof window === 'undefined'`) but `prefersMobileQuickSplash()` (`(max-width: 1023px)`) → `true` on the client. Server renders `<SplashScreen>`, client renders `null`. `sweepOrphanedSplashPlates()` only cleans the leftover plate. Introduced with «Skip splash on inner pages for faster mobile loads» (8340623). Not locale-related. Same mechanism on desktop for paid clicks (`?fbclid=` / `utm_*`): pages are `force-static`, so `useSearchParams()` is empty on the server and filled on the client.
+
+**Fix (2026-12-01, branch `fix/splash-hydration-mismatch`):** the hydration render of `SplashHost` uses only window-free rules — `shouldSkipSplashForPath()` (conversion / LP paths); a `useSyncExternalStore` «hydrated» flag switches to the full `shouldSkipSplashSurface()` right after hydration. `SplashScreen` mounted by that hydration render does nothing when the pre-paint bootstrap already set `data-erythro-skip-splash` (no `resetSplashDone`, no scroll, no GSAP); CSS keeps the plate hidden until `SplashHost` unmounts it. Test: `tests/int/splashHydration.int.spec.ts` (renderToString → hydrateRoot, `onRecoverableError` must stay empty) — fails on the old `SplashHost` (mobile inner + paid click), passes on the fix.
+
+**Side effect found while verifying:** with hydration now keeping the SSR DOM, an EN URL whose UI switches to Hebrew from the cookie swaps the closed accessibility panel from `a11y-panel--right` (`translateX(100%)`) to `--left` (`translateX(-100%)`), and the transform transition swept the closed panel across the screen on load. It was hidden before by the splash plate (desktop) or by React rebuilding the DOM after the mismatch. Fix: closed `.a11y-panel` is `visibility: hidden` (delayed 0.5s so the slide-out still shows), `.is-open` → `visible` immediately.
+
+**Prevent:** Never branch the first render on `window` / `matchMedia` / client-only search params; check the console at a phone width after splash changes. Off-screen panels that can change side (RTL) must be `visibility: hidden` when closed, not only translated.
 
 ---
 

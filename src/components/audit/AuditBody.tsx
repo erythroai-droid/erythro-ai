@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import LocaleLink from '@/components/LocaleLink'
 import { BorderBeam } from 'border-beam'
 import Button from '@/components/Button'
 import { gsap } from 'gsap'
@@ -192,8 +192,8 @@ export default function AuditBody({ locale, theme = 'dark', page = auditPage }: 
       <div className="solution-section-noise absolute inset-0 z-[1] pointer-events-none" aria-hidden />
 
       <div className="relative z-10 mx-auto flex w-full max-w-[1170px] flex-col gap-10 px-[30px] py-12 md:gap-12 md:py-16 lg:gap-14 lg:py-20">
-        <header className="flex w-full flex-col gap-4">
-          <h1 className="m-0 font-sans text-[28px] font-extralight uppercase tracking-[0.08em] md:text-[40px] md:tracking-[0.1em]">
+        <header className="flex w-full flex-col items-center gap-4">
+          <h1 className="m-0 text-center font-sans text-[28px] font-extralight uppercase tracking-[0.08em] md:text-[40px] md:tracking-[0.1em]">
             <span className="text-erythro-500">{title.charAt(0)}</span>
             <span className={headingTone}>{title.slice(1)}</span>
           </h1>
@@ -885,12 +885,12 @@ function AuditPricingCard({
               {tAudit(plan.cta, locale)}
             </Button>
           ) : ctaHref ? (
-            <Link
+            <LocaleLink
               href={ctaHref}
               className={`${SOLUTION_CTA_LINK_CLASS} w-full text-center ${solutionButtonClassName}`}
             >
               {tAudit(plan.cta, locale)}
-            </Link>
+            </LocaleLink>
           ) : (
             <Button
               variant="solution-cta"
@@ -970,14 +970,14 @@ function AuditPricingPanel({
 
       <div className="flex flex-col items-center gap-2 text-center">
         <p className={`m-0 text-sm font-light ${bodyTone}`}>{tAudit(pricing.agency, locale)}</p>
-        <Link
+        <LocaleLink
           href="/contacts"
           className={`text-sm font-medium uppercase tracking-[0.12em] transition-colors ${
             isLight ? 'text-coal-900 hover:text-erythro-500' : 'text-gold-500 hover:text-white'
           }`}
         >
           {tAudit(pricing.agencyCta, locale)}
-        </Link>
+        </LocaleLink>
       </div>
     </div>
   )

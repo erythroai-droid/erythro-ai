@@ -62,7 +62,13 @@
   padding: 24px;
   background: var(--a11y-panel-bg);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
-  transition: transform 0.5s var(--a11y-ease);
+  /* Closed = invisible, whatever the transform does. Hidden only after the slide-out ends
+     (visibility delayed 0.5s). Without this, an EN URL hydrating to an RTL UI (Hebrew cookie)
+     swaps --right → --left and the closed panel visibly sweeps across the screen (PIT-187). */
+  visibility: hidden;
+  transition:
+    transform 0.5s var(--a11y-ease),
+    visibility 0s linear 0.5s;
   user-select: none;
   box-sizing: border-box;
   overflow: hidden;
@@ -87,6 +93,10 @@
 
 .a11y-panel.is-open {
   transform: translateX(0);
+  visibility: visible;
+  transition:
+    transform 0.5s var(--a11y-ease),
+    visibility 0s linear 0s;
 }
 
 /* Scrollable options area; header scrolls with content, footer stays pinned */

@@ -34,12 +34,12 @@ function HeroHeadlineStatic({
 
   return (
     <div className="relative inline-flex min-w-0 w-full max-w-full items-center justify-center overflow-visible lg:w-auto">
+      {/* Reserve text via ::before — sizes the slot without putting other-locale words in the H1 (PIT-190). */}
       <span
         aria-hidden
-        className="invisible block w-full max-w-full whitespace-normal py-[0.12em] text-center lg:w-auto lg:max-w-[min(100%,calc(100%-2rem))] lg:whitespace-nowrap"
-      >
-        {slot}
-      </span>
+        data-reserve={slot}
+        className="invisible block w-full max-w-full whitespace-normal py-[0.12em] text-center before:content-[attr(data-reserve)] lg:w-auto lg:max-w-[min(100%,calc(100%-2rem))] lg:whitespace-nowrap"
+      />
       <span className="absolute inset-0 flex w-full flex-wrap content-center items-center justify-center whitespace-normal py-[0.12em] text-center lg:w-auto lg:flex-nowrap lg:whitespace-nowrap">
         {text}
       </span>

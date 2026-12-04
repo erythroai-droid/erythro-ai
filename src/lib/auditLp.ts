@@ -1,6 +1,7 @@
 import type { SiteLocale } from '@/lib/sitePrefs'
 import { isSiteLocale } from '@/lib/sitePrefs'
 import { normalizeHost } from '@/lib/vercelHost'
+import { siteUrlInLocale } from '@/lib/localeRoutes'
 
 export const AUDIT_LP_LOCALES = ['en', 'ru', 'he'] as const
 export type AuditLpLocale = (typeof AUDIT_LP_LOCALES)[number]
@@ -8,7 +9,8 @@ export type AuditLpLocale = (typeof AUDIT_LP_LOCALES)[number]
 /** Request header set by `proxy` so the LP root layout can SSR `lang` / `dir`. */
 export const LP_LOCALE_HEADER = 'x-lp-locale'
 
-export const AUDIT_LP_PRODUCTS = ['free', 'pro', 'diagnostic', 'calc'] as const
+/** Paid ads LPs still served from their own hosts (`audit-pro-*`, `audit-diag-*`). */
+export const AUDIT_LP_PRODUCTS = ['pro', 'diagnostic'] as const
 export type AuditLpProduct = (typeof AUDIT_LP_PRODUCTS)[number]
 
 export type AuditLpTarget = {
@@ -24,20 +26,11 @@ export const AUDIT_LP_TURNSTILE_ENABLED = false
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://erythro.ai').replace(/\/+$/, '')
 
-/**
- * Production hosts for ads Final URLs (one locale each).
- * Public RU free host is `audit-ru` (live DNS). `audit-rus` stays a middleware
- * alias only — that label was never published in CF DNS (NXDOMAIN).
- */
+/** Production hosts for ads Final URLs (one locale each). */
 export const AUDIT_LP_HOSTS_BY_PRODUCT: Record<
   AuditLpProduct,
   Record<AuditLpLocale, string>
 > = {
-  free: {
-    en: 'audit-en.erythro.ai',
-    ru: 'audit-ru.erythro.ai',
-    he: 'audit-he.erythro.ai',
-  },
   pro: {
     en: 'audit-pro-en.erythro.ai',
     ru: 'audit-pro-ru.erythro.ai',
@@ -48,23 +41,39 @@ export const AUDIT_LP_HOSTS_BY_PRODUCT: Record<
     ru: 'audit-diag-ru.erythro.ai',
     he: 'audit-diag-he.erythro.ai',
   },
-  // Revenue-leak calculator LP: free audit first, then the loss estimate.
-  calc: {
-    en: 'leak-en.erythro.ai',
-    ru: 'leak-ru.erythro.ai',
-    he: 'leak-he.erythro.ai',
-  },
 }
 
 /**
  * AI-audit landing (`/lp/audit/leak/{locale}`, the redesigned leak LP) on its own hosts.
  * Kept outside AUDIT_LP_PRODUCTS: it has its own route and client, not the ads LP shell.
  * Leads from these hosts count as `leak_calc` (free check, WhatsApp follow-up, no Pro upsell).
+ * The CMS value keeps its old name; staff email shows it as `ai_audit_lp`.
  */
 export const LEAK_LP_HOST_BY_LOCALE: Record<AuditLpLocale, string> = {
   en: 'ai-audit-en.erythro.ai',
   ru: 'ai-audit-ru.erythro.ai',
   he: 'ai-audit-he.erythro.ai',
+}
+
+/**
+ * Retired free LPs (decided 2026-11-29): the old free audit `audit-{locale}` (+ the `audit-rus`
+ * alias, never in DNS) and the revenue-leak calculator `leak-{locale}`. Their pages are gone:
+ * proxy 301s them to `ai-audit-{locale}` keeping the query. Only `/api` still answers there, so an
+ * old page left open can finish its request — hence the locale and lead channel stay known.
+ */
+const RETIRED_LP_HOSTS: Record<string, { locale: AuditLpLocale; channel: 'meta_ads' | 'leak_calc' }> = {
+  'audit-en.erythro.ai': { locale: 'en', channel: 'meta_ads' },
+  'audit-ru.erythro.ai': { locale: 'ru', channel: 'meta_ads' },
+  'audit-he.erythro.ai': { locale: 'he', channel: 'meta_ads' },
+  'audit-rus.erythro.ai': { locale: 'ru', channel: 'meta_ads' },
+  'leak-en.erythro.ai': { locale: 'en', channel: 'leak_calc' },
+  'leak-ru.erythro.ai': { locale: 'ru', channel: 'leak_calc' },
+  'leak-he.erythro.ai': { locale: 'he', channel: 'leak_calc' },
+}
+
+/** Locale of a retired free LP host (`audit-*`, `leak-*`) — proxy 301s it to `ai-audit-{locale}`. */
+export function retiredLpLocaleFromHost(host: string | null | undefined): AuditLpLocale | null {
+  return RETIRED_LP_HOSTS[normalizeHost(host)]?.locale ?? null
 }
 
 /** Locale of an AI-audit landing host, or null. */
@@ -107,18 +116,12 @@ export function leakLpInternalPath(locale: AuditLpLocale): string {
   return `/lp/audit/leak/${locale}`
 }
 
-/** Free LP hosts — kept for callers that only mean the express/free ads LP. */
-export const AUDIT_LP_HOST_BY_LOCALE: Record<AuditLpLocale, string> =
-  AUDIT_LP_HOSTS_BY_PRODUCT.free
-
-/** Every ads LP hostname (Turnstile allowlist, splash, etc.). */
+/** Every LP hostname (Turnstile allowlist, analytics, etc.); retired hosts still serve `/api`. */
 export const AUDIT_LP_ALL_HOSTS: readonly string[] = [
-  ...Object.values(AUDIT_LP_HOSTS_BY_PRODUCT.free),
   ...Object.values(AUDIT_LP_HOSTS_BY_PRODUCT.pro),
   ...Object.values(AUDIT_LP_HOSTS_BY_PRODUCT.diagnostic),
-  ...Object.values(AUDIT_LP_HOSTS_BY_PRODUCT.calc),
   ...Object.values(LEAK_LP_HOST_BY_LOCALE),
-  'audit-rus.erythro.ai', // unused free RU alias
+  ...Object.keys(RETIRED_LP_HOSTS),
 ]
 
 const TARGET_BY_HOST: Record<string, AuditLpTarget> = (() => {
@@ -128,7 +131,6 @@ const TARGET_BY_HOST: Record<string, AuditLpTarget> = (() => {
       map[AUDIT_LP_HOSTS_BY_PRODUCT[product][locale]] = { product, locale }
     }
   }
-  map['audit-rus.erythro.ai'] = { product: 'free', locale: 'ru' }
   return map
 })()
 
@@ -146,58 +148,30 @@ export function auditLpTargetFromHost(host: string | null | undefined): AuditLpT
   return TARGET_BY_HOST[h] ?? null
 }
 
-/** Locale locked by an LP subdomain (ads LPs and the AI-audit landing), or null on the main site. */
+/** Locale locked by an LP subdomain (paid ads LPs, the AI-audit landing, retired hosts), or null on the main site. */
 export function auditLpLocaleFromHost(host: string | null | undefined): AuditLpLocale | null {
-  return auditLpTargetFromHost(host)?.locale ?? leakLpLocaleFromHost(host)
+  return (
+    auditLpTargetFromHost(host)?.locale ?? leakLpLocaleFromHost(host) ?? retiredLpLocaleFromHost(host)
+  )
 }
 
 /** Any LP subdomain (ads LPs and the AI-audit landing): splash skip, eager analytics, Turnstile policy. */
 export function isAuditLpHost(host: string | null | undefined): boolean {
-  return auditLpTargetFromHost(host) != null || leakLpLocaleFromHost(host) != null
+  return auditLpLocaleFromHost(host) != null
 }
 
-/** CMS `leadChannel` for free-audit intake (ads LP vs leak calculator vs organic). */
+/** CMS `leadChannel` for free-audit intake (AI-audit landing vs ads LP vs organic). */
 export type AuditLeadChannel = 'organic' | 'meta_ads' | 'leak_calc'
 
 export function auditLeadChannelFromHost(host: string | null | undefined): AuditLeadChannel {
   if (leakLpLocaleFromHost(host)) return 'leak_calc'
-  const target = auditLpTargetFromHost(host)
-  if (!target) return 'organic'
-  if (target.product === 'calc') return 'leak_calc'
-  return 'meta_ads'
+  const retired = RETIRED_LP_HOSTS[normalizeHost(host)]
+  if (retired) return retired.channel
+  return auditLpTargetFromHost(host) ? 'meta_ads' : 'organic'
 }
 
 /**
- * Client email / reopen URL for the revenue-leak calculator LP (step 4 results).
- * Not the A44 `/audit/report/…` page — that stays for free ads LP and organic.
- */
-export function buildLeakCalcResultsUrl(input: {
-  locale: AuditLpLocale | string
-  submissionId: number | string
-  token: string
-  revenue?: number | null
-  clients?: number | null
-}): string {
-  const locale: AuditLpLocale =
-    input.locale === 'ru' || input.locale === 'he' || input.locale === 'en'
-      ? input.locale
-      : 'en'
-  const host = AUDIT_LP_HOSTS_BY_PRODUCT.calc[locale]
-  const u = new URL(`https://${host}/`)
-  u.searchParams.set('report', String(input.submissionId))
-  u.searchParams.set('k', input.token)
-  if (typeof input.revenue === 'number' && Number.isFinite(input.revenue) && input.revenue > 0) {
-    u.searchParams.set('rev', String(Math.round(input.revenue)))
-  }
-  if (typeof input.clients === 'number' && Number.isFinite(input.clients) && input.clients > 0) {
-    u.searchParams.set('clients', String(Math.round(input.clients)))
-  }
-  return u.toString()
-}
-
-/**
- * Public demo used as the step-1 “sample report” on leak-*.erythro.ai.
- * Opens the calc step-4 UI (not `/samples/audit/free-*.html`).
+ * Public demo report opened from the AI-audit landing (“sample report”).
  * Dedicated CMS row: contact-submissions #271 (leadChannel=leak_calc,
  * website=mustang.erythro.ai, name “Leak Calc Public Sample”). Do not delete.
  * Token is intentionally public — same as a shareable email deep link.
@@ -206,14 +180,6 @@ export const LEAK_CALC_SAMPLE_REPORT = {
   submissionId: 271,
   token: 'nSfEylk0oFVPAXynYE_o8YVUA4HOT0z1',
 } as const
-
-export function buildLeakCalcSampleReportUrl(locale: AuditLpLocale | string): string {
-  return buildLeakCalcResultsUrl({
-    locale,
-    submissionId: LEAK_CALC_SAMPLE_REPORT.submissionId,
-    token: LEAK_CALC_SAMPLE_REPORT.token,
-  })
-}
 
 /** Same public demo (#271), opened on the AI-audit landing host `ai-audit-{locale}.erythro.ai`. */
 export function buildLeakLpSampleReportUrl(locale: AuditLpLocale | string): string {
@@ -226,22 +192,20 @@ export function buildLeakLpSampleReportUrl(locale: AuditLpLocale | string): stri
 
 /** Internal App Router path after middleware rewrite. */
 export function auditLpInternalPath(product: AuditLpProduct, locale: AuditLpLocale): string {
-  if (product === 'free') return `/lp/audit/${locale}`
   return `/lp/audit/${product}/${locale}`
 }
 
 /**
- * Path after rewrite: `/lp/audit/ru` or `/lp/audit/pro/ru`.
- * Product segment must be parsed before treating the next token as locale.
+ * Path after rewrite: `/lp/audit/pro/ru` or `/lp/audit/diagnostic/he`.
  * `/lp/audit/leak/{locale}` is the AI-audit landing (not an AUDIT_LP_PRODUCT).
  */
 export function auditLpTargetFromPathname(pathname: string): AuditLpTarget | null {
   const clean = pathname.split('?')[0] || '/'
-  if (/^\/lp\/audit\/leak\/(en|ru|he)(?:\/|$)/.test(clean)) return null
-  const match = clean.match(/^\/lp\/audit\/(?:(pro|diagnostic|calc)\/)?(en|ru|he)(?:\/|$)/)
-  if (!match?.[2] || !isAuditLpLocale(match[2])) return null
-  const product = match[1] && isAuditLpProduct(match[1]) ? match[1] : 'free'
-  return { product, locale: match[2] }
+  const match = clean.match(/^\/lp\/audit\/(pro|diagnostic)\/(en|ru|he)(?:\/|$)/)
+  const product = match?.[1]
+  const locale = match?.[2]
+  if (!isAuditLpProduct(product) || !isAuditLpLocale(locale)) return null
+  return { product, locale }
 }
 
 /** Locale of `/lp/audit/leak/{locale}` (AI-audit landing path), or null. */
@@ -255,39 +219,20 @@ export function auditLpLocaleFromPathname(pathname: string): AuditLpLocale | nul
   return auditLpTargetFromPathname(pathname)?.locale ?? leakLpLocaleFromPathname(pathname)
 }
 
-/** Free / calc / AI-audit hosts are indexable as separate pages; pro / diagnostic stay noindex. */
+/** Only the AI-audit landing is indexable; paid pro / diagnostic LPs stay noindex. */
 export function isIndexableAuditLpProduct(
   product: AuditLpProduct | 'leak' | null | undefined,
 ): boolean {
-  // Only the AI-audit landing (ai-audit-*). Old free (audit-*) and calc (leak-*) LPs are
-  // retired for now (2026-11-29) — noindex, nofollow until they 301 to ai-audit-*.
+  // Old free (audit-*) and calc (leak-*) LPs are retired: proxy 301s their hosts to ai-audit-*.
   return product === 'leak'
 }
 
-export function auditLpPublicOrigin(
-  locale: AuditLpLocale,
-  product: AuditLpProduct = 'free',
-): string {
+export function auditLpPublicOrigin(locale: AuditLpLocale, product: AuditLpProduct): string {
   return `https://${AUDIT_LP_HOSTS_BY_PRODUCT[product][locale]}`
 }
 
-export function auditLpCanonicalUrl(
-  locale: AuditLpLocale,
-  product: AuditLpProduct = 'free',
-): string {
+export function auditLpCanonicalUrl(locale: AuditLpLocale, product: AuditLpProduct): string {
   return `${auditLpPublicOrigin(locale, product)}/`
-}
-
-/** hreflang map for ads LP subdomains of one product. */
-export function auditLpLanguageAlternates(
-  product: AuditLpProduct = 'free',
-): Record<string, string> {
-  return {
-    en: auditLpCanonicalUrl('en', product),
-    ru: auditLpCanonicalUrl('ru', product),
-    he: auditLpCanonicalUrl('he', product),
-    'x-default': auditLpCanonicalUrl('en', product),
-  }
 }
 
 function usePathLpHref(currentHost?: string | null): boolean {
@@ -307,7 +252,7 @@ function usePathLpHref(currentHost?: string | null): boolean {
  */
 export function auditLpHrefForLocale(
   target: AuditLpLocale,
-  product: AuditLpProduct = 'free',
+  product: AuditLpProduct,
   currentHost?: string | null,
 ): string {
   if (usePathLpHref(currentHost)) return auditLpInternalPath(product, target)
@@ -315,7 +260,7 @@ export function auditLpHrefForLocale(
 }
 
 /** CMS / order plan slug for paid LPs. */
-export function auditLpPlanSlug(product: Exclude<AuditLpProduct, 'free' | 'calc'>): string {
+export function auditLpPlanSlug(product: AuditLpProduct): string {
   return product === 'pro' ? 'audit-pro' : 'audit-diagnostic'
 }
 
@@ -325,17 +270,13 @@ export function mainSiteUrl(path = '/'): string {
   return path.startsWith('/') ? `${SITE_URL}${path}` : `${SITE_URL}/${path}`
 }
 
-/** Absolute main-site URL with `?lang=` for cross-subdomain locale (ads LP → apex). */
+/**
+ * Absolute main-site URL in `locale` for links from the ads LPs (cross-subdomain → apex).
+ * The prefixed URL (`/ru/audit`) when that version is live (LOCALE_ROUTES, plan §4 «Фаза 6»),
+ * otherwise the EN URL with `?lang=` so the apex page still opens in that language (as before).
+ */
 export function mainSiteUrlWithLang(path: string, locale: string): string {
-  const base = mainSiteUrl(path)
-  if (!isSiteLocale(locale)) return base
-  try {
-    const u = new URL(base)
-    u.searchParams.set('lang', locale)
-    return u.toString()
-  } catch {
-    return base
-  }
+  return siteUrlInLocale(SITE_URL, path, locale)
 }
 
 export function toSiteLocale(locale: AuditLpLocale): SiteLocale {
@@ -359,8 +300,6 @@ type AuditLpCopyBundle = {
   metaTitle?: Localized
   /** HTML meta description when set; CMS / subhead may still win on free LP. */
   metaDescription?: Localized
-  /** Longer abstract for JSON-LD / AI agents. */
-  aiDescription?: Localized
   eyebrow: Localized
   headline: Localized
   subhead: Localized
@@ -458,7 +397,7 @@ const SHARED_SCALES = [
   },
 ] as const
 
-/** Ads LP copy — shorter than `/audit`, fixed per locale page. */
+/** Free-audit form copy (AuditLpForm on the AI-audit landing) + shared LP chrome. */
 export const auditLpCopy = {
   sectionTitle: {
     en: 'AI Audit Free',
@@ -474,11 +413,6 @@ export const auditLpCopy = {
     en: 'Free AI website audit: mobile PageSpeed, conversion risks, UX friction, and AI visibility in ChatGPT & Perplexity. Score 0–100 and top-3 risks — no card required.',
     ru: 'Бесплатный AI-аудит сайта: PageSpeed mobile, риски конверсии, UX и видимость в ChatGPT и Perplexity. Оценка 0–100 и топ-3 риска — карта не нужна.',
     he: 'ביקורת אתר AI בחינם: PageSpeed במובייל, סיכוני המרה, UX ונראות ב-ChatGPT ו-Perplexity. ציון 0–100 ו-3 סיכונים מובילים — בלי כרטיס אשראי.',
-  } satisfies Localized,
-  aiDescription: {
-    en: 'Erythro.ai Free AI Website Audit is an online tool that crawls a homepage and scores speed (mobile & desktop PageSpeed / Core Web Vitals), lead-form and CRO friction, SEO and security signals, plus AI Search Visibility for assistants such as ChatGPT, Claude and Perplexity. Users submit a URL and contact details; results include a 0–100 score, top-3 risks and an open HTML report. No payment card is required. Locales: English, Russian, Hebrew. Hosts: audit-en.erythro.ai, audit-ru.erythro.ai, audit-he.erythro.ai. Publisher: Erythro.ai.',
-    ru: 'Бесплатный AI-аудит сайта Erythro.ai — онлайн-инструмент: съём главной и оценка скорости (PageSpeed / Core Web Vitals mobile и desktop), трения форм и CRO, SEO и безопасности, плюс AI Search Visibility для ChatGPT, Claude и Perplexity. Нужны URL и контакты; в отчёте оценка 0–100, топ-3 риска и открытый HTML. Карта не нужна. Языки: EN, RU, HE. Домены: audit-en/ru/he.erythro.ai. Издатель: Erythro.ai.',
-    he: 'ביקורת אתר AI בחינם של Erythro.ai היא כלי מקוון שסורק את דף הבית ומעריך מהירות (PageSpeed / Core Web Vitals במובייל ובדסקטופ), חיכוך בטפסים ו-CRO, אותות SEO ואבטחה, וכן נראות חיפוש AI ב-ChatGPT, Claude ו-Perplexity. נדרשים כתובת אתר ופרטי קשר; בדוח ציון 0–100, 3 סיכונים מובילים ו-HTML פתוח. אין צורך בכרטיס אשראי. שפות: EN, RU, HE. דומיינים: audit-en/ru/he.erythro.ai. מפרסם: Erythro.ai.',
   } satisfies Localized,
   eyebrow: {
     en: 'Free AI audit',
@@ -935,10 +869,7 @@ export const auditLpProCopy = {
 } as const satisfies AuditLpCopyBundle
 
 export function auditLpCopyFor(product: AuditLpProduct): AuditLpCopyBundle {
-  if (product === 'pro') return auditLpProCopy
-  if (product === 'diagnostic') return auditLpDiagCopy
-  // calc: page copy lives in auditCalcCopy.ts; shared chrome (theme, home link) comes from the free bundle
-  return auditLpCopy
+  return product === 'pro' ? auditLpProCopy : auditLpDiagCopy
 }
 
 export function tAuditLp(field: Localized, locale: string): string {

@@ -19,6 +19,8 @@ interface BlogClientProps {
   initialLocale: string
   initialTheme?: 'light' | 'dark'
   clientHydratePrefs?: boolean
+  /** `/ru/…`, `/he/…` (LOCALE_ROUTES): SSR + UI in the URL language, never overridden. */
+  pathLocale?: 'ru' | 'he'
   content: SiteContent
   posts: BlogPost[]
   page?: number
@@ -29,6 +31,7 @@ export default function BlogClient({
   initialLocale,
   initialTheme,
   clientHydratePrefs,
+  pathLocale,
   content,
   posts,
   page = 1,
@@ -39,7 +42,11 @@ export default function BlogClient({
     initialLocale,
     'dark',
     initialTheme,
-    clientHydratePrefs ? { clientHydratePrefs: true } : undefined,
+    pathLocale
+      ? { pathLocale }
+      : clientHydratePrefs
+        ? { clientHydratePrefs: true }
+        : undefined,
   )
   const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false)
 

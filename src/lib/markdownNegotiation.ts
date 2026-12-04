@@ -12,19 +12,27 @@ import {
   getOrderPlanBySlug,
 } from './cmsPages'
 import { getCachedPublishedBlogPosts, getBlogPostBySlug, blogBodyPlain } from './blogCms'
+import { blogRssUrl } from './blogLocale'
 import {
   blogIndexHref,
-  blogPageCount,
   blogUi,
   formatBlogDate,
   sliceBlogPage,
   tBlog,
 } from './blogPosts'
 import { tLocale, tLocaleList } from './servicePages'
-import { localizeLeakLpHref } from './auditLp'
 import { formatPageFaqBlock, formatPageFaqMarkdown } from './pageFaq'
 import { DEFAULT_LOCALE, absoluteLocaleUrl, parsePathLocale } from './localePath'
 import { liveLocalesForPath, liveUrlLocale } from './localeRoutes'
+import { liveItemLocales, portfolioProjectLocales, serviceLocales } from './localeContent'
+import {
+  blogIndexLiveLocales,
+  blogPageCountForLocale,
+  blogPostLiveLocales,
+  blogPostLocales,
+  blogPostsForLocale,
+  localizeBlogHref,
+} from './blogLocale'
 
 export { shouldServeMarkdown } from './markdownAccept'
 
@@ -67,22 +75,24 @@ export async function generateMarkdownForRoute(
 ): Promise<{ markdown: string; status: number }> {
   const requested = (rawPath.split('?')[0] || '/').replace(/\/+$/, '') || '/'
   const { prefix, path: barePath } = parsePathLocale(requested)
-  const urlLocale = liveUrlLocale(requested)
-  if (urlLocale === null) {
+  const liveLocale = liveUrlLocale(requested)
+  if (liveLocale === null) {
     return {
       status: 404,
       markdown: generateNotFoundMarkdown(requested, resolveLocale(prefix)),
     }
   }
   const prefixedUrl = prefix != null && prefix !== DEFAULT_LOCALE
-  const locale = prefixedUrl ? resolveLocale(urlLocale) : resolveLocale(rawLocale)
+  const locale = prefixedUrl ? resolveLocale(liveLocale) : resolveLocale(rawLocale)
   const pathname = prefix ? barePath : requested
+  /** Language of the URL being described (canonical / language versions). */
+  const urlLocale: SupportedLocale = prefixedUrl ? locale : DEFAULT_LOCALE
 
   // 1. Home page
   if (pathname === '/' || pathname === '/home') {
     return {
       status: 200,
-      markdown: await generateHomeMarkdown(locale, prefixedUrl ? locale : DEFAULT_LOCALE),
+      markdown: await generateHomeMarkdown(locale, urlLocale),
     }
   }
 
@@ -90,7 +100,7 @@ export async function generateMarkdownForRoute(
   if (pathname === '/about') {
     return {
       status: 200,
-      markdown: await generateAboutMarkdown(locale),
+      markdown: await generateAboutMarkdown(locale, urlLocale),
     }
   }
 
@@ -98,7 +108,7 @@ export async function generateMarkdownForRoute(
   if (pathname === '/contacts') {
     return {
       status: 200,
-      markdown: await generateContactsMarkdown(locale),
+      markdown: await generateContactsMarkdown(locale, urlLocale),
     }
   }
 
@@ -106,20 +116,24 @@ export async function generateMarkdownForRoute(
   if (pathname === '/portfolio') {
     return {
       status: 200,
-      markdown: await generatePortfolioIndexMarkdown(locale),
+      markdown: await generatePortfolioIndexMarkdown(locale, urlLocale),
     }
   }
 
   // 5. Portfolio project detail
   if (pathname.startsWith('/portfolio/')) {
     const slug = pathname.slice('/portfolio/'.length).trim()
-    const md = await generatePortfolioProjectMarkdown(slug, locale)
+    const md = await generatePortfolioProjectMarkdown(slug, locale, urlLocale)
     if (md) return { status: 200, markdown: md }
     return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
   }
 
-  // 6. Services index
+  // 6. Services index — markdown-only (no HTML page); EN URL only, so `/ru/services` 404s like
+  // its HTML instead of a RU page canonical to the EN URL.
   if (pathname === '/services') {
+    if (prefixedUrl) {
+      return { status: 404, markdown: generateNotFoundMarkdown(requested, locale) }
+    }
     return {
       status: 200,
       markdown: await generateServicesIndexMarkdown(locale),
@@ -129,29 +143,29 @@ export async function generateMarkdownForRoute(
   // 7. Services detail
   if (pathname.startsWith('/services/')) {
     const slug = pathname.slice('/services/'.length).trim()
-    const md = await generateServiceDetailMarkdown(slug, locale)
+    const md = await generateServiceDetailMarkdown(slug, locale, urlLocale)
     if (md) return { status: 200, markdown: md }
     return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
   }
 
-  // 8. Blog index (+ paginated /blog/page/N)
+  // 8. Blog index (+ paginated /blog/page/N). RU/HE URLs list only their translated posts.
   if (pathname === '/blog') {
     return {
       status: 200,
-      markdown: await generateBlogIndexMarkdown(locale, 1),
+      markdown: await generateBlogIndexMarkdown(locale, 1, urlLocale),
     }
   }
   const blogPageMatch = pathname.match(/^\/blog\/page\/(\d+)$/)
   if (blogPageMatch) {
     const pageNum = Number(blogPageMatch[1])
     const all = await getCachedPublishedBlogPosts()
-    const totalPages = blogPageCount(all.length)
+    const totalPages = blogPageCountForLocale(all, urlLocale)
     if (!Number.isInteger(pageNum) || pageNum < 1 || pageNum > totalPages) {
       return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
     }
     return {
       status: 200,
-      markdown: await generateBlogIndexMarkdown(locale, pageNum),
+      markdown: await generateBlogIndexMarkdown(locale, pageNum, urlLocale),
     }
   }
 
@@ -159,7 +173,7 @@ export async function generateMarkdownForRoute(
   if (pathname.startsWith('/blog/')) {
     const slug = pathname.slice('/blog/'.length).trim()
     if (slug && slug !== 'rss.xml' && !slug.startsWith('page/')) {
-      const md = await generateBlogPostMarkdown(slug, locale)
+      const md = await generateBlogPostMarkdown(slug, locale, urlLocale)
       if (md) return { status: 200, markdown: md }
       return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
     }
@@ -168,7 +182,7 @@ export async function generateMarkdownForRoute(
   // 9. Legal pages
   if (pathname === '/privacy' || pathname === '/terms' || pathname === '/accessibility') {
     const pageId = pathname.slice(1) as LegalPageId
-    const md = await generateLegalMarkdown(pageId, locale)
+    const md = await generateLegalMarkdown(pageId, locale, urlLocale)
     if (md) return { status: 200, markdown: md }
     return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
   }
@@ -176,14 +190,14 @@ export async function generateMarkdownForRoute(
   if (pathname === '/audit') {
     return {
       status: 200,
-      markdown: generateAuditMarkdownStub(locale),
+      markdown: generateAuditMarkdownStub(locale, urlLocale),
     }
   }
 
   // 10. Order / Solution Plan detail
   if (pathname.startsWith('/order/')) {
     const slug = pathname.slice('/order/'.length).trim()
-    const md = await generateOrderPlanMarkdown(slug, locale)
+    const md = await generateOrderPlanMarkdown(slug, locale, urlLocale)
     if (md) return { status: 200, markdown: md }
     return { status: 404, markdown: generateNotFoundMarkdown(pathname, locale) }
   }
@@ -200,6 +214,30 @@ export async function generateMarkdownForRoute(
 /* ========================================================================= */
 
 /**
+ * Canonical URL of `path` in the URL language. EN keeps the historical form (`https://erythro.ai/`
+ * for the home page, `https://erythro.ai/about` otherwise).
+ */
+function markdownCanonical(path: string, urlLocale: SupportedLocale): string {
+  if (urlLocale === DEFAULT_LOCALE) return path === '/' ? `${SITE_URL}/` : `${SITE_URL}${path}`
+  return absoluteLocaleUrl(urlLocale, path, SITE_URL)
+}
+
+/**
+ * `- **Language versions:** …` while `path` is live in several languages, else `null`.
+ * `live` — per-item pages pass their translated live set (`liveItemLocales`, plan §3.7).
+ */
+function markdownLanguageVersions(
+  path: string,
+  live: readonly SupportedLocale[] = liveLocalesForPath(path),
+): string | null {
+  if (live.length < 2) return null
+  const versions = live.map(
+    (code) => `[${LANGUAGE_NAMES[code]}](${markdownCanonical(path, code)})`,
+  )
+  return `- **Language versions:** ${versions.join(' · ')}`
+}
+
+/**
  * @param urlLocale language of the URL being described (`/ru` → `ru`). EN URL + `?locale=ru`
  *   stays `en` here: the canonical is still `/`.
  */
@@ -208,9 +246,8 @@ async function generateHomeMarkdown(
   urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string> {
   const content = await getCachedSiteContent()
-  const liveLocales = liveLocalesForPath('/')
-  const canonicalUrl =
-    urlLocale === DEFAULT_LOCALE ? `${SITE_URL}/` : absoluteLocaleUrl(urlLocale, '/', SITE_URL)
+  const canonicalUrl = markdownCanonical('/', urlLocale)
+  const languageVersions = markdownLanguageVersions('/')
 
   const lines: string[] = []
 
@@ -224,13 +261,7 @@ async function generateHomeMarkdown(
   lines.push(`> **${preHeading}** — ${subtext}`)
   lines.push('')
   lines.push(`- **Canonical URL:** ${canonicalUrl}`)
-  if (liveLocales.length > 1) {
-    const versions = liveLocales.map((code) => {
-      const href = code === DEFAULT_LOCALE ? `${SITE_URL}/` : absoluteLocaleUrl(code, '/', SITE_URL)
-      return `[${LANGUAGE_NAMES[code]}](${href})`
-    })
-    lines.push(`- **Language versions:** ${versions.join(' · ')}`)
-  }
+  if (languageVersions) lines.push(languageVersions)
   lines.push(`- **Official Site:** ${SITE_URL}`)
   lines.push(`- **Location:** Eilat, Israel`)
   lines.push(`- **Email:** ${content.siteSettings.email || 'order@erythro.ai'}`)
@@ -311,7 +342,10 @@ async function generateHomeMarkdown(
   return lines.join('\n').trim() + '\n'
 }
 
-async function generateAboutMarkdown(locale: SupportedLocale): Promise<string> {
+async function generateAboutMarkdown(
+  locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
+): Promise<string> {
   const content = await getCachedSiteContent()
   const title = tAbout(aboutPage.title, locale)
   const intro = tAbout(aboutPage.intro, locale)
@@ -327,7 +361,8 @@ async function generateAboutMarkdown(locale: SupportedLocale): Promise<string> {
     '',
     `> ${intro}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/about`,
+    `- **Canonical URL:** ${markdownCanonical('/about', urlLocale)}`,
+    ...[markdownLanguageVersions('/about')].filter((line): line is string => Boolean(line)),
     `- **Meta Description:** ${metaDesc}`,
     `- **Official Name:** Erythro.ai`,
     `- **Location:** Eilat, Israel`,
@@ -358,7 +393,10 @@ async function generateAboutMarkdown(locale: SupportedLocale): Promise<string> {
   return lines.join('\n').trim() + '\n'
 }
 
-async function generateContactsMarkdown(locale: SupportedLocale): Promise<string> {
+async function generateContactsMarkdown(
+  locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
+): Promise<string> {
   const content = await getCachedSiteContent()
   const title = tContacts(contactsPage.title, locale)
   const intro = tContacts(contactsPage.intro, locale)
@@ -369,7 +407,8 @@ async function generateContactsMarkdown(locale: SupportedLocale): Promise<string
     '',
     `> ${intro}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/contacts`,
+    `- **Canonical URL:** ${markdownCanonical('/contacts', urlLocale)}`,
+    ...[markdownLanguageVersions('/contacts')].filter((line): line is string => Boolean(line)),
     `- **Description:** ${metaDesc}`,
     '',
     `## Direct Contact Methods`,
@@ -396,20 +435,34 @@ async function generateContactsMarkdown(locale: SupportedLocale): Promise<string
   return lines.join('\n').trim() + '\n'
 }
 
+/** URL of a site page for a reader of a `urlLocale` page: that language when live, else EN. */
+function markdownSiteUrl(path: string, urlLocale: SupportedLocale): string {
+  return markdownCanonical(path, liveLocalesForPath(path).includes(urlLocale) ? urlLocale : DEFAULT_LOCALE)
+}
+
+/**
+ * @param urlLocale language of the index URL: RU/HE list only their translated posts (§3.7) and
+ *   count pages from them.
+ */
 async function generateBlogIndexMarkdown(
   locale: SupportedLocale,
   page = 1,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string> {
-  const all = await getCachedPublishedBlogPosts()
+  const published = await getCachedPublishedBlogPosts()
+  const all = blogPostsForLocale(published, urlLocale)
   const { items: posts, page: safePage, totalPages } = sliceBlogPage(all, page)
-  const canonical = `${SITE_URL}${blogIndexHref(safePage)}`
+  const indexPath = blogIndexHref(safePage)
   const lines: string[] = [
     `# ${tBlog(blogUi.indexTitle, locale)} — Erythro.ai`,
     '',
     `> ${tBlog(blogUi.indexDescription, locale)}`,
     '',
-    `- **Canonical URL:** ${canonical}`,
-    `- **RSS:** ${SITE_URL}/blog/rss.xml`,
+    `- **Canonical URL:** ${markdownCanonical(indexPath, urlLocale)}`,
+    ...[markdownLanguageVersions(indexPath, blogIndexLiveLocales(published, safePage))].filter(
+      (line): line is string => Boolean(line),
+    ),
+    `- **RSS:** ${blogRssUrl(urlLocale)}`,
     `- **Organization:** ${SITE_URL}/#organization`,
   ]
   if (totalPages > 1) {
@@ -424,7 +477,7 @@ async function generateBlogIndexMarkdown(
     lines.push(tBlog(blogUi.emptyBody, locale))
     lines.push('')
     lines.push(`- [AI Website Audit](${SITE_URL}/audit)`)
-    lines.push(`- [About Erythro.ai](${SITE_URL}/about)`)
+    lines.push(`- [About Erythro.ai](${markdownSiteUrl('/about', urlLocale)})`)
     return lines.join('\n').trim() + '\n'
   }
 
@@ -434,7 +487,7 @@ async function generateBlogIndexMarkdown(
     const title = tBlog(post.title, locale)
     const excerpt = tBlog(post.excerpt, locale)
     const date = formatBlogDate(post.publishedAt, locale)
-    lines.push(`### [${title}](${SITE_URL}/blog/${post.slug})`)
+    lines.push(`### [${title}](${markdownCanonical(`/blog/${post.slug}`, urlLocale)})`)
     if (date) lines.push(`- **Published:** ${date}`)
     if (excerpt) lines.push(`- **Summary:** ${excerpt}`)
     if (post.tags.length) lines.push(`- **Tags:** ${post.tags.join(', ')}`)
@@ -444,7 +497,7 @@ async function generateBlogIndexMarkdown(
   if (totalPages > 1) {
     lines.push(`## Pages`)
     for (let p = 1; p <= totalPages; p++) {
-      const href = `${SITE_URL}${blogIndexHref(p)}`
+      const href = markdownCanonical(blogIndexHref(p), urlLocale)
       lines.push(`- [${tBlog(blogUi.pageMetaSuffix, locale)} ${p}](${href})${p === safePage ? ' (current)' : ''}`)
     }
     lines.push('')
@@ -452,8 +505,8 @@ async function generateBlogIndexMarkdown(
 
   lines.push(`## Related`)
   lines.push(`- [AI Website Audit](${SITE_URL}/audit)`)
-  lines.push(`- [About / Brand Facts](${SITE_URL}/about)`)
-  lines.push(`- [Portfolio](${SITE_URL}/portfolio)`)
+  lines.push(`- [About / Brand Facts](${markdownSiteUrl('/about', urlLocale)})`)
+  lines.push(`- [Portfolio](${markdownSiteUrl('/portfolio', urlLocale)})`)
 
   return lines.join('\n').trim() + '\n'
 }
@@ -461,9 +514,13 @@ async function generateBlogIndexMarkdown(
 async function generateBlogPostMarkdown(
   slug: string,
   locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string | null> {
   const post = await getBlogPostBySlug(slug)
   if (!post) return null
+  // §3.7: `/ru/blog/{slug}` without RU copy 404s, like its HTML.
+  if (!blogPostLocales(post).includes(urlLocale)) return null
+  const path = `/blog/${post.slug}`
 
   const title = tBlog(post.title, locale)
   const excerpt = tBlog(post.excerpt, locale)
@@ -476,7 +533,10 @@ async function generateBlogPostMarkdown(
     '',
     excerpt ? `> ${excerpt}` : '',
     '',
-    `- **Canonical URL:** ${SITE_URL}/blog/${post.slug}`,
+    `- **Canonical URL:** ${markdownCanonical(path, urlLocale)}`,
+    ...[markdownLanguageVersions(path, blogPostLiveLocales(post))].filter(
+      (line): line is string => Boolean(line),
+    ),
     `- **Publisher:** Erythro.ai (${SITE_URL}/#organization)`,
     `- **Author:** Erythro.ai`,
   ]
@@ -499,7 +559,7 @@ async function generateBlogPostMarkdown(
   if (post.relatedLinks.length) {
     lines.push(`## ${tBlog(blogUi.relatedHeading, locale)}`)
     for (const raw of post.relatedLinks) {
-      const link = { ...raw, href: localizeLeakLpHref(raw.href, locale) }
+      const link = { ...raw, href: localizeBlogHref(raw.href, urlLocale, locale) }
       const href = link.href.startsWith('http') ? link.href : `${SITE_URL}${link.href.startsWith('/') ? '' : '/'}${link.href}`
       lines.push(`- [${tBlog(link.label, locale)}](${href})`)
     }
@@ -507,15 +567,31 @@ async function generateBlogPostMarkdown(
   }
 
   lines.push(`## Site`)
-  lines.push(`- [Blog index](${SITE_URL}/blog)`)
+  lines.push(`- [Blog index](${markdownSiteUrl('/blog', urlLocale)})`)
   lines.push(`- [AI Website Audit](${SITE_URL}/audit)`)
-  lines.push(`- [About](${SITE_URL}/about)`)
+  lines.push(`- [About](${markdownSiteUrl('/about', urlLocale)})`)
   lines.push(`- [llms.txt](${SITE_URL}/llms.txt)`)
 
   return lines.filter((l, i, arr) => !(l === '' && arr[i - 1] === '')).join('\n').trim() + '\n'
 }
 
-async function generatePortfolioIndexMarkdown(locale: SupportedLocale): Promise<string> {
+/**
+ * Link to a portfolio case for a reader of a `urlLocale` page: its own language version when it is
+ * live and translated (§3.7), otherwise the EN URL.
+ */
+function portfolioProjectUrl(
+  project: Parameters<typeof portfolioProjectLocales>[0] & { slug: string },
+  urlLocale: SupportedLocale,
+): string {
+  const path = `/portfolio/${project.slug}`
+  const live = liveItemLocales(path, portfolioProjectLocales(project))
+  return markdownCanonical(path, live.includes(urlLocale) ? urlLocale : DEFAULT_LOCALE)
+}
+
+async function generatePortfolioIndexMarkdown(
+  locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
+): Promise<string> {
   const [projects, categories] = await Promise.all([
     getCachedPortfolioProjects(),
     getCachedPortfolioCategories(),
@@ -526,7 +602,8 @@ async function generatePortfolioIndexMarkdown(locale: SupportedLocale): Promise<
     '',
     `> Projects built end-to-end — AI agents, web applications, CRM systems, brand identities, and digital products by Erythro.ai.`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/portfolio`,
+    `- **Canonical URL:** ${markdownCanonical('/portfolio', urlLocale)}`,
+    ...[markdownLanguageVersions('/portfolio')].filter((line): line is string => Boolean(line)),
     '',
     `## Categories`,
   ]
@@ -545,7 +622,7 @@ async function generatePortfolioIndexMarkdown(locale: SupportedLocale): Promise<
     const catLabel = project.categoryLabel[locale] || project.categoryLabel.en
     const summary = project.summary[locale] || project.summary.en
     const desc = project.description[locale] || project.description.en
-    const link = `${SITE_URL}/portfolio/${project.slug}`
+    const link = portfolioProjectUrl(project, urlLocale)
 
     lines.push(`### [${title}](${link})`)
     lines.push(`- **Category:** ${catLabel}`)
@@ -566,9 +643,14 @@ async function generatePortfolioIndexMarkdown(locale: SupportedLocale): Promise<
 async function generatePortfolioProjectMarkdown(
   slug: string,
   locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string | null> {
   const project = await getPortfolioProjectBySlug(slug)
   if (!project) return null
+  const path = `/portfolio/${project.slug}`
+  const translated = portfolioProjectLocales(project)
+  // §3.7: `/ru/portfolio/{slug}` without RU copy 404s, like its HTML.
+  if (!translated.includes(urlLocale)) return null
 
   const title = project.title[locale] || project.title.en
   const catLabel = project.categoryLabel[locale] || project.categoryLabel.en
@@ -581,7 +663,8 @@ async function generatePortfolioProjectMarkdown(
     '',
     `> ${summary || desc}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/portfolio/${project.slug}`,
+    `- **Canonical URL:** ${markdownCanonical(path, urlLocale)}`,
+    markdownLanguageVersions(path, liveItemLocales(path, translated)) ?? '',
     `- **Category:** ${catLabel}`,
     project.client ? `- **Client:** ${project.client}` : '',
     project.date ? `- **Date:** ${project.date}` : '',
@@ -621,7 +704,7 @@ async function generatePortfolioProjectMarkdown(
   }
 
   lines.push(`## Next Steps`)
-  lines.push(`- [View all case studies](${SITE_URL}/portfolio)`)
+  lines.push(`- [View all case studies](${markdownCanonical('/portfolio', urlLocale)})`)
   lines.push(`- [Discuss your project with us](${SITE_URL}/contacts)`)
 
   return lines.join('\n').trim() + '\n'
@@ -666,9 +749,14 @@ async function generateServicesIndexMarkdown(locale: SupportedLocale): Promise<s
 async function generateServiceDetailMarkdown(
   slug: string,
   locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string | null> {
   const service = await getServicePageBySlug(slug)
   if (!service) return null
+  const path = `/services/${service.slug}`
+  const translated = serviceLocales(service)
+  // §3.7: `/ru/services/{slug}` without RU copy 404s, like its HTML.
+  if (!translated.includes(urlLocale)) return null
 
   const title = tLocale(service.title, locale)
   const summary = tLocale(service.summary, locale)
@@ -681,7 +769,10 @@ async function generateServiceDetailMarkdown(
     '',
     `> ${summary}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/services/${service.slug}`,
+    `- **Canonical URL:** ${markdownCanonical(path, urlLocale)}`,
+    ...[markdownLanguageVersions(path, liveItemLocales(path, translated))].filter(
+      (line): line is string => Boolean(line),
+    ),
     '',
   ]
 
@@ -737,6 +828,7 @@ async function generateServiceDetailMarkdown(
 async function generateLegalMarkdown(
   pageId: LegalPageId,
   locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string | null> {
   const page = await getCachedLegalPage(pageId)
   if (!page) return null
@@ -751,7 +843,8 @@ async function generateLegalMarkdown(
     '',
     `> ${metaDesc || intro}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/${page.slug}`,
+    `- **Canonical URL:** ${markdownCanonical(`/${page.slug}`, urlLocale)}`,
+    ...[markdownLanguageVersions(`/${page.slug}`)].filter((line): line is string => Boolean(line)),
     page.updatedAt ? `- **Effective Date:** ${page.updatedAt}` : '',
     '',
   ].filter(Boolean)
@@ -796,15 +889,19 @@ async function generateLegalMarkdown(
   return lines.join('\n').trim() + '\n'
 }
 
-function generateAuditMarkdownStub(locale: SupportedLocale): string {
+function generateAuditMarkdownStub(
+  locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
+): string {
   const faq = formatPageFaqMarkdown('audit', locale)
   return [
     `# AI & Website Audit — Erythro.ai`,
     '',
     `> Commercial QA audit on five scales: Speed & Mobile UX, Lead gen & Forms, SEO & Visibility, Security & Stability, AI Visibility & Brand Discovery.`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/audit`,
-    `- **Contact:** [order@erythro.ai](mailto:order@erythro.ai) · [Contacts](${SITE_URL}/contacts)`,
+    `- **Canonical URL:** ${markdownCanonical('/audit', urlLocale)}`,
+    ...[markdownLanguageVersions('/audit')].filter((line): line is string => Boolean(line)),
+    `- **Contact:** [order@erythro.ai](mailto:order@erythro.ai) · [Contacts](${markdownCanonical('/contacts', urlLocale)})`,
     '',
     faq,
   ]
@@ -816,6 +913,7 @@ function generateAuditMarkdownStub(locale: SupportedLocale): string {
 async function generateOrderPlanMarkdown(
   slug: string,
   locale: SupportedLocale,
+  urlLocale: SupportedLocale = DEFAULT_LOCALE,
 ): Promise<string | null> {
   const plan = await getOrderPlanBySlug(slug)
   if (!plan) return null
@@ -832,7 +930,8 @@ async function generateOrderPlanMarkdown(
     '',
     `> **Base Price:** ${basePrice}`,
     '',
-    `- **Canonical URL:** ${SITE_URL}/order/${plan.slug}`,
+    `- **Canonical URL:** ${markdownCanonical(`/order/${plan.slug}`, urlLocale)}`,
+    ...[markdownLanguageVersions(`/order/${plan.slug}`)].filter((line): line is string => Boolean(line)),
   ]
 
   if (subtitle) {

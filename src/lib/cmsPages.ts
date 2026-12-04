@@ -414,109 +414,94 @@ export function mapPortfolioDoc(d: any): PortfolioProject {
 }
 
 async function fetchPortfolioProjects(): Promise<PortfolioProject[]> {
-  try {
-    // Collection `read` requires a user — public ISR must overrideAccess (same as cards).
-    const payload = await getPayloadLocal()
-    const res = await payload.find({
-      collection: 'portfolio-projects',
-      locale: 'all',
-      depth: 1,
-      limit: 100,
-      // Manual `order` first (ascending), then newest-added within the same order.
-      sort: ['order', '-createdAt'],
-      overrideAccess: true,
-    })
-    if (!res.docs?.length) return PORTFOLIO_PROJECTS
-    // Map per-doc so one bad Lexical/body row cannot wipe the whole CMS list
-    // (that fallback hid new slugs and 404'd /portfolio/[slug] — PIT-109).
-    const mapped: PortfolioProject[] = []
-    for (const d of res.docs as any[]) {
-      if (isHiddenPortfolioSlug(d?.slug)) continue
-      try {
-        mapped.push(mapPortfolioDoc(d))
-      } catch (err) {
-        console.error(`[cmsPages] portfolio map failed for slug=${d?.slug}:`, err)
-      }
+  // Collection `read` requires a user — public ISR must overrideAccess (same as cards).
+  const payload = await getPayloadLocal()
+  const res = await payload.find({
+    collection: 'portfolio-projects',
+    locale: 'all',
+    depth: 1,
+    limit: 100,
+    // Manual `order` first (ascending), then newest-added within the same order.
+    sort: ['order', '-createdAt'],
+    overrideAccess: true,
+  })
+  if (!res.docs?.length) return PORTFOLIO_PROJECTS
+  // Map per-doc so one bad Lexical/body row cannot wipe the whole CMS list
+  // (that fallback hid new slugs and 404'd /portfolio/[slug] — PIT-109).
+  const mapped: PortfolioProject[] = []
+  for (const d of res.docs as any[]) {
+    if (isHiddenPortfolioSlug(d?.slug)) continue
+    try {
+      mapped.push(mapPortfolioDoc(d))
+    } catch (err) {
+      console.error(`[cmsPages] portfolio map failed for slug=${d?.slug}:`, err)
     }
-    return mapped.length ? mapped : PORTFOLIO_PROJECTS
-  } catch (err) {
-    console.error('[cmsPages] portfolio fallback:', err)
-    return PORTFOLIO_PROJECTS
   }
+  return mapped.length ? mapped : PORTFOLIO_PROJECTS
 }
 
 /** Card/grid payload — skip Lexical body/summary blobs that bloat `/portfolio` HTML. */
 async function fetchPortfolioProjectCards(): Promise<PortfolioProject[]> {
-  try {
-    const payload = await getPayloadLocal()
-    const res = await payload.find({
-      collection: 'portfolio-projects',
-      locale: 'all',
-      depth: 1,
-      limit: 100,
-      // Manual `order` first (ascending), then newest-added within the same order.
-      sort: ['order', '-createdAt'],
-      overrideAccess: true,
-      select: {
-        slug: true,
-        title: true,
-        order: true,
-        category: true,
-        categoryLabel: true,
-        cardImage: true,
-        heroMedia: true,
-        heroMediaMobile: true,
-        tags: true,
-        stack: true,
-        client: true,
-        date: true,
-        description: true,
-        subtitle: true,
-      },
-    })
-    if (!res.docs?.length) {
-      return PORTFOLIO_PROJECTS.map((p) => ({ ...p, body: [], summary: { en: '' } }))
-    }
-    return res.docs
-      .filter((d: any) => !isHiddenPortfolioSlug(d?.slug))
-      .map((d: any) => {
-      const mapped = mapPortfolioDoc(d)
-      return { ...mapped, body: [], summary: mapped.summary || { en: '' } }
-    })
-  } catch (err) {
-    console.error('[cmsPages] portfolio cards fallback:', err)
+  const payload = await getPayloadLocal()
+  const res = await payload.find({
+    collection: 'portfolio-projects',
+    locale: 'all',
+    depth: 1,
+    limit: 100,
+    // Manual `order` first (ascending), then newest-added within the same order.
+    sort: ['order', '-createdAt'],
+    overrideAccess: true,
+    select: {
+      slug: true,
+      title: true,
+      order: true,
+      category: true,
+      categoryLabel: true,
+      cardImage: true,
+      heroMedia: true,
+      heroMediaMobile: true,
+      tags: true,
+      stack: true,
+      client: true,
+      date: true,
+      description: true,
+      subtitle: true,
+    },
+  })
+  if (!res.docs?.length) {
     return PORTFOLIO_PROJECTS.map((p) => ({ ...p, body: [], summary: { en: '' } }))
   }
+  return res.docs
+    .filter((d: any) => !isHiddenPortfolioSlug(d?.slug))
+    .map((d: any) => {
+    const mapped = mapPortfolioDoc(d)
+    return { ...mapped, body: [], summary: mapped.summary || { en: '' } }
+  })
 }
 
 async function fetchPortfolioCategories(): Promise<PortfolioFilter[]> {
-  try {
-    const payload = await getPayloadLocal()
-    const res = await payload.find({
-      collection: 'portfolio-categories',
-      locale: 'all',
-      depth: 0,
-      limit: 100,
-      sort: 'order',
-      overrideAccess: true,
-      where: { showInFilters: { equals: true } },
-    })
-    if (!res.docs?.length) {
-      return PORTFOLIO_FILTERS.filter((f) => f.id !== 'all')
-    }
-    return res.docs
-      .map((d: any) => {
-        const id = typeof d.value === 'string' ? d.value.trim() : ''
-        if (!id) return null
-        const label = locMap(d.label, { en: id })
-        if (!LOCALES.some((l) => Boolean(label[l]?.trim()))) return null
-        return { id, label } satisfies PortfolioFilter
-      })
-      .filter(Boolean) as PortfolioFilter[]
-  } catch (err) {
-    console.error('[cmsPages] portfolio categories fallback:', err)
+  const payload = await getPayloadLocal()
+  const res = await payload.find({
+    collection: 'portfolio-categories',
+    locale: 'all',
+    depth: 0,
+    limit: 100,
+    sort: 'order',
+    overrideAccess: true,
+    where: { showInFilters: { equals: true } },
+  })
+  if (!res.docs?.length) {
     return PORTFOLIO_FILTERS.filter((f) => f.id !== 'all')
   }
+  return res.docs
+    .map((d: any) => {
+      const id = typeof d.value === 'string' ? d.value.trim() : ''
+      if (!id) return null
+      const label = locMap(d.label, { en: id })
+      if (!LOCALES.some((l) => Boolean(label[l]?.trim()))) return null
+      return { id, label } satisfies PortfolioFilter
+    })
+    .filter(Boolean) as PortfolioFilter[]
 }
 
 function mapServiceDoc(d: any, i: number): ServicePage {
@@ -616,21 +601,16 @@ function mapServiceDoc(d: any, i: number): ServicePage {
 }
 
 async function fetchServicePages(): Promise<ServicePage[]> {
-  try {
-    const payload = await getPayload({ config })
-    const res = await payload.find({
-      collection: 'services',
-      locale: 'all',
-      depth: 1,
-      limit: 100,
-      sort: 'order',
-    })
-    if (!res.docs?.length) return SERVICE_PAGES
-    return res.docs.map((d: any, i: number) => mapServiceDoc(d, i))
-  } catch (err) {
-    console.error('[cmsPages] services fallback:', err)
-    return SERVICE_PAGES
-  }
+  const payload = await getPayload({ config })
+  const res = await payload.find({
+    collection: 'services',
+    locale: 'all',
+    depth: 1,
+    limit: 100,
+    sort: 'order',
+  })
+  if (!res.docs?.length) return SERVICE_PAGES
+  return res.docs.map((d: any, i: number) => mapServiceDoc(d, i))
 }
 
 function localeRichMap(
@@ -927,60 +907,83 @@ function mapOrderFromPlanDoc(d: any, i: number): OrderPlan {
 }
 
 async function fetchOrderPlans(): Promise<OrderPlan[]> {
-  try {
-    const payload = await getPayload({ config })
-    // Single locale:'all' find — previously 4 parallel finds (all+en+ru+he) dominated
-    // Shared Pooler egress. mergePlanLocaleRichText still normalizes Lexical from all-maps.
-    const res = await payload.find({
-      collection: 'solution-plans',
-      depth: 0,
-      limit: 100,
-      sort: 'order',
-      locale: 'all',
-      overrideAccess: true,
-    })
-    if (!res.docs?.length) return ORDER_PLANS
-    const emptyPer = {}
-    const cmsPlans = res.docs.flatMap((d: any, i: number) => {
-      try {
-        const merged = mergePlanLocaleRichText(d, emptyPer)
-        return [mapOrderFromPlanDoc(merged, i)]
-      } catch (err) {
-        console.error('[cmsPages] skip plan', d?.slug ?? d?.id, err)
-        return []
-      }
-    })
-    if (!cmsPlans.length) return ORDER_PLANS
-    const cmsSlugs = new Set(cmsPlans.map((p) => p.slug))
-    const extraStatic = ORDER_PLANS.filter((p) => !cmsSlugs.has(p.slug))
-    return [...cmsPlans, ...extraStatic]
-  } catch (err) {
-    console.error('[cmsPages] order plans fallback:', err)
-    return ORDER_PLANS
+  const payload = await getPayload({ config })
+  // Single locale:'all' find — previously 4 parallel finds (all+en+ru+he) dominated
+  // Shared Pooler egress. mergePlanLocaleRichText still normalizes Lexical from all-maps.
+  const res = await payload.find({
+    collection: 'solution-plans',
+    depth: 0,
+    limit: 100,
+    sort: 'order',
+    locale: 'all',
+    overrideAccess: true,
+  })
+  if (!res.docs?.length) return ORDER_PLANS
+  const emptyPer = {}
+  const cmsPlans = res.docs.flatMap((d: any, i: number) => {
+    try {
+      const merged = mergePlanLocaleRichText(d, emptyPer)
+      return [mapOrderFromPlanDoc(merged, i)]
+    } catch (err) {
+      console.error('[cmsPages] skip plan', d?.slug ?? d?.id, err)
+      return []
+    }
+  })
+  if (!cmsPlans.length) return ORDER_PLANS
+  const cmsSlugs = new Set(cmsPlans.map((p) => p.slug))
+  const extraStatic = ORDER_PLANS.filter((p) => !cmsSlugs.has(p.slug))
+  return [...cmsPlans, ...extraStatic]
+}
+
+/**
+ * Cached CMS read whose static fallback is never cached (PIT-189, same rule as PIT-186):
+ * the `fetch*` loaders throw on Payload / DB failure, so `unstable_cache` stores only real CMS
+ * results; on an error the static seed is served for the current request only and the next
+ * request reads the CMS again. (An empty CMS collection still returns the seed — that is a real
+ * result and is cached as before.)
+ */
+function cachedCmsRead<T>(
+  load: () => Promise<T>,
+  key: string,
+  fallback: () => T,
+  label: string,
+): () => Promise<T> {
+  const cached = unstable_cache(load, [key], { tags: [SITE_CONTENT_TAG], revalidate: false })
+  return async () => {
+    try {
+      return await cached()
+    } catch (err) {
+      console.error(`[cmsPages] ${label} fallback (not cached):`, err)
+      return fallback()
+    }
   }
 }
 
-export const getCachedPortfolioProjects = () =>
-  // v4: keep all locales for client-side language switching (like services)
-  // v10: trim slugs + per-doc map (trailing-space slugs 404'd detail pages)
-  // v26: rosso-garage four languages (EN/RU/HE/AR)
-  unstable_cache(() => fetchPortfolioProjects(), ['portfolio-projects-v36-audit-href-loc'], {
-    tags: [SITE_CONTENT_TAG],
-    revalidate: false,
-  })()
+// v4: keep all locales for client-side language switching (like services)
+// v10: trim slugs + per-doc map (trailing-space slugs 404'd detail pages)
+// v26: rosso-garage four languages (EN/RU/HE/AR)
+// v37: DB errors no longer cache the static seed (PIT-189)
+export const getCachedPortfolioProjects = cachedCmsRead(
+  () => fetchPortfolioProjects(),
+  'portfolio-projects-v37-no-fallback-cache',
+  () => PORTFOLIO_PROJECTS,
+  'portfolio',
+)
 
 /** Lean list for `/portfolio` index — avoids shipping every project body Lexical tree. */
-export const getCachedPortfolioProjectCards = () =>
-  unstable_cache(() => fetchPortfolioProjectCards(), ['portfolio-project-cards-v9-newest-first'], {
-    tags: [SITE_CONTENT_TAG],
-    revalidate: false,
-  })()
+export const getCachedPortfolioProjectCards = cachedCmsRead(
+  () => fetchPortfolioProjectCards(),
+  'portfolio-project-cards-v10-no-fallback-cache',
+  () => PORTFOLIO_PROJECTS.map((p) => ({ ...p, body: [], summary: { en: '' } })),
+  'portfolio cards',
+)
 
-export const getCachedPortfolioCategories = () =>
-  unstable_cache(() => fetchPortfolioCategories(), ['portfolio-categories-v2'], {
-    tags: [SITE_CONTENT_TAG],
-    revalidate: false,
-  })()
+export const getCachedPortfolioCategories = cachedCmsRead(
+  () => fetchPortfolioCategories(),
+  'portfolio-categories-v3-no-fallback-cache',
+  () => PORTFOLIO_FILTERS.filter((f) => f.id !== 'all'),
+  'portfolio categories',
+)
 
 export async function getPortfolioProjectBySlug(
   slug: string,
@@ -994,11 +997,12 @@ export async function getAllPortfolioSlugsCms(): Promise<string[]> {
   return all.map((p) => p.slug)
 }
 
-export const getCachedServicePages = () =>
-  unstable_cache(() => fetchServicePages(), ['service-pages-v4-faq'], {
-    tags: [SITE_CONTENT_TAG],
-    revalidate: false,
-  })()
+export const getCachedServicePages = cachedCmsRead(
+  () => fetchServicePages(),
+  'service-pages-v5-no-fallback-cache',
+  () => SERVICE_PAGES,
+  'services',
+)
 
 export async function getServicePageBySlug(slug: string): Promise<ServicePage | undefined> {
   const { canonicalServiceSlug } = await import('@/lib/internalLinks')
@@ -1022,12 +1026,15 @@ export async function getAllServiceSlugsCms(): Promise<string[]> {
  * Every plan incl. CMS-disabled ones (`enabled: false`). Disabled rows stay in the list so the
  * static ORDER_PLANS fallback never brings a switched-off package back. Public callers use
  * `getCachedOrderPlans` (enabled only).
+ * On a DB error the static list is served for that request only — never cached (PIT-189), so a
+ * CMS-disabled package cannot stay resurrected until the next CMS save.
  */
-const getCachedAllOrderPlans = () =>
-  unstable_cache(() => fetchOrderPlans(), ['order-plans-v11-enabled'], {
-    tags: [SITE_CONTENT_TAG],
-    revalidate: false,
-  })()
+const getCachedAllOrderPlans = cachedCmsRead(
+  () => fetchOrderPlans(),
+  'order-plans-v12-no-fallback-cache',
+  () => ORDER_PLANS,
+  'order plans',
+)
 
 export const isOrderPlanEnabled = (p: Pick<OrderPlan, 'enabled'>) => p.enabled !== false
 

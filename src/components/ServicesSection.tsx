@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+// `/services/{slug}` stays in the URL language on `/ru`, `/he` (Phase 4).
+import Link from '@/components/LocaleLink'
 import { useSiteContent } from './SiteContentProvider'
 import { useContactModal } from './ContactModal'
 import { navigateCtaHref } from '@/lib/ctaNav'

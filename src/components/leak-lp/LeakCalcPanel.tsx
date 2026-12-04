@@ -3,7 +3,7 @@
 import React from 'react'
 import AuditLpForm from '@/components/audit/AuditLpForm'
 import { CalcNumbers, CalcWaiting } from '@/components/audit/CalcReport'
-import { displayDomain } from '@/components/audit/AuditCalcFlow'
+import { displayDomain } from '@/lib/displayDomain'
 import type { AuditPageContent } from '@/lib/auditPage'
 import { auditCalcCopy as baseCopy, fillCalc, tCalc } from '@/lib/auditCalcCopy'
 import type { useLeakCalcFlow } from '@/components/leak-lp/useLeakCalcFlow'

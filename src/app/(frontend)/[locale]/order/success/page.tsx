@@ -6,9 +6,10 @@ import config from '@payload-config'
 import PaymentReturn from '@/components/payment/PaymentReturn'
 import { paymentCopy, type PaymentViewStatus } from '@/lib/payments/returnCopy'
 import { verifyPaymentReturn } from '@/lib/payments/returnSig'
-import { getRequestPrefs } from '@/lib/requestPrefs'
+import { returnPageLocale } from '@/lib/payments/returnLocale'
 import { buildAuditReportPath } from '@/lib/auditReport'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
+import { absoluteLocaleUrl, isSiteLocale } from '@/lib/localePath'
 import type { SiteLocale } from '@/lib/sitePrefs'
 
 export const dynamic = 'force-dynamic'
@@ -23,21 +24,30 @@ function viewStatus(value: string | null | undefined): PaymentViewStatus {
   return 'unknown'
 }
 
-export async function generateMetadata({ searchParams }: SuccessPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params: routeParams,
+  searchParams,
+}: SuccessPageProps): Promise<Metadata> {
   const params = await searchParams
-  const { initialLocale } = await getRequestPrefs()
+  const { locale: urlLocaleRaw } = await routeParams
+  const urlLocale: SiteLocale = isSiteLocale(urlLocaleRaw) ? urlLocaleRaw : 'en'
+  const initialLocale = await returnPageLocale(routeParams)
   const signed = verifyPaymentReturn(params.id, params.sig)
   const titleKey = signed ? 'pendingTitle' : 'unknownTitle'
+  // Self-canonical + og:url — layout otherwise inherits the locale home (noindex + wrong URL).
+  const pageUrl = absoluteLocaleUrl(urlLocale, '/order/success')
   return {
     title: `${paymentCopy(titleKey, initialLocale)} | Erythro.ai`,
     robots: { index: false, follow: false },
+    alternates: { canonical: pageUrl },
+    openGraph: { url: pageUrl },
   }
 }
 
 export default async function PaymentSuccessPage({ params: routeParams, searchParams }: SuccessPageProps) {
   await requireRouteLocale(routeParams, '/order')
   const params = await searchParams
-  const { initialLocale } = await getRequestPrefs()
+  const initialLocale = await returnPageLocale(routeParams)
   const locale: SiteLocale = initialLocale
   const id = params.id?.trim() || ''
   const sig = params.sig?.trim() || ''

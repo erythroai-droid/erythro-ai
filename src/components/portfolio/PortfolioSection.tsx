@@ -2,7 +2,9 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
+// Keeps the reader in the URL language (`/ru/…`) when the case exists there (Phase 4).
+import Link, { usePathLocale } from '@/components/LocaleLink'
+import { itemLinkLocale, portfolioProjectLocales } from '@/lib/localeContent'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import {
@@ -25,6 +27,13 @@ interface PortfolioSectionProps {
   filters: PortfolioFilter[]
 }
 
+/** H1 + subtitle of `/portfolio` — in the page language (indexed `/ru/portfolio`, `/he/portfolio`). */
+const PORTFOLIO_HEADING: Record<string, { title: string; subtitle: string }> = {
+  en: { title: 'PORTFOLIO', subtitle: 'Projects built end-to-end' },
+  ru: { title: 'ПОРТФОЛИО', subtitle: 'Проекты под ключ' },
+  he: { title: 'תיק עבודות', subtitle: 'פרויקטים מקצה לקצה' },
+}
+
 export default function PortfolioSection({
   theme = 'dark',
   locale = 'en',
@@ -32,6 +41,8 @@ export default function PortfolioSection({
   filters,
 }: PortfolioSectionProps) {
   const isLight = theme === 'light'
+  const heading = PORTFOLIO_HEADING[locale] ?? PORTFOLIO_HEADING.en
+  const urlLocale = usePathLocale()
   const sectionRef = React.useRef<HTMLElement | null>(null)
   const gridRef = useRef<HTMLDivElement | null>(null)
   const [activeFilter, setActiveFilter] = useState<PortfolioCategory>('all')
@@ -173,7 +184,7 @@ export default function PortfolioSection({
         <div className="mb-10 flex flex-col items-center gap-[5px] text-center lg:mb-12">
           <h1 className="font-sans text-[32px] font-extralight uppercase leading-tight tracking-[9.6px] lg:text-[48px] lg:leading-[60px]">
             <StylizedSectionTitle
-              text="PORTFOLIO"
+              text={heading.title}
               restClassName={isLight ? 'text-coal-900' : 'text-white'}
             />
           </h1>
@@ -182,7 +193,7 @@ export default function PortfolioSection({
               isLight ? 'text-gold-900' : 'text-gold-800'
             }`}
           >
-            Projects built end-to-end
+            {heading.subtitle}
           </p>
         </div>
 
@@ -233,6 +244,7 @@ export default function PortfolioSection({
             <Link
               key={project.id}
               href={`/portfolio/${project.slug}`}
+              locale={itemLinkLocale(urlLocale, portfolioProjectLocales(project))}
               data-project={project.id}
               className={`group flex flex-col gap-5 ${
                 isLight ? 'text-coal-900' : 'text-white'

@@ -1,10 +1,13 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
+// Keeps the reader in the URL language (`/ru/blog/…`) when the post exists there (Phase 5).
+import Link, { usePathLocale } from '@/components/LocaleLink'
 import Image from 'next/image'
 import type { BlogPost } from '@/lib/blogPosts'
 import { blogUi, formatBlogDate, tBlog } from '@/lib/blogPosts'
+import { blogPostLocales } from '@/lib/blogLocale'
+import { itemLinkLocale } from '@/lib/localeContent'
 import StylizedSectionTitle from '@/components/StylizedSectionTitle'
 import BlogPagination from '@/components/blog/BlogPagination'
 
@@ -24,9 +27,14 @@ export default function BlogIndexBody({
   totalPages = 1,
 }: Props) {
   const isLight = theme === 'light'
+  const urlLocale = usePathLocale()
   const title = tBlog(blogUi.indexTitle, locale)
   const description = tBlog(blogUi.indexDescription, locale)
   const moreLabel = locale === 'he' ? 'עוד' : locale === 'ru' ? 'подробнее' : 'more'
+  // Hebrew reads right-to-left: the "more" arrow points left and sits after the word (on its left).
+  const isRtl = locale === 'he'
+  const moreArrow = isRtl ? '←' : '→'
+  const arrowHover = isRtl ? 'group-hover:-translate-x-0.5' : 'group-hover:translate-x-0.5'
 
   return (
     <section
@@ -82,8 +90,8 @@ export default function BlogIndexBody({
               }`}
             >
               {tBlog(blogUi.emptyCta, locale)}
-              <span aria-hidden className="transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5">
-                →
+              <span aria-hidden className={`transition-transform ${arrowHover}`}>
+                {moreArrow}
               </span>
             </Link>
           </div>
@@ -98,6 +106,7 @@ export default function BlogIndexBody({
                 <li key={post.slug} className="w-full">
                   <Link
                     href={`/blog/${post.slug}`}
+                    locale={itemLinkLocale(urlLocale, blogPostLocales(post))}
                     className={`group relative block w-full overflow-hidden rounded-[5px] sm:rounded-[20px] border border-white/5 p-6 shadow-card-services-dark transition-all duration-500 lg:p-8 ${
                       isLight
                         ? 'hover:border-white/70 hover:shadow-[0_0_30px_0_rgba(255,255,255,0.35)]'
@@ -170,6 +179,7 @@ export default function BlogIndexBody({
                           <span aria-hidden className="shrink-0" />
                         )}
                         <span
+                          dir={isRtl ? 'rtl' : undefined}
                           className={`inline-flex shrink-0 items-center gap-2 font-sans text-sm font-medium transition-colors ${
                             isLight
                               ? 'text-coal-900 group-hover:text-erythro-500'
@@ -177,11 +187,8 @@ export default function BlogIndexBody({
                           }`}
                         >
                           {moreLabel}
-                          <span
-                            aria-hidden
-                            className="transition-transform group-hover:translate-x-0.5"
-                          >
-                            →
+                          <span aria-hidden className={`transition-transform ${arrowHover}`}>
+                            {moreArrow}
                           </span>
                         </span>
                       </div>

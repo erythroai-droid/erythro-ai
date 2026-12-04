@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
+import LocaleLink from '@/components/LocaleLink'
 import { useSiteContent } from '@/components/SiteContentProvider'
 import { aboutPage, tAbout } from '@/lib/aboutPage'
 
@@ -163,7 +163,7 @@ export default function AboutBody({ locale, theme }: Props) {
           <p className={`m-0 font-sans text-base leading-7 ${bodyTone}`}>
             {tAbout(aboutPage.correctionText, locale)}
           </p>
-          <Link
+          <LocaleLink
             href="/contacts"
             className={`inline-flex w-fit rounded-[40px] border px-6 py-3 text-xs uppercase tracking-[0.18em] transition-colors ${
               isLight
@@ -172,7 +172,7 @@ export default function AboutBody({ locale, theme }: Props) {
             }`}
           >
             {tAbout(aboutPage.contactCta, locale)}
-          </Link>
+          </LocaleLink>
         </div>
       </div>
     </section>

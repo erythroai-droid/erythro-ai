@@ -1,7 +1,8 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
+// `/blog/page/{n}` → `/ru/blog/page/{n}` on `/ru/blog` (Phase 5; pages are counted per language).
+import Link from '@/components/LocaleLink'
 import { blogIndexHref, blogUi, tBlog } from '@/lib/blogPosts'
 
 type Props = {
@@ -34,6 +35,9 @@ function pageList(current: number, total: number): Array<number | '…'> {
 }
 
 export default function BlogPagination({ locale, theme, page, totalPages }: Props) {
+  // RTL (Hebrew): «previous» sits on the right and points right, «next» points left.
+  const prevArrow = locale === 'he' ? '→' : '←'
+  const nextArrow = locale === 'he' ? '←' : '→'
   if (totalPages <= 1) return null
 
   const isLight = theme === 'light'
@@ -61,11 +65,11 @@ export default function BlogPagination({ locale, theme, page, totalPages }: Prop
             className={`inline-flex min-h-10 items-center rounded-[2px] border px-3 font-sans text-sm transition-colors ${idle}`}
             rel="prev"
           >
-            ← {tBlog(blogUi.prevPage, locale)}
+            {prevArrow} {tBlog(blogUi.prevPage, locale)}
           </Link>
         ) : (
           <span className={`inline-flex min-h-10 items-center rounded-[2px] border px-3 font-sans text-sm ${disabled}`}>
-            ← {tBlog(blogUi.prevPage, locale)}
+            {prevArrow} {tBlog(blogUi.prevPage, locale)}
           </span>
         )}
 
@@ -100,11 +104,11 @@ export default function BlogPagination({ locale, theme, page, totalPages }: Prop
             className={`inline-flex min-h-10 items-center rounded-[2px] border px-3 font-sans text-sm transition-colors ${idle}`}
             rel="next"
           >
-            {tBlog(blogUi.nextPage, locale)} →
+            {tBlog(blogUi.nextPage, locale)} {nextArrow}
           </Link>
         ) : (
           <span className={`inline-flex min-h-10 items-center rounded-[2px] border px-3 font-sans text-sm ${disabled}`}>
-            {tBlog(blogUi.nextPage, locale)} →
+            {tBlog(blogUi.nextPage, locale)} {nextArrow}
           </span>
         )}
       </div>

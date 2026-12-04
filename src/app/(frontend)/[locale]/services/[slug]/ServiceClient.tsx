@@ -18,6 +18,7 @@ import { getPageFaq } from '@/lib/pageFaq'
 import FaqJsonLd from '@/components/FaqJsonLd'
 import PageFaqSection from '@/components/PageFaqSection'
 import { useSitePrefs } from '@/hooks/useSitePrefs'
+import { absoluteLocaleUrl, type SiteLocale } from '@/lib/localePath'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://erythro.ai'
 
@@ -26,15 +27,18 @@ interface ServiceClientProps {
   initialTheme?: 'light' | 'dark'
   /** ISR pages: hydrate locale/theme from storage after mount (no SSR cookies). */
   clientHydratePrefs?: boolean
+  /** `/ru/…`, `/he/…` (LOCALE_ROUTES): SSR + UI in the URL language, never overridden. */
+  pathLocale?: 'ru' | 'he'
   content: SiteContent
   service: ServicePage
-  relatedCases?: Array<{ slug: string; title: Record<string, string> }>
+  relatedCases?: Array<{ slug: string; title: Record<string, string>; locales?: SiteLocale[] }>
 }
 
 export default function ServiceClient({
   initialLocale,
   initialTheme,
   clientHydratePrefs,
+  pathLocale,
   content,
   service,
   relatedCases = [],
@@ -45,8 +49,14 @@ export default function ServiceClient({
     initialLocale,
     'dark',
     initialTheme,
-    clientHydratePrefs ? { clientHydratePrefs: true } : undefined,
+    pathLocale
+      ? { pathLocale }
+      : clientHydratePrefs
+        ? { clientHydratePrefs: true }
+        : undefined,
   )
+  /** FAQ `@id` = URL of this page version (`brandSchema`: id must match the page URL). */
+  const pageUrl = absoluteLocaleUrl(pathLocale ?? 'en', `/services/${service.slug}`, SITE_URL)
   const [isAccessibilityOpen, setIsAccessibilityOpen] = useState(false)
 
   const pickA11y = (field?: Record<string, string> | null) =>
@@ -132,7 +142,7 @@ export default function ServiceClient({
               <FaqJsonLd
                 items={pageFaq.items}
                 locale={locale}
-                id={`${SITE_URL}/services/${service.slug}#faq`}
+                id={`${pageUrl}#faq`}
               />
               <PageFaqSection block={pageFaq} locale={locale} theme={theme} />
             </div>

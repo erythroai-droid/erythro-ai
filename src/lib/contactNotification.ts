@@ -1,5 +1,6 @@
 import { contactForm } from '@/translations'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
+import { routeHref } from '@/lib/localeRoutes'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -23,7 +24,7 @@ export type ContactNotificationInput = {
   planTotal?: string
   /** Numeric CMS id; rendered as AUD-{id} for audit orders */
   submissionId?: number | string
-  /** Free-audit traffic: leak_calc = revenue-leak calculator LP */
+  /** Free-audit traffic: leak_calc = free AI-audit landing (ai-audit-{locale}; CMS value kept) */
   leadChannel?: 'organic' | 'meta_ads' | 'leak_calc' | null
 }
 
@@ -153,22 +154,35 @@ function mailHeaders(autoSubmitted: AutoSubmitted): Record<string, string> {
   }
 }
 
-const ACK_SIGNATURE_TEXT = [
-  'Customer Service Orders',
-  'Tel. +972505308305',
-  `Email: ${CONTACT_MAILBOX}`,
-  'URL: https://erythro.ai',
-  '----------------------------',
-  'Hi-Load Web Development & Ai Agents Automation',
-].join('\n')
+const ACK_SITE_URL = 'https://erythro.ai'
 
-const ACK_SIGNATURE_HTML = `
+/** Home page in the reply language: `https://erythro.ai/ru` while RU routes are live (plan §4 «Фаза 7»). */
+function ackHomeUrl(locale: AckLocale): string {
+  const href = routeHref(locale, '/')
+  return href === '/' ? ACK_SITE_URL : `${ACK_SITE_URL}${href}`
+}
+
+function ackSignatureText(locale: AckLocale): string {
+  return [
+    'Customer Service Orders',
+    'Tel. +972505308305',
+    `Email: ${CONTACT_MAILBOX}`,
+    `URL: ${ackHomeUrl(locale)}`,
+    '----------------------------',
+    'Hi-Load Web Development & Ai Agents Automation',
+  ].join('\n')
+}
+
+function ackSignatureHtml(locale: AckLocale): string {
+  const home = ackHomeUrl(locale)
+  return `
   <p style="color:#000000;margin:0;">Customer Service Orders</p>
   <p style="color:#000000;margin:0;">Tel. +972505308305</p>
   <p style="color:#000000;margin:0;">Email: <a href="mailto:${CONTACT_MAILBOX}" style="color:#000000;">${CONTACT_MAILBOX}</a></p>
-  <p style="color:#000000;margin:0;">URL: <a href="https://erythro.ai" style="color:#000000;">https://erythro.ai</a></p>
+  <p style="color:#000000;margin:0;">URL: <a href="${home}" style="color:#000000;">${home}</a></p>
   <p style="color:#000000;margin:12px 0 0 0;">Hi-Load Web Development &amp; Ai Agents Automation</p>
 `.trim()
+}
 
 export function buildClientAckEmail(
   input: Pick<ContactNotificationInput, 'name' | 'locale' | 'source' | 'submissionId'>,
@@ -190,8 +204,8 @@ export function buildClientAckEmail(
     ? `${contactForm.ackSubject[locale]} #${ticket}`
     : contactForm.ackSubject[locale]
   const text = ticketLine
-    ? [hello, '', body, ticketLine, '', signoff, ACK_SIGNATURE_TEXT].join('\n')
-    : [hello, '', body, '', signoff, ACK_SIGNATURE_TEXT].join('\n')
+    ? [hello, '', body, ticketLine, '', signoff, ackSignatureText(locale)].join('\n')
+    : [hello, '', body, '', signoff, ackSignatureText(locale)].join('\n')
   const align = locale === 'he' ? 'right' : 'left'
   const ticketHtml = ticket
     ? `<p style="color:#000000;margin:0 0 16px 0;text-align:${align};direction:${dir};">${escapeHtml(ticketLine).replace(
@@ -205,15 +219,25 @@ export function buildClientAckEmail(
       <p style="color:#000000;margin:0 0 16px 0;text-align:${align};direction:${dir};">${escapeHtml(body)}</p>
       ${ticketHtml}
       <p style="color:#000000;margin:0 0 4px 0;text-align:${align};direction:${dir};">${escapeHtml(signoff)}</p>
-      ${ACK_SIGNATURE_HTML}
+      ${ackSignatureHtml(locale)}
     </div>
   `.trim()
   return { subject, text, html }
 }
 
+/**
+ * Staff-facing label of the lead channel. `leak_calc` stays the CMS value, but the leads come from
+ * the free AI-audit landing (ai-audit-{locale}); the old leak-* hosts 301 there.
+ */
+function leadChannelLabel(channel: string | null | undefined): string {
+  const value = channel?.trim()
+  if (!value) return '—'
+  return value === 'leak_calc' ? 'ai_audit_lp' : value
+}
+
 export function buildContactEmail(input: ContactNotificationInput): { subject: string; text: string; html: string } {
   const source = input.source === 'order' ? 'order' : input.source === 'audit' ? 'audit' : 'contact'
-  const isLeak = source === 'audit' && input.leadChannel === 'leak_calc'
+  const isAiAuditLp = source === 'audit' && input.leadChannel === 'leak_calc'
   const ticket = formatSubmissionTicketId(source, input.submissionId)
   const ticketSuffix = ticket ? ` ${ticket}` : ''
   const displayName = input.name.trim() || input.email
@@ -221,13 +245,13 @@ export function buildContactEmail(input: ContactNotificationInput): { subject: s
   const subject =
     source === 'order'
       ? `Erythro.ai order inquiry${ticketSuffix}: ${displayName}`
-      : isLeak
-        ? `Erythro.ai leak calculator${ticketSuffix}: ${displayName}`
+      : isAiAuditLp
+        ? `Erythro.ai free AI audit${ticketSuffix}: ${displayName}`
         : source === 'audit'
           ? `Erythro.ai AI audit${ticketSuffix}: ${displayName}`
           : `Erythro.ai contact${ticketSuffix}: ${displayName}`
   const lines = [
-    `Source: ${isLeak ? 'leak_calculator' : source}`,
+    `Source: ${isAiAuditLp ? 'ai_audit_lp' : source}`,
     ...(ticket ? [`Ticket: ${ticket}`] : []),
     `Name: ${nameLine}`,
     `Email: ${input.email}`,
@@ -235,11 +259,11 @@ export function buildContactEmail(input: ContactNotificationInput): { subject: s
     `Locale: ${input.locale || '—'}`,
   ]
   if (source === 'audit') {
-    lines.push(`Lead channel: ${input.leadChannel?.trim() || '—'}`)
+    lines.push(`Lead channel: ${leadChannelLabel(input.leadChannel)}`)
     lines.push(`Website: ${input.website?.trim() || '—'}`)
     lines.push(`Report language: ${input.auditLanguage || '—'}`)
     lines.push(`Plan: ${input.planSlug?.trim() || '—'}`)
-    if (isLeak) lines.push('Note: free leak check only — follow up via WhatsApp (no paid audit upsell).')
+    if (isAiAuditLp) lines.push('Note: free AI audit only — follow up via WhatsApp (no paid audit upsell).')
     if (input.planTotal?.trim()) lines.push(`Total: ${input.planTotal.trim()}`)
   }
   lines.push('', input.message)
@@ -247,20 +271,20 @@ export function buildContactEmail(input: ContactNotificationInput): { subject: s
   const auditRows =
     source === 'audit'
       ? `
-    <p><strong>Lead channel:</strong> ${escapeHtml(input.leadChannel?.trim() || '—')}</p>
+    <p><strong>Lead channel:</strong> ${escapeHtml(leadChannelLabel(input.leadChannel))}</p>
     <p><strong>Website:</strong> ${escapeHtml(input.website?.trim() || '—')}</p>
     <p><strong>Report language:</strong> ${escapeHtml(input.auditLanguage || '—')}</p>
     <p><strong>Plan:</strong> ${escapeHtml(input.planSlug?.trim() || '—')}</p>
     ${
-      isLeak
-        ? '<p><strong>Note:</strong> Free leak check only — follow up via WhatsApp (no paid audit upsell).</p>'
+      isAiAuditLp
+        ? '<p><strong>Note:</strong> Free AI audit only — follow up via WhatsApp (no paid audit upsell).</p>'
         : ''
     }
     ${input.planTotal?.trim() ? `<p><strong>Total:</strong> ${escapeHtml(input.planTotal.trim())}</p>` : ''}
       `
       : ''
   const html = `
-    <p><strong>Source:</strong> ${escapeHtml(isLeak ? 'leak_calculator' : source)}</p>
+    <p><strong>Source:</strong> ${escapeHtml(isAiAuditLp ? 'ai_audit_lp' : source)}</p>
     ${ticket ? `<p><strong>Ticket:</strong> <code dir="ltr">${escapeHtml(ticket)}</code></p>` : ''}
     <p><strong>Name:</strong> ${escapeHtml(nameLine)}</p>
     <p><strong>Email:</strong> ${escapeHtml(input.email)}</p>

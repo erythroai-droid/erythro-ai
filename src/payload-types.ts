@@ -1909,7 +1909,7 @@ export interface Header {
          */
         description?: string | null;
         /**
-         * Parent link per locale, e.g. #services, #solutions, /contacts, https://audit-ru.erythro.ai. Switch EN/RU/HE in the admin locale bar — each language stores its own Href.
+         * Parent link per locale, e.g. #services, #solutions, /contacts, https://ai-audit-ru.erythro.ai. Switch EN/RU/HE in the admin locale bar — each language stores its own Href.
          */
         href: string;
         /**
@@ -1919,7 +1919,7 @@ export interface Header {
           | {
               label: string;
               /**
-               * Per-locale link, e.g. /audit, https://audit-ru.erythro.ai, https://diag-he.erythro.ai. Switch locale in the admin bar to edit EN/RU/HE separately (Audit technical vs commercial).
+               * Per-locale link, e.g. /audit, https://ai-audit-ru.erythro.ai, https://audit-diag-he.erythro.ai. Switch locale in the admin bar to edit EN/RU/HE separately (Audit technical vs commercial).
                */
               href: string;
               id?: string | null;
@@ -2092,7 +2092,7 @@ export interface CaseStudy {
    */
   cardCtaHref?: string | null;
   /**
-   * Text link under the video banner, e.g. "View All Projects" (arrows are added in UI)
+   * Legacy/seed copy for “view all”. Homepage uses compact “All projects / Все проекты / כל הפרויקטים” in code (arrows added in UI): beside the heading on the subtitle line from 768px, under the video slider on mobile.
    */
   viewAllProjects?: string | null;
   /**
@@ -2469,9 +2469,13 @@ export interface LegalAccessibility {
 export interface AuditPage {
   id: number;
   /**
-   * Page <title> and H1
+   * H1 on the page. Also the <title> when SEO title is empty.
    */
   title: string;
+  /**
+   * Browser / Google <title>, as is (include "| Erythro.ai", ~60 chars). Empty → H1 + " | Erythro.ai".
+   */
+  seoTitle?: string | null;
   /**
    * SEO meta description (~155 chars)
    */
@@ -3016,6 +3020,7 @@ export interface LegalAccessibilitySelect<T extends boolean = true> {
  */
 export interface AuditPageSelect<T extends boolean = true> {
   title?: T;
+  seoTitle?: T;
   metaDescription?: T;
   tabs?:
     | T
