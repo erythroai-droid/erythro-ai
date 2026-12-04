@@ -227,7 +227,9 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
   const [fromLinkedIn, setFromLinkedIn] = useState(false)
   useEffect(() => setFromLinkedIn(isLinkedInTraffic()), [])
   const waNumber = phone.replace(/[^0-9]/g, '')
-  const waHref = waNumber ? `https://wa.me/${waNumber}?text=${encodeURIComponent(withWaLeadRef(waText, fromLinkedIn))}` : ''
+  // Before a result the header / FAB links have no prefilled text; LinkedIn visitors get the FAQ greeting so the ref is not lost.
+  const waLeadText = waText || (fromLinkedIn ? t(c.faqWaText) : '')
+  const waHref = waNumber ? `https://wa.me/${waNumber}?text=${encodeURIComponent(withWaLeadRef(waLeadText, fromLinkedIn))}` : ''
   const sampleHref = buildLeakLpSampleReportUrl(locale)
 
   const [openFaq, setOpenFaq] = useState<number | null>(0)
