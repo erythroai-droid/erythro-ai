@@ -226,6 +226,19 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-191 — `tsx scripts/*.ts` with Payload prompts a destructive schema push against prod
+
+**Tags:** `payload`, `drizzle`, `push`, `supabase`, `scripts`, `esm`
+**Seen:** 2026-12-04 — a one-off CMS script on branch `feat/locale-routes-phase-0` (`tsx`, prod `DATABASE_URL`) stopped at «Accept warnings and push schema to database? (y/N)» listing deletes: `mail_opens` (68 rows), `mail_unsubscribes`, `solution_plans_features.home_only`, `solution_plans_features_locales.full`, `audit_page_locales.seo_title`, … Nobody answered, the process was killed; read-only check confirmed nothing was dropped.
+
+**Cause:** `payload.config.ts` decides `push` when the module is evaluated (`PAYLOAD_DISABLE_PUSH === '1' ? false : undefined`). Scripts that write `process.env.PAYLOAD_DISABLE_PUSH = '1'` **after** `import config from '../src/payload.config'` set it too late: ES imports are hoisted and run first, so `push` stays on. The branch schema was behind prod (columns added on other branches), so the diff became «drop».
+
+**Fix:** For that task the CMS row was changed with a plain parameterized SQL `UPDATE` (no Payload), then cache busted by soft-save.
+
+**Prevent:** Run Payload scripts as `cross-env PAYLOAD_DISABLE_PUSH=1 tsx scripts/<name>.ts` (env set before Node starts), or put the env line in a separate first import. Never answer `y` to that prompt. Before any script against prod from a feature branch, assume its schema may be behind `main`.
+
+---
+
 ## PIT-190 — Hero H1 carries another locale's words (layout reserve text)
 
 **Tags:** `seo`, `h1`, `hero`, `i18n`, `layout`

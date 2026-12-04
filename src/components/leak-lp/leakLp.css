@@ -3953,6 +3953,9 @@ html:has([data-cookie-consent]) .lk-wa-fab {
   .lk-result .calc-loss-flow .calc-hero-ctas {
     justify-content: flex-start !important;
   }
+  .lk-result .calc-loss-flow .calc-hero-wa-note {
+    text-align: start !important;
+  }
 
   /* Four KPI plates one under another. */
   .lk-result .calc-loss-flow dl.calc-kpi-row {

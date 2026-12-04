@@ -7,6 +7,7 @@ import { pushAiReferralToDataLayer } from '@/lib/aiReferral'
 import { readCampaignConfigParams } from '@/lib/adsConversion'
 import { PAGE_LANGUAGE_INLINE_EXPR, readPageLanguageConfigParams } from '@/lib/analyticsPageLanguage'
 import { ANALYTICS_GA_ID, requestAnalyticsScripts } from '@/lib/analyticsEager'
+import { loadLinkedInInsight } from '@/lib/linkedinInsight'
 import { isProductionAnalyticsHost } from '@/lib/vercelHost'
 import {
   clearAnalyticsCookies,
@@ -97,6 +98,8 @@ export default function AnalyticsLoader() {
   useEffect(() => {
     if (!enabled) return
     requestAnalyticsScripts()
+    // LinkedIn Insight Tag has no consent mode: it is injected only here, after the banner is accepted.
+    loadLinkedInInsight()
     pushAiReferralToDataLayer()
     if (typeof window !== 'undefined' && typeof window.gtag === 'function' && !window.__ERYTHRO_GA_CONFIGURED__) {
       window.__ERYTHRO_GA_CONFIGURED__ = true

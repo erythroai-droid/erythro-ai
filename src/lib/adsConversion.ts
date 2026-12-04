@@ -3,6 +3,7 @@ import { setConsentValue, CONSENT_ACCEPTED } from '@/lib/privacyConsent'
 import type { AuditLeadChannel } from '@/lib/auditLp'
 import { metaLeadContentName } from '@/lib/metaLead'
 import { readPageLanguageConfigParams } from '@/lib/analyticsPageLanguage'
+import { trackLinkedInConversion } from '@/lib/linkedinInsight'
 
 const GA_ID = ANALYTICS_GA_ID
 const PURCHASE_SEND_TO = 'AW-18453652197/-mcPCMys6Z0dEOXFsd9E'
@@ -12,6 +13,7 @@ const LEAD_KEY_PREFIX = 'erythro:ads-lead:'
 const GA_PURCHASE_KEY_PREFIX = 'erythro:ga-purchase:'
 const GA_LEAD_KEY_PREFIX = 'erythro:ga-lead:'
 const META_LEAD_KEY_PREFIX = 'erythro:meta-lead:'
+const LINKEDIN_LEAD_KEY_PREFIX = 'erythro:li-lead:'
 
 declare global {
   interface Window {
@@ -269,6 +271,20 @@ export function trackFreeAuditLead(transactionId: string, leadChannel?: AuditLea
     transactionId,
     metaLeadContentName({ source: 'audit', planSlug: 'audit-free', leadChannel }),
   )
+  trackLinkedInLead(transactionId)
+}
+
+/** LinkedIn conversion «audit_submit», once per submission (consent was just granted by the form above). */
+function trackLinkedInLead(transactionId: string) {
+  if (typeof window === 'undefined' || !transactionId) return
+  try {
+    const key = `${LINKEDIN_LEAD_KEY_PREFIX}${transactionId}`
+    if (window.localStorage.getItem(key)) return
+    window.localStorage.setItem(key, '1')
+  } catch {
+    // Storage blocked: fire once per call site success path.
+  }
+  trackLinkedInConversion('audit_submit')
 }
 
 /** Package order lead (/order/free-start, /order/enterprise-custom, etc.). */

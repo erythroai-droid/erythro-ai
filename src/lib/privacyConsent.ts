@@ -64,5 +64,8 @@ export function clearAnalyticsCookies() {
     expireCookie('_gcl_gb', domain)
     expireCookie('_fbp', domain)
     expireCookie('_fbc', domain)
+    // LinkedIn Insight Tag first-party cookies.
+    expireCookie('li_fat_id', domain)
+    expireCookie('li_giant', domain)
   }
 }

@@ -22,15 +22,15 @@ export const leakLpCopy = {
     he: 'גלו מה מעכב את האתר שלכם — ומה לתקן קודם. בודקים מהירות במובייל, טפסי לידים ואיך רואים אתכם ב-Perplexity, ב-Gemini וב-ChatGPT — ובונים תוכנית תיקונים לפי סדר עדיפויות.',
   } satisfies Localized,
   metaDescription: {
-    en: 'Free audit of speed, lead forms, Google and AI visibility. 230+ checks and a prioritised fix plan — in about 5 minutes.',
-    ru: 'Бесплатный аудит скорости, форм заявок, видимости в Google и AI. 230+ проверок и план исправлений по приоритету — примерно за 5 минут.',
-    he: 'בדיקה חינמית של מהירות, טפסי לידים ונראות בגוגל וב-AI. ‏230+ בדיקות ותוכנית תיקונים לפי עדיפות — תוך כ-5 דקות.',
+    en: 'Free audit of speed, lead forms, Google and AI visibility. 60+ checks and a prioritised fix plan — in about 5 minutes.',
+    ru: 'Бесплатный аудит скорости, форм заявок, видимости в Google и AI. 60+ проверок и план исправлений по приоритету — примерно за 5 минут.',
+    he: 'בדיקה חינמית של מהירות, טפסי לידים ונראות בגוגל וב-AI. ‏60+ בדיקות ותוכנית תיקונים לפי עדיפות — תוך כ-5 דקות.',
   } satisfies Localized,
 
   strip: {
-    en: 'Free · 230+ checks · result in about 5 minutes',
-    ru: 'Бесплатно · 230+ проверок · результат примерно за 5 минут',
-    he: 'חינם · ‏230+ בדיקות · תוצאה תוך כ-5 דקות',
+    en: 'Free · 60+ checks · result in about 5 minutes',
+    ru: 'Бесплатно · 60+ проверок · результат примерно за 5 минут',
+    he: 'חינם · ‏60+ בדיקות · תוצאה תוך כ-5 דקות',
   } satisfies Localized,
 
   navHow: { en: 'How it works', ru: 'Как это работает', he: 'איך זה עובד' } satisfies Localized,
@@ -172,7 +172,7 @@ export const leakLpCopy = {
       },
     },
     {
-      t: { en: 'We run 230+ checks', ru: 'Запускаем 230+ проверок', he: 'מריצים 230+ בדיקות' },
+      t: { en: 'We run 60+ checks', ru: 'Запускаем 60+ проверок', he: 'מריצים 60+ בדיקות' },
       d: {
         en: 'A real Chromium browser loads your site on mobile and desktop and scores it.',
         ru: 'Настоящий браузер Chromium открывает сайт на мобильном и десктопе и оценивает его.',
@@ -189,7 +189,7 @@ export const leakLpCopy = {
     },
   ] satisfies { t: Localized; d: Localized }[],
   stats: [
-    { v: '230+', l: { en: 'automated checks', ru: 'автоматических проверок', he: 'בדיקות אוטומטיות' } },
+    { v: '60+', l: { en: 'automated checks', ru: 'автоматических проверок', he: 'בדיקות אוטומטיות' } },
     { v: '~5', l: { en: 'minutes to result', ru: 'минут до результата', he: 'דקות לתוצאה' } },
     { v: '4', l: { en: 'audit areas', ru: 'направления проверки', he: 'תחומי בדיקה' } },
     { v: '0 ₪', l: { en: 'cost of the audit', ru: 'стоимость аудита', he: 'עלות הבדיקה' } },
@@ -265,9 +265,9 @@ export const leakLpCopy = {
     he: 'ראו את האתר כמו שלקוחות וה-AI רואים אותו.',
   } satisfies Localized,
   finalSub: {
-    en: 'Free audit, 230+ checks, result in about five minutes.',
-    ru: 'Бесплатный аудит, 230+ проверок, результат примерно за пять минут.',
-    he: 'בדיקה חינמית, ‏230+ בדיקות, תוצאה תוך כחמש דקות.',
+    en: 'Free audit, 60+ checks, result in about five minutes.',
+    ru: 'Бесплатный аудит, 60+ проверок, результат примерно за пять минут.',
+    he: 'בדיקה חינמית, ‏60+ בדיקות, תוצאה תוך כחמש דקות.',
   } satisfies Localized,
   finalCta: { en: 'Run the audit', ru: 'Запустить аудит', he: 'להפעלת האודיט' } satisfies Localized,
   footerPrivacy: { en: 'Privacy', ru: 'Конфиденциальность', he: 'פרטיות' } satisfies Localized,

@@ -1,5 +1,6 @@
 import { ANALYTICS_GA_ID } from '@/lib/analyticsEager'
 import { readCampaignConfigParams } from '@/lib/adsConversion'
+import { trackLinkedInConversion } from '@/lib/linkedinInsight'
 
 /**
  * GA4 funnel events for the AI-audit landing (ai-audit-{en,ru,he}.erythro.ai, /lp/audit/leak/{locale}).
@@ -15,6 +16,7 @@ import { readCampaignConfigParams } from '@/lib/adsConversion'
  * - `lp_cta_click`   cta: sample_report | open_report | to_form | nav | report_cta | …
  * - `promo_video`    action: sound_on | sound_off | next | prev | dot | complete; video label
  * The lead itself stays `qualify_lead` (lead_source = ai_audit) from trackFreeAuditLead.
+ * LinkedIn: `whatsapp_click` also fires the LinkedIn `wa_click` conversion (only after cookie consent).
  */
 
 export type LeakLpEventName = 'lp_step' | 'form_start' | 'whatsapp_click' | 'lp_cta_click' | 'promo_video'
@@ -62,6 +64,7 @@ export function bindLeakLpClickTracking(root: HTMLElement, sampleHref = ''): () 
     if (/wa\.me|api\.whatsapp\.com/.test(href)) {
       const placement = el.closest('header') ? 'header' : el.closest('#faq') ? 'faq' : el.closest('.lk-result') ? 'result' : 'other'
       trackLeakLp('whatsapp_click', { placement, label })
+      trackLinkedInConversion('wa_click')
       return
     }
     if (explicit) {
