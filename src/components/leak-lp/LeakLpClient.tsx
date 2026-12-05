@@ -21,6 +21,7 @@ import { tCalc, type Localized } from '@/lib/auditCalcCopy'
 import { leakLpCopy as c } from '@/lib/leakLpCopy'
 import { bindLeakLpClickTracking, trackLeakLp } from '@/lib/leakLpAnalytics'
 import { isLinkedInTraffic, withWaLeadRef } from '@/lib/linkedinInsight'
+import { isLeakLpSampleRequest } from '@/lib/leakLpSampleReport'
 import './leakLp.css'
 
 // Result screen is black / white / gray. Colour is added back one accent at a time.
@@ -220,7 +221,7 @@ function SectionHead({ kicker, title, sub, center = false }: { kicker: string; t
 
 function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageContent }) {
   const t = (f: Localized) => tCalc(f, locale)
-  const flow = useLeakCalcFlow()
+  const flow = useLeakCalcFlow(locale)
   const phone = useSiteContent().siteSettings.phone || ''
   const [waText, setWaText] = useState('')
   // LinkedIn visits get "Ref: LI" at the end of the prefilled WhatsApp text. Read after mount: SSR has no URL/UTM.
@@ -301,11 +302,12 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
   }, [stage.name])
   const inFunnel = stage.name !== 'form' || flow.formStep === 2
 
-  // GA4 funnel: one lp_step per step (form → details → waiting → ready / failed). Dev ?preview= is not reported.
+  // GA4 funnel: one lp_step per step (form → details → waiting → ready / failed). Dev ?preview= and the demo are not reported.
   const gaStep = stage.name === 'form' ? (flow.formStep === 2 ? 'details' : 'form') : stage.name === 'opening' ? '' : stage.name
   const gaReportId = 'submitted' in stage && stage.submitted ? String(stage.submitted.id ?? '') : ''
   useEffect(() => {
-    if (!gaStep || new URLSearchParams(window.location.search).has('preview')) return
+    const q = new URLSearchParams(window.location.search)
+    if (!gaStep || q.has('preview') || isLeakLpSampleRequest(q)) return
     trackLeakLp('lp_step', { step: gaStep, report_id: gaStep === 'form' || gaStep === 'details' ? undefined : gaReportId })
   }, [gaStep, gaReportId])
 

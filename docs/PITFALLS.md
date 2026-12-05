@@ -226,6 +226,19 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-192 — Public demo built on a real CMS row breaks when the row is deleted
+
+**Tags:** `audit`, `landing`, `sample`, `cms`, `contact-submissions`
+**Seen:** 2026-12-05 — «Смотреть пример HTML-отчёта» on `/audit` and the `ai-audit-*` landings opened «Не удалось завершить аудит». `GET /api/audit/report/271?k=…` → 404: contact-submissions #271 (the public demo, «Do not delete») no longer exists in prod (22 rows left, max id 278). Smoke on 2026-12-03 still opened it.
+
+**Cause:** The demo link pointed at a live submission (`?report=271&k=…`). Any cleanup of test submissions in the admin silently kills the sample on every locale.
+
+**Fix:** Static demo `?sample=1` (`src/lib/leakLpSampleReport.ts`): `useLeakCalcFlow` renders the ready screen from fixed data (score/pillars/Lighthouse of `public/samples/audit/free-{locale}.html`), no API call; «Open Free report» → `https://erythro.ai/samples/audit/free-{locale}.html`. Old `?report=271&k=…` links map to the same demo. GA4 `lp_step` is not sent for the demo.
+
+**Prevent:** Public samples must not depend on DB rows. If a demo needs real data, keep it in code or in `public/`, not in a collection people clean up.
+
+---
+
 ## PIT-191 — `tsx scripts/*.ts` with Payload prompts a destructive schema push against prod
 
 **Tags:** `payload`, `drizzle`, `push`, `supabase`, `scripts`, `esm`
@@ -3128,3 +3141,4 @@ The full Pro run (10 funnel URLs, 3 locales, PSI, Gemini) then completes locally
 - [ ] New Payload field: migrate first, then bump the `unstable_cache` key, then open the page — otherwise the seed fallback gets cached (PIT-166)
 - [ ] Lexical `<RichText>` with Media uploads: use `richTextConverters` so video is `<video>`, not a filename link (PIT-167)
 - [ ] New Payload collection: also add `payload_locked_documents_rels.<slug>_id` FK or create/update fails after insert (PIT-169)
+- [ ] Public demos/samples: static data in code or `public/`, never a live CMS row (`?sample=1`, PIT-192)
