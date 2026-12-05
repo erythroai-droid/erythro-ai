@@ -76,14 +76,35 @@ export function trackLinkedInConversion(name: LinkedInConversion): void {
   }
 }
 
-/** True when the visit came from LinkedIn (`utm_source=linkedin`, any case — LinkedIn's default is "LinkedIn"). */
+/**
+ * Referrer hosts of a click on LinkedIn: the site (incl. `linkedin.com/safety/go` redirects), its short links,
+ * and the Android app (Chrome reports `android-app://com.linkedin.android/`).
+ */
+const LINKEDIN_REFERRER_HOST = /(^|\.)linkedin\.com$|^lnkd\.in$|^com\.linkedin\.android$/
+
+/** True when `document.referrer` is a LinkedIn page or app. */
+export function isLinkedInReferrer(referrer: string): boolean {
+  if (!referrer) return false
+  try {
+    return LINKEDIN_REFERRER_HOST.test(new URL(referrer).hostname.toLowerCase())
+  } catch {
+    return false
+  }
+}
+
+/**
+ * True when the visit came from LinkedIn: `utm_source=linkedin` (any case — LinkedIn's default is "LinkedIn"),
+ * or no `utm_source` at all and a LinkedIn referrer. The fallback covers links LinkedIn strips UTM from
+ * (profile "Featured" cards keep only the page's `og:url`). The LinkedIn iOS app usually sends no referrer.
+ */
 export function isLinkedInTraffic(): boolean {
   if (typeof window === 'undefined') return false
   const source =
     window.__ERYTHRO_INITIAL_UTM__?.campaign_source ||
     new URLSearchParams(window.location.search).get('utm_source') ||
     ''
-  return source.trim().toLowerCase() === 'linkedin'
+  if (source) return source.trim().toLowerCase() === 'linkedin'
+  return isLinkedInReferrer(document.referrer)
 }
 
 /** Source marker appended to the prefilled WhatsApp text, so a chat can be traced back to the LinkedIn campaign. */
