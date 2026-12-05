@@ -5,7 +5,8 @@ import type { AuditLpLocale } from '@/lib/auditLp'
 import { trackLeakLp } from '@/lib/leakLpAnalytics'
 
 type Lang = 'en' | 'ru' | 'he'
-type PromoVideo = { src: string; label: string }
+/** `end`: seconds where the cut ends; the render has empty black frames after it, so the slider moves on there. */
+type PromoVideo = { src: string; label: string; end?: number }
 
 /**
  * Promo videos (16:9) shown while the audit runs. Each locale has its own list;
@@ -16,8 +17,11 @@ type PromoVideo = { src: string; label: string }
 const EN_CUTS: PromoVideo[] = [
   { src: '/videos/promo/ember-1920x1080-en.mp4', label: 'EMBER Steakhouse' },
   { src: '/videos/promo/ora60a-1920x1080-en.mp4', label: 'ORA 60A' },
-  { src: '/videos/promo/rosso-1920x1080.mp4', label: 'Rosso Garage' },
-  { src: '/videos/promo/coffee-1920x1080-en.mp4', label: 'Coffee' },
+  { src: '/videos/promo/consulting-1920x1080-en.mp4', label: 'Business Consulting' },
+  // Black from 41.93 s to the end (50.05 s).
+  { src: '/videos/promo/rosso-1920x1080.mp4', label: 'Rosso Garage', end: 41.75 },
+  // Black from 13.43 s to the end (18.04 s).
+  { src: '/videos/promo/coffee-1920x1080-en.mp4', label: 'Coffee', end: 13.25 },
 ]
 export const LEAK_PROMO_VIDEOS: Record<Lang, PromoVideo[]> = {
   en: EN_CUTS,
@@ -66,6 +70,37 @@ export default function LeakPromoSlider({ locale }: { locale: AuditLpLocale }) {
     })
   }, [index])
 
+  // A cut with `end` moves on at that time instead of playing its black tail. Checked on every video frame
+  // (requestVideoFrameCallback, rAF where missing); `timeupdate` (~4/s) is only the fallback for throttled frames.
+  const end = videos[index]?.end
+  const finishRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    const v = ref.current
+    if (!v || !end) return
+    let done = false
+    let frameId = 0
+    const useVfc = typeof v.requestVideoFrameCallback === 'function'
+    const check = () => {
+      if (done || v.currentTime < end) return false
+      done = true
+      // Freeze on the last good frame: the next src arrives after a re-render, and meanwhile playback would reach black.
+      v.pause()
+      finishRef.current()
+      return true
+    }
+    const onFrame = () => {
+      if (check()) return
+      frameId = useVfc ? v.requestVideoFrameCallback(onFrame) : requestAnimationFrame(onFrame)
+    }
+    frameId = useVfc ? v.requestVideoFrameCallback(onFrame) : requestAnimationFrame(onFrame)
+    v.addEventListener('timeupdate', check)
+    return () => {
+      v.removeEventListener('timeupdate', check)
+      if (useVfc) v.cancelVideoFrameCallback(frameId)
+      else cancelAnimationFrame(frameId)
+    }
+  }, [index, end])
+
   // Stop playback and sound when the slider leaves the page (stage changes to ready / failed).
   useEffect(() => {
     const v = ref.current
@@ -89,6 +124,11 @@ export default function LeakPromoSlider({ locale }: { locale: AuditLpLocale }) {
 
   if (!count) return null
   const current = videos[index]
+  const finish = () => {
+    trackLeakLp('promo_video', { action: 'complete', video: current.label })
+    go(1)
+  }
+  finishRef.current = finish
 
   return (
     <div className="lk-promo w-full">
@@ -101,10 +141,7 @@ export default function LeakPromoSlider({ locale }: { locale: AuditLpLocale }) {
           playsInline
           preload="metadata"
           loop={count === 1}
-          onEnded={() => {
-            trackLeakLp('promo_video', { action: 'complete', video: current.label })
-            go(1)
-          }}
+          onEnded={finish}
           aria-label={`${COPY.slide[lang]} ${index + 1} / ${count}: ${current.label}`}
         />
         <button
