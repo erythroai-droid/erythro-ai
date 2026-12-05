@@ -13,6 +13,12 @@ import {
   type AuditReportPublicPayload,
 } from '@/lib/auditReport'
 import { pillarsFromOverall, type AuditPillars } from '@/lib/revenueLeak'
+import type { AuditLpLocale } from '@/lib/auditLp'
+import {
+  isLeakLpSampleRequest,
+  leakLpSampleReport,
+  LEAK_LP_SAMPLE_WEBSITE,
+} from '@/lib/leakLpSampleReport'
 
 export type LeakStage =
   | { name: 'form' }
@@ -32,9 +38,10 @@ function startedAtFromReport(json: AuditReportPublicPayload): number {
 
 /**
  * Funnel state for the AI-audit landing (the old calculator flow it replaced is removed):
- * deep link `?report=&k=&rev=&clients=`, polling, dev `?preview=step2|waiting|ready|failed`.
+ * deep link `?report=&k=&rev=&clients=`, polling, public demo `?sample=1` (static, no API),
+ * dev `?preview=step2|waiting|ready|failed`.
  */
-export function useLeakCalcFlow() {
+export function useLeakCalcFlow(locale: AuditLpLocale) {
   const [stage, setStage] = useState<LeakStage>({ name: 'form' })
   const [now, setNow] = useState(() => Date.now())
   const [formStep, setFormStep] = useState<1 | 2>(1)
@@ -53,6 +60,15 @@ export function useLeakCalcFlow() {
     const c = Number(q.get('clients'))
     if (r > 0) setRevenue(r)
     if (c > 0) setClients(c)
+
+    if (isLeakLpSampleRequest(q)) {
+      setStage({
+        name: 'ready',
+        submitted: { id: 0, accessKey: null, website: LEAK_LP_SAMPLE_WEBSITE, reportHref: null },
+        report: leakLpSampleReport(locale),
+      })
+      return
+    }
 
     const reportIdRaw = q.get('report')
     const accessKey = q.get('k')?.trim() || null

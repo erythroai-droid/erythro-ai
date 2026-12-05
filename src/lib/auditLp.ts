@@ -2,6 +2,7 @@ import type { SiteLocale } from '@/lib/sitePrefs'
 import { isSiteLocale } from '@/lib/sitePrefs'
 import { normalizeHost } from '@/lib/vercelHost'
 import { siteUrlInLocale } from '@/lib/localeRoutes'
+import { LEAK_LP_SAMPLE_QUERY } from '@/lib/leakLpSampleReport'
 
 export const AUDIT_LP_LOCALES = ['en', 'ru', 'he'] as const
 export type AuditLpLocale = (typeof AUDIT_LP_LOCALES)[number]
@@ -171,22 +172,13 @@ export function auditLeadChannelFromHost(host: string | null | undefined): Audit
 }
 
 /**
- * Public demo report opened from the AI-audit landing (“sample report”).
- * Dedicated CMS row: contact-submissions #271 (leadChannel=leak_calc,
- * website=mustang.erythro.ai, name “Leak Calc Public Sample”). Do not delete.
- * Token is intentionally public — same as a shareable email deep link.
+ * Public demo result on the AI-audit landing host `ai-audit-{locale}.erythro.ai`.
+ * Static data (`leakLpSampleReport`), no CMS row — see `src/lib/leakLpSampleReport.ts`.
  */
-export const LEAK_CALC_SAMPLE_REPORT = {
-  submissionId: 271,
-  token: 'nSfEylk0oFVPAXynYE_o8YVUA4HOT0z1',
-} as const
-
-/** Same public demo (#271), opened on the AI-audit landing host `ai-audit-{locale}.erythro.ai`. */
 export function buildLeakLpSampleReportUrl(locale: AuditLpLocale | string): string {
   const lang: AuditLpLocale = isAuditLpLocale(locale) ? locale : 'en'
   const u = new URL(`https://${LEAK_LP_HOST_BY_LOCALE[lang]}/`)
-  u.searchParams.set('report', String(LEAK_CALC_SAMPLE_REPORT.submissionId))
-  u.searchParams.set('k', LEAK_CALC_SAMPLE_REPORT.token)
+  u.searchParams.set(LEAK_LP_SAMPLE_QUERY, '1')
   return u.toString()
 }
 
