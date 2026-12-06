@@ -8,12 +8,32 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { timingSafeStringEqual } from '@/lib/agentAuth'
 
-export type MailOpenKind = 'offer' | 'nudge' | 'reminder' | 'paid_dev'
+/** `nurture_1`…`nurture_5`: free audit follow-up series (auditNurture). */
+export type MailOpenKind =
+  | 'offer'
+  | 'nudge'
+  | 'reminder'
+  | 'paid_dev'
+  | 'nurture_1'
+  | 'nurture_2'
+  | 'nurture_3'
+  | 'nurture_4'
+  | 'nurture_5'
 
 /** Repeat pixel hits for the same mail within this window are not stored. */
 export const MAIL_OPEN_DEDUPE_SEC = 10 * 60
 
-const KINDS: readonly MailOpenKind[] = ['offer', 'nudge', 'reminder', 'paid_dev']
+const KINDS: readonly MailOpenKind[] = [
+  'offer',
+  'nudge',
+  'reminder',
+  'paid_dev',
+  'nurture_1',
+  'nurture_2',
+  'nurture_3',
+  'nurture_4',
+  'nurture_5',
+]
 
 function secret(): string {
   return process.env.PAYLOAD_SECRET?.trim() || ''

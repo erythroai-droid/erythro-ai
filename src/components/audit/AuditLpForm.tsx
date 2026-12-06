@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { BorderBeam } from 'border-beam'
 import { contactForm } from '@/translations'
 import ContactPrivacyConsent from '@/components/ContactPrivacyConsent'
+import { MAIL_OPT_OUT_NOTICE_VERSION, mailOptOutLabel } from '@/lib/mailOptOutCopy'
 import { ContactHoneypotField } from '@/components/ContactHoneypotField'
 import { FieldOkCheck } from '@/components/FieldOkCheck'
 import {
@@ -283,6 +284,7 @@ export default function AuditLpForm({
     auditLanguage: reportLanguage,
   })
   const [fieldErrors, setFieldErrors] = useState<AuditFieldErrors>({})
+  const [mailOptOut, setMailOptOut] = useState(false)
   const [turnstileToken, setTurnstileToken] = useState('')
   const turnstileRef = useRef<TurnstileHandle>(null)
   const submittingRef = useRef(false)
@@ -407,6 +409,8 @@ export default function AuditLpForm({
           message: buildAuditSubmissionMessage(values.website, values.auditLanguage),
           planSlug: 'audit-free',
         }),
+        mailOptOut,
+        mailNoticeVersion: MAIL_OPT_OUT_NOTICE_VERSION,
         ...(typeof calcRevenue === 'number' && calcRevenue > 0 ? { calcRevenue } : {}),
         ...(typeof calcClients === 'number' && calcClients > 0 ? { calcClients } : {}),
         ...(AUDIT_LP_TURNSTILE_ENABLED
@@ -527,7 +531,28 @@ export default function AuditLpForm({
     </button>
   )
 
+  // Free audit only: opt-out of the follow-up series (unticked = letters go). Details live in /privacy + LP FAQ.
+  const mailOptOutRow = (
+    <label
+      htmlFor={`${formId}-mail-opt-out`}
+      className={`mb-1.5 flex cursor-pointer items-start gap-2 px-1 text-[11px] font-light leading-snug ${
+        neon ? 'justify-center' : ''
+      } ${fieldLabelClass}`}
+    >
+      <input
+        id={`${formId}-mail-opt-out`}
+        type="checkbox"
+        checked={mailOptOut}
+        onChange={(e) => setMailOptOut(e.target.checked)}
+        className={`mt-px h-3.5 w-3.5 shrink-0 cursor-pointer ${isLight ? 'accent-coal-900' : 'accent-gold-500'}`}
+      />
+      <span>{mailOptOutLabel[reportLanguage]}</span>
+    </label>
+  )
+
   const legalNote = (
+    <>
+    {mailOptOutRow}
     <p
       className={`m-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 px-1 text-[11px] font-light leading-snug ${
         neon ? 'justify-center text-center' : ''
@@ -559,6 +584,7 @@ export default function AuditLpForm({
         </span>
       </span>
     </p>
+    </>
   )
 
   const card = (
