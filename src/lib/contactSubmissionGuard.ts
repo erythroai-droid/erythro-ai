@@ -45,6 +45,9 @@ export type ContactSubmissionInput = {
   /** Leak calculator step-2 metrics (optional; stored in auditSummary). */
   calcRevenue?: number
   calcClients?: number
+  /** Free audit form: «Don’t email me tips and offers» (+ the notice version shown). */
+  mailOptOut?: boolean
+  mailNoticeVersion?: string
 }
 
 export type ContactGuardFailure = {
@@ -172,6 +175,13 @@ export function guardContactSubmission(body: unknown): ContactGuardResult {
     const calcClients = parsePositiveNumber(raw.calcClients)
     if (calcRevenue != null) data.calcRevenue = calcRevenue
     if (calcClients != null) data.calcClients = calcClients
+
+    // Opt-out checkbox of the free audit form (consent record; series skipped when true).
+    if (typeof raw.mailOptOut === 'boolean') data.mailOptOut = raw.mailOptOut
+    if (typeof raw.mailNoticeVersion === 'string') {
+      const v = raw.mailNoticeVersion.trim()
+      if (/^[\w.-]{1,32}$/.test(v)) data.mailNoticeVersion = v
+    }
   }
 
   return { ok: true, data }

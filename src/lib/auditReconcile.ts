@@ -1,6 +1,7 @@
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { triggerAuditAgent } from '@/lib/auditAgentTrigger'
+import { runAuditNurture } from '@/lib/auditNurture'
 import { isUnpaidAuditCheckout } from '@/lib/auditPaymentGate'
 import {
   sendDueAuditProOfferNudges,
@@ -30,6 +31,11 @@ export type ReconcileRunResult = {
   scanned: number
   results: ReconcileResultRow[]
   proOffers?: {
+    scanned: number
+    results: ReconcileResultRow[]
+  }
+  /** Free audit follow-up series (only when `AUDIT_NURTURE_ENABLED`). */
+  nurture?: {
     scanned: number
     results: ReconcileResultRow[]
   }
@@ -268,6 +274,16 @@ export async function reconcileStuckAudits(
     proOffers = { scanned: 0, results: [{ action: 'pro_offer_error', reason: message }] }
   }
 
+  let nurture: ReconcileRunResult['nurture']
+  try {
+    const run = await runAuditNurture(20)
+    nurture = run.enabled ? { scanned: run.scanned, results: run.results } : undefined
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error('[auditReconcile] nurture sweep failed:', message)
+    nurture = { scanned: 0, results: [{ action: 'nurture_error', reason: message }] }
+  }
+
   return {
     ok: true,
     newStaleMinutes,
@@ -275,5 +291,6 @@ export async function reconcileStuckAudits(
     scanned: docs.length,
     results,
     proOffers,
+    ...(nurture ? { nurture } : {}),
   }
 }

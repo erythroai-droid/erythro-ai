@@ -24,10 +24,14 @@ async function buildRawMessage(input: {
   text: string
   html: string
   listUnsubscribeUrl?: string
+  listUnsubscribeOneClick?: boolean
+  fromName?: string
+  mailer?: string
 }): Promise<Buffer> {
   const listUnsub = input.listUnsubscribeUrl?.trim()
+  const fromName = (input.fromName?.trim() || 'Erythro.ai').replace(/"/g, '')
   const composer = new MailComposer({
-    from: `"Erythro.ai" <${TEAM_MAILBOX}>`,
+    from: `"${fromName}" <${TEAM_MAILBOX}>`,
     to: input.to,
     replyTo: TEAM_MAILBOX,
     subject: input.subject,
@@ -36,8 +40,11 @@ async function buildRawMessage(input: {
     headers: {
       'Auto-Submitted': 'auto-generated',
       'X-Auto-Response-Suppress': 'All',
-      'X-Mailer': 'Erythro.ai ads funnel',
+      'X-Mailer': input.mailer?.trim() || 'Erythro.ai ads funnel',
       ...(listUnsub ? { 'List-Unsubscribe': `<${listUnsub}>` } : {}),
+      ...(listUnsub && input.listUnsubscribeOneClick
+        ? { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+        : {}),
     },
   })
   return composer.compile().build()
@@ -63,6 +70,9 @@ export async function appendTeamMailToSent(input: {
   text: string
   html: string
   listUnsubscribeUrl?: string
+  listUnsubscribeOneClick?: boolean
+  fromName?: string
+  mailer?: string
 }): Promise<void> {
   const pass = process.env.TEAM_SMTP_PASS?.trim()
   if (!pass) return

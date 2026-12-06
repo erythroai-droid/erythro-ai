@@ -77,6 +77,15 @@ export function buildMailUnsubscribeUrl(
   }
 }
 
+/**
+ * `List-Unsubscribe` target for RFC 8058 one-click (Gmail / Yahoo «Unsubscribe» button):
+ * the mail client POSTs `List-Unsubscribe=One-Click` to this URL — no page, no confirmation.
+ */
+export function buildMailUnsubscribeOneClickUrl(email: string, source: string): string {
+  const t = signMailUnsubscribeToken(email)
+  return `${resolveSiteUrl()}/api/unsubscribe?t=${encodeURIComponent(t)}&source=${encodeURIComponent(source)}`
+}
+
 export async function isMailUnsubscribed(email: string): Promise<boolean> {
   const normalized = normalizeMailEmail(email)
   if (!normalized) return false

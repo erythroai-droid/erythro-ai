@@ -1125,6 +1125,35 @@ export interface ContactSubmission {
    * Send lock: set while a team@ commercial email is being sent (stale after 10 min). Written only via SQL.
    */
   proOfferLockAt?: string | null;
+  /**
+   * Audit form: «Don’t email me tips and offers» was ticked. The report is still sent; the follow-up series is not.
+   */
+  mailOptOut?: boolean | null;
+  /**
+   * Version of the opt-out text shown in the form (consent record).
+   */
+  mailNoticeVersion?: string | null;
+  /**
+   * Free audit follow-up series: last email sent (0 = scheduled, nothing sent yet; 5 = finished). docs/architecture/audit-nurture-funnel.md
+   */
+  nurtureStep?: number | null;
+  /**
+   * Next follow-up email due (empty = series stopped or finished)
+   */
+  nurtureNextAt?: string | null;
+  nurtureStartedAt?: string | null;
+  nurtureLastSentAt?: string | null;
+  /**
+   * Set «Stopped by team» to stop the follow-up series for this client (e.g. you already talked).
+   */
+  nurtureStopReason?:
+    | ('manual' | 'replied' | 'clicked' | 'ordered' | 'new_lead' | 'unsubscribed' | 'finished' | 'skipped')
+    | null;
+  nurtureStoppedAt?: string | null;
+  /**
+   * Send lock for the follow-up series (stale after 10 min). Written only via SQL.
+   */
+  nurtureLockAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1826,6 +1855,15 @@ export interface ContactSubmissionsSelect<T extends boolean = true> {
   proOfferReminderDueAt?: T;
   proOfferReminderSentAt?: T;
   proOfferLockAt?: T;
+  mailOptOut?: T;
+  mailNoticeVersion?: T;
+  nurtureStep?: T;
+  nurtureNextAt?: T;
+  nurtureStartedAt?: T;
+  nurtureLastSentAt?: T;
+  nurtureStopReason?: T;
+  nurtureStoppedAt?: T;
+  nurtureLockAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

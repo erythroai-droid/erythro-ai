@@ -19,6 +19,7 @@ import {
   PAID_AUDIT_FUNNEL_PLAN_SLUGS,
 } from '@/lib/orderPlans'
 import { buildMailOpenPixelUrl } from '@/lib/mailOpenTrack'
+import { isAuditNurtureEnabled } from '@/lib/auditNurtureCopy'
 import { signProOfferCheckoutAccess } from '@/lib/proOfferCheckoutAccess'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
 import { siteUrlInLocale } from '@/lib/localeRoutes'
@@ -1140,10 +1141,19 @@ function isSmtpPostDataFailure(err: unknown): boolean {
   return /^DATA/i.test(command)
 }
 
-async function sendViaTeamSmtp(
+export type TeamSmtpOptions = {
+  listUnsubscribeUrl?: string
+  /** RFC 8058 one-click unsubscribe (`List-Unsubscribe-Post`); the URL must accept POST. */
+  listUnsubscribeOneClick?: boolean
+  /** Display name in From (default `Erythro.ai`). */
+  fromName?: string
+  mailer?: string
+}
+
+export async function sendViaTeamSmtp(
   to: string,
   content: { subject: string; text: string; html: string },
-  options: { listUnsubscribeUrl?: string } = {},
+  options: TeamSmtpOptions = {},
 ): Promise<void> {
   const pass = process.env.TEAM_SMTP_PASS?.trim()
   if (!pass) {
@@ -1155,6 +1165,16 @@ async function sendViaTeamSmtp(
   const nodemailer = await import('nodemailer')
   const createTransport = nodemailer.createTransport ?? nodemailer.default.createTransport
   const listUnsub = options.listUnsubscribeUrl?.trim()
+  const fromName = (options.fromName?.trim() || 'Erythro.ai').replace(/"/g, '')
+  const mailer = options.mailer?.trim() || 'Erythro.ai ads funnel'
+  const unsubHeaders: Record<string, string> = listUnsub
+    ? {
+        'List-Unsubscribe': `<${listUnsub}>`,
+        ...(options.listUnsubscribeOneClick
+          ? { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+          : {}),
+      }
+    : {}
 
   const sendWith = async (usePort: number, secure: boolean) => {
     const transporter = createTransport({
@@ -1167,7 +1187,7 @@ async function sendViaTeamSmtp(
       socketTimeout: 15_000,
     })
     await transporter.sendMail({
-      from: `"Erythro.ai" <${TEAM_MAILBOX}>`,
+      from: `"${fromName}" <${TEAM_MAILBOX}>`,
       to,
       replyTo: TEAM_MAILBOX,
       subject: content.subject,
@@ -1177,8 +1197,8 @@ async function sendViaTeamSmtp(
       headers: {
         'Auto-Submitted': 'auto-generated',
         'X-Auto-Response-Suppress': 'All',
-        'X-Mailer': 'Erythro.ai ads funnel',
-        ...(listUnsub ? { 'List-Unsubscribe': `<${listUnsub}>` } : {}),
+        'X-Mailer': mailer,
+        ...unsubHeaders,
       },
     })
   }
@@ -1210,6 +1230,9 @@ async function sendViaTeamSmtp(
       text: content.text,
       html: content.html,
       listUnsubscribeUrl: listUnsub,
+      listUnsubscribeOneClick: options.listUnsubscribeOneClick,
+      fromName,
+      mailer,
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
@@ -1279,6 +1302,12 @@ export async function trySendAuditProOffer(
   if (doc.leadChannel === 'leak_calc') {
     await patchProOfferFieldsSql(payload, submissionId, { proOfferStatus: 'skipped' })
     return { ok: true, status: 'skipped', reason: 'leak_calculator' }
+  }
+
+  // Free audits get the follow-up series instead (its letter 3 carries the Pro ₪390 promo).
+  if (isAuditNurtureEnabled()) {
+    await patchProOfferFieldsSql(payload, submissionId, { proOfferStatus: 'skipped' })
+    return { ok: true, status: 'skipped', reason: 'nurture_series' }
   }
 
   const status = (doc.proOfferStatus as ProOfferStatus | null) || 'none'

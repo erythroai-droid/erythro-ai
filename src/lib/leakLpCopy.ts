@@ -244,6 +244,18 @@ export const leakLpCopy = {
         he: 'הדוח נשאר אצלכם. אם תרצו עזרה, מהנדס יעבור איתכם על התיקונים ב-WhatsApp — בלי התחייבות.',
       },
     },
+    {
+      q: {
+        en: 'What will you send to my email?',
+        ru: 'Что придёт на почту?',
+        he: 'מה יישלח למייל שלי?',
+      },
+      a: {
+        en: 'The report right away. Then up to 5 emails over 12 days from team@erythro.ai: tips on your report and our offers. Every email has a one-click unsubscribe link, and in the form you can opt out of them altogether.',
+        ru: 'Сразу — отчёт. Затем до 5 писем за 12 дней с team@erythro.ai: советы по вашему отчёту и наши предложения. В каждом письме есть отписка в один клик, а в форме можно сразу от них отказаться.',
+        he: 'מיד — הדוח. אחר כך עד 5 מיילים במשך 12 יום מ-team@erythro.ai: טיפים לפי הדוח שלכם וההצעות שלנו. בכל מייל יש הסרה בלחיצה אחת, ובטופס אפשר לוותר עליהם מראש.',
+      },
+    },
   ] satisfies { q: Localized; a: Localized }[],
 
   faqWaCta: { en: 'Message an engineer on WhatsApp', ru: 'Написать инженеру в WhatsApp', he: 'לכתוב למהנדס ב-WhatsApp' } satisfies Localized,

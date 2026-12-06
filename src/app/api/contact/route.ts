@@ -14,6 +14,7 @@ import {
 } from '@/lib/contactRateLimit'
 import { isContactHoneypotTriggered } from '@/lib/contactHoneypot'
 import { guardContactSubmission } from '@/lib/contactSubmissionGuard'
+import { recordMailUnsubscribe } from '@/lib/mailUnsubscribe'
 import { triggerAuditAgent } from '@/lib/auditAgentTrigger'
 import { checkFreeAuditCooldown, isAuditIntakeLimitsDisabled } from '@/lib/auditRateLimit'
 import {
@@ -115,6 +116,8 @@ export async function POST(request: NextRequest) {
     auditStatus,
     calcRevenue,
     calcClients,
+    mailOptOut,
+    mailNoticeVersion,
   } = guarded.data
 
   try {
@@ -176,6 +179,9 @@ export async function POST(request: NextRequest) {
               leadChannel: leadChannel ?? 'organic',
               // Leak LP: free check only — no Pro/Diagnostic upsell emails (WhatsApp follow-up).
               proOfferStatus: isLeakCalc ? 'skipped' : 'none',
+              // Opt-out checkbox of the free audit form (consent record for the follow-up series).
+              ...(typeof mailOptOut === 'boolean' ? { mailOptOut } : {}),
+              ...(mailNoticeVersion ? { mailNoticeVersion } : {}),
               ...(isLeakCalc && (calcRevenue != null || calcClients != null || fromAiAuditLp)
                 ? {
                     auditSummary: {
@@ -225,6 +231,14 @@ export async function POST(request: NextRequest) {
           Boolean(metaLead.fbc),
         )
       })
+    }
+
+    if (source === 'audit' && mailOptOut === true && email) {
+      try {
+        await recordMailUnsubscribe({ email, source: 'audit_form' })
+      } catch (err) {
+        console.error('[api/contact] opt-out record failed id=', created.id, err instanceof Error ? err.message : err)
+      }
     }
 
     const settings = (await payload.findGlobal({

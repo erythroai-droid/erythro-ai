@@ -495,6 +495,112 @@ export const ContactSubmissions: CollectionConfig = {
                 position: 'sidebar',
               },
             },
+            {
+              name: 'mailOptOut',
+              type: 'checkbox',
+              admin: {
+                description:
+                  'Audit form: «Don’t email me tips and offers» was ticked. The report is still sent; the follow-up series is not.',
+                condition: auditOnly,
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'mailNoticeVersion',
+              type: 'text',
+              admin: {
+                description: 'Version of the opt-out text shown in the form (consent record).',
+                condition: auditOnly,
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'nurtureStep',
+              type: 'number',
+              min: 0,
+              max: 5,
+              admin: {
+                description:
+                  'Free audit follow-up series: last email sent (0 = scheduled, nothing sent yet; 5 = finished). docs/architecture/audit-nurture-funnel.md',
+                condition: auditOnly,
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'nurtureNextAt',
+              type: 'date',
+              admin: {
+                description: 'Next follow-up email due (empty = series stopped or finished)',
+                condition: auditOnly,
+                date: { pickerAppearance: 'dayAndTime' },
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'nurtureStartedAt',
+              type: 'date',
+              admin: {
+                condition: auditOnly,
+                date: { pickerAppearance: 'dayAndTime' },
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'nurtureLastSentAt',
+              type: 'date',
+              admin: {
+                condition: auditOnly,
+                date: { pickerAppearance: 'dayAndTime' },
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'nurtureStopReason',
+              type: 'select',
+              options: [
+                { label: 'Stopped by team (contacted)', value: 'manual' },
+                { label: 'Client replied', value: 'replied' },
+                { label: 'Client clicked “review”', value: 'clicked' },
+                { label: 'Ordered a paid audit', value: 'ordered' },
+                { label: 'New inquiry from this email', value: 'new_lead' },
+                { label: 'Unsubscribed / opted out', value: 'unsubscribed' },
+                { label: 'Series finished', value: 'finished' },
+                { label: 'Not eligible', value: 'skipped' },
+              ],
+              admin: {
+                description:
+                  'Set «Stopped by team» to stop the follow-up series for this client (e.g. you already talked).',
+                condition: auditOnly,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'nurtureStoppedAt',
+              type: 'date',
+              admin: {
+                condition: auditOnly,
+                date: { pickerAppearance: 'dayAndTime' },
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'nurtureLockAt',
+              type: 'date',
+              admin: {
+                description: 'Send lock for the follow-up series (stale after 10 min). Written only via SQL.',
+                condition: auditOnly,
+                date: { pickerAppearance: 'dayAndTime' },
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
           ],
         },
       ],
