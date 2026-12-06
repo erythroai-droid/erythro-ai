@@ -24,6 +24,7 @@ import {
 } from '@/lib/contactSubmit'
 import AuditCooldownModal from '@/components/audit/AuditCooldownModal'
 import { trackFreeAuditLead } from '@/lib/adsConversion'
+import { logLpFunnel } from '@/lib/lpFunnelLog'
 import {
   auditPage,
   tAudit,
@@ -453,7 +454,11 @@ export default function AuditLpForm({
       // `?lang=` carries LP locale — cookies/localStorage do not cross audit-*. → erythro.ai.
       setReportHref(path ? mainSiteUrl(path) : null)
       setOrderId(payload?.orderId || (sid != null ? `AUD-${sid}` : null))
-      if (sid != null) trackFreeAuditLead(String(sid), leadChannel)
+      if (sid != null) {
+        trackFreeAuditLead(String(sid), leadChannel)
+        // Links this page load (UTM, steps) to contact-submissions #sid in the cookieless lp-events log.
+        logLpFunnel('audit_submit', { submission_id: String(sid) })
+      }
       if (onSubmitted && sid != null) {
         let accessKey = typeof payload?.reportAccessToken === 'string' ? payload.reportAccessToken : null
         if (!accessKey && path) {

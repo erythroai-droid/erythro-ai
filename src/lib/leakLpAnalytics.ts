@@ -1,13 +1,15 @@
 import { ANALYTICS_GA_ID } from '@/lib/analyticsEager'
 import { readCampaignConfigParams } from '@/lib/adsConversion'
 import { trackLinkedInConversion } from '@/lib/linkedinInsight'
+import { logLpFunnel, lpLocale } from '@/lib/lpFunnelLog'
 
 /**
  * GA4 funnel events for the AI-audit landing (ai-audit-{en,ru,he}.erythro.ai, /lp/audit/leak/{locale}).
  *
  * Every event carries `lp: 'ai_audit'` + `lp_locale`, so the landing is separable from the calculator in GA4.
- * Events go through gtag (Consent Mode): before the cookie banner is accepted GA gets cookieless pings only,
- * no `_ga` cookie is set here (we never grant consent from these events — PIT: calc funnel test rollback).
+ * GA4 sees these only after the cookie banner is accepted: before that GA4 is not configured at all
+ * (AnalyticsLoader), so nothing reaches its reports. Every event is therefore also written to the cookieless
+ * first-party log `lp-events` (src/lib/lpFunnelLog.ts) — the source of truth for ad clicks (PIT-193).
  *
  * Events:
  * - `lp_step`        step: form | details | waiting | ready | failed  (`details` = form step 2; ready also sends `report_id`)
@@ -23,18 +25,13 @@ export type LeakLpEventName = 'lp_step' | 'form_start' | 'whatsapp_click' | 'lp_
 
 const LP_TAG = 'ai_audit'
 
-function lpLocale(): string {
-  if (typeof window === 'undefined') return ''
-  const m = window.location.hostname.match(/^ai-audit-(en|ru|he)\./) || window.location.pathname.match(/\/lp\/audit\/leak\/(en|ru|he)/)
-  return m ? m[1] : ''
-}
-
 /** True on the AI-audit landing (subdomain or internal path). */
 export function isLeakLpPage(): boolean {
   return lpLocale() !== ''
 }
 
 export function trackLeakLp(name: LeakLpEventName, params: Record<string, string | number | undefined> = {}) {
+  logLpFunnel(name, params)
   if (typeof window === 'undefined' || typeof window.gtag !== 'function') return
   const clean: Record<string, string | number> = {}
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') clean[k] = v

@@ -24,6 +24,7 @@ import { Partners } from './collections/Partners'
 import { ContactSubmissions } from './collections/ContactSubmissions'
 import { ConsultSessions } from './collections/ConsultSessions'
 import { ConsultQuestionLog } from './collections/ConsultQuestionLog'
+import { LpEvents } from './collections/LpEvents'
 import { ProjectBriefs } from './collections/ProjectBriefs'
 import { TechConsultTickets } from './collections/TechConsultTickets'
 
@@ -82,6 +83,7 @@ export default buildConfig({
     ConsultQuestionLog,
     ProjectBriefs,
     TechConsultTickets,
+    LpEvents,
   ],
   globals: [Header, Hero, HomeAiAudit, ServicesIntro, CaseStudies, SolutionsIntro, FAQ, Footer, SiteSettings, LegalPrivacy, LegalTerms, LegalAccessibility, AuditPage, ConsultantSettings],
   editor: lexicalEditor({
