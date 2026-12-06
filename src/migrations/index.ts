@@ -60,6 +60,7 @@ import * as migration_20261127_040000_portfolio_related_audit_href_localized fro
 import * as migration_20261128_120000_case_studies_banner_slider from './20261128_120000_case_studies_banner_slider'
 import * as migration_20261129_120000_solution_plan_enabled from './20261129_120000_solution_plan_enabled'
 import * as migration_20261203_120000_audit_page_seo_title from './20261203_120000_audit_page_seo_title'
+import * as migration_20261206_120000_lp_events from './20261206_120000_lp_events'
 
 export const migrations = [
   {
@@ -371,5 +372,10 @@ export const migrations = [
     up: migration_20261203_120000_audit_page_seo_title.up,
     down: migration_20261203_120000_audit_page_seo_title.down,
     name: '20261203_120000_audit_page_seo_title',
+  },
+  {
+    up: migration_20261206_120000_lp_events.up,
+    down: migration_20261206_120000_lp_events.down,
+    name: '20261206_120000_lp_events',
   },
 ]

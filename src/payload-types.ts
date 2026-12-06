@@ -81,6 +81,7 @@ export interface Config {
     'consult-question-log': ConsultQuestionLog;
     'project-briefs': ProjectBrief;
     'tech-consult-tickets': TechConsultTicket;
+    'lp-events': LpEvent;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -102,6 +103,7 @@ export interface Config {
     'consult-question-log': ConsultQuestionLogSelect<false> | ConsultQuestionLogSelect<true>;
     'project-briefs': ProjectBriefsSelect<false> | ProjectBriefsSelect<true>;
     'tech-consult-tickets': TechConsultTicketsSelect<false> | TechConsultTicketsSelect<true>;
+    'lp-events': LpEventsSelect<false> | LpEventsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -1268,6 +1270,44 @@ export interface TechConsultTicket {
   createdAt: string;
 }
 /**
+ * AI-audit landing funnel without cookies: one row per step. Same visit code = one page load. Filter by UTM campaign to see where ad clicks went.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "lp-events".
+ */
+export interface LpEvent {
+  id: number;
+  event: string;
+  visit: string;
+  host?: string | null;
+  path?: string | null;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
+  utmContent?: string | null;
+  utmTerm?: string | null;
+  /**
+   * Referrer host only (no path or query)
+   */
+  referrer?: string | null;
+  country?: string | null;
+  device?: string | null;
+  /**
+   * Event details: step, placement, cta, video, seconds on page, scroll %
+   */
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -1346,6 +1386,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'tech-consult-tickets';
         value: number | TechConsultTicket;
+      } | null)
+    | ({
+        relationTo: 'lp-events';
+        value: number | LpEvent;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1849,6 +1893,27 @@ export interface TechConsultTicketsSelect<T extends boolean = true> {
   session?: T;
   status?: T;
   emailedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "lp-events_select".
+ */
+export interface LpEventsSelect<T extends boolean = true> {
+  event?: T;
+  visit?: T;
+  host?: T;
+  path?: T;
+  utmSource?: T;
+  utmMedium?: T;
+  utmCampaign?: T;
+  utmContent?: T;
+  utmTerm?: T;
+  referrer?: T;
+  country?: T;
+  device?: T;
+  data?: T;
   updatedAt?: T;
   createdAt?: T;
 }

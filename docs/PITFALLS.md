@@ -226,6 +226,19 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-193 — Paid landing visits are invisible when analytics waits for cookie consent
+
+**Tags:** `analytics`, `ga4`, `linkedin`, `consent`, `landing`, `ads`
+**Seen:** 2026-12-06 — LinkedIn Campaign Manager showed 4 clicks on campaign `audit_il_en`; GA4 had 0 sessions for it (1–6 Dec), Vercel Web Analytics returned «not found», contact-submissions had no audit. Nothing could tell where the visitors went.
+
+**Cause:** On `ai-audit-*` the bootstrap loads only the Google Ads tag with consent denied; `gtag('config', GA4)`, Vercel `<Analytics />` and the LinkedIn Insight Tag start in `AnalyticsLoader` only after **Accept** in the cookie banner. A visitor who ignores or declines the banner sends nothing to GA4 (not even cookieless pings — GA4 is not configured). The old comment in `leakLpAnalytics.ts` claimed «cookieless pings», which was wrong; at this volume GA4 would not show consent-denied pings anyway (modeling thresholds).
+
+**Fix:** First-party cookieless funnel log: `src/lib/lpFunnelLog.ts` (sendBeacon, visit code only in page memory) → `POST /api/lp-event` (`src/lib/lpFunnelEvent.ts`: event whitelist, landing hosts only, bot UA dropped, IP used only for the in-memory rate limit) → Payload `lp-events` (migration `20261206_120000_lp_events`). Every `trackLeakLp` event is also logged, plus `lp_view`, `lp_leave` (seconds, scroll %) and `audit_submit` (submission id). Privacy policy §4 describes it; retention 12 months (purged from the API route).
+
+**Prevent:** For paid traffic, have one measurement that does not depend on consent before a campaign starts. Check it with a real ad URL without pressing Accept.
+
+---
+
 ## PIT-192 — Public demo built on a real CMS row breaks when the row is deleted
 
 **Tags:** `audit`, `landing`, `sample`, `cms`, `contact-submissions`

@@ -20,6 +20,7 @@ import { buildLeakLpSampleReportUrl, mainSiteUrlWithLang, type AuditLpLocale } f
 import { tCalc, type Localized } from '@/lib/auditCalcCopy'
 import { leakLpCopy as c } from '@/lib/leakLpCopy'
 import { bindLeakLpClickTracking, trackLeakLp } from '@/lib/leakLpAnalytics'
+import { startLpFunnel } from '@/lib/lpFunnelLog'
 import { isLinkedInTraffic, withWaLeadRef } from '@/lib/linkedinInsight'
 import { isLeakLpSampleRequest } from '@/lib/leakLpSampleReport'
 import './leakLp.css'
@@ -227,6 +228,8 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
   // LinkedIn visits get "Ref: LI" at the end of the prefilled WhatsApp text. Read after mount: SSR has no URL/UTM.
   const [fromLinkedIn, setFromLinkedIn] = useState(false)
   useEffect(() => setFromLinkedIn(isLinkedInTraffic()), [])
+  // Cookieless funnel log (lp-events): visit + time on page + scroll, before / without cookie consent.
+  useEffect(() => startLpFunnel(), [])
   const waNumber = phone.replace(/[^0-9]/g, '')
   // Before a result the header / FAB links have no prefilled text; LinkedIn visitors get the FAQ greeting so the ref is not lost.
   const waLeadText = waText || (fromLinkedIn ? t(c.faqWaText) : '')
