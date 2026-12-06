@@ -18,7 +18,7 @@ const SCRIPT_SRC_EVAL = isDev ? " 'unsafe-eval'" : ''
 
 const PUBLIC_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${SCRIPT_SRC_EVAL} blob: https://www.googletagmanager.com https://www.google-analytics.com https://www.google.com https://www.google.co.il https://www.googleadservices.com https://googleads.g.doubleclick.net https://connect.facebook.net https://va.vercel-scripts.com https://challenges.cloudflare.com https://static.cloudflareinsights.com`,
+  `script-src 'self' 'unsafe-inline'${SCRIPT_SRC_EVAL} blob: https://www.googletagmanager.com https://www.google-analytics.com https://www.google.com https://www.google.co.il https://www.googleadservices.com https://googleads.g.doubleclick.net https://connect.facebook.net https://snap.licdn.com https://va.vercel-scripts.com https://challenges.cloudflare.com https://static.cloudflareinsights.com`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
@@ -27,7 +27,8 @@ const PUBLIC_CONTENT_SECURITY_POLICY = [
   "worker-src 'self' blob:",
   // Public pages only talk to the r2.dev CDN for media; S3 API host is admin-only.
   // Apex + *.erythro.ai: ads LPs (audit-*.erythro.ai) open legal links / reports on the main host.
-  "connect-src 'self' https://erythro.ai https://*.erythro.ai https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://www.google.com https://*.google.com https://www.google.co.il https://www.google.ru https://www.googleadservices.com https://googleads.g.doubleclick.net https://*.g.doubleclick.net https://stats.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://www.facebook.com https://connect.facebook.net https://*.facebook.com https://vitals.vercel-insights.com https://*.public.blob.vercel-storage.com https://*.r2.dev https://challenges.cloudflare.com https://cloudflareinsights.com",
+  // LinkedIn Insight Tag (src/lib/linkedinInsight.ts): script from snap.licdn.com, events to px.ads.linkedin.com.
+  "connect-src 'self' https://erythro.ai https://*.erythro.ai https://px.ads.linkedin.com https://*.linkedin.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://www.google.com https://*.google.com https://www.google.co.il https://www.google.ru https://www.googleadservices.com https://googleads.g.doubleclick.net https://*.g.doubleclick.net https://stats.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net https://www.facebook.com https://connect.facebook.net https://*.facebook.com https://vitals.vercel-insights.com https://*.public.blob.vercel-storage.com https://*.r2.dev https://challenges.cloudflare.com https://cloudflareinsights.com",
   "media-src 'self' blob: https:",
   "frame-ancestors 'self'",
   "base-uri 'self'",
