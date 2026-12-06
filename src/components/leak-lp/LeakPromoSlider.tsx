@@ -1,12 +1,15 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import type { AuditLpLocale } from '@/lib/auditLp'
+import { mainSiteUrlWithLang, type AuditLpLocale } from '@/lib/auditLp'
 import { trackLeakLp } from '@/lib/leakLpAnalytics'
 
 type Lang = 'en' | 'ru' | 'he'
-/** `end`: seconds where the cut ends; the render has empty black frames after it, so the slider moves on there. */
-type PromoVideo = { src: string; label: string; end?: number }
+/**
+ * `label`: project name (shown on the slide, sent to GA4). `slug`: the portfolio case the slide links to (/portfolio/{slug}).
+ * `end`: seconds where the cut ends; the render has empty black frames after it, so the slider moves on there.
+ */
+type PromoVideo = { src: string; label: string; slug: string; end?: number }
 
 /**
  * Promo videos (16:9) shown while the audit runs. Each locale has its own list;
@@ -15,13 +18,13 @@ type PromoVideo = { src: string; label: string; end?: number }
  * Order: fuller device-fills first; Coffee last (large black stage around the laptop).
  */
 const EN_CUTS: PromoVideo[] = [
-  { src: '/videos/promo/ember-1920x1080-en.mp4', label: 'EMBER Steakhouse' },
-  { src: '/videos/promo/ora60a-1920x1080-en.mp4', label: 'ORA 60A' },
-  { src: '/videos/promo/consulting-1920x1080-en.mp4', label: 'Business Consulting' },
+  { src: '/videos/promo/ember-1920x1080-en.mp4', label: 'EMBER Steakhouse', slug: 'ember' },
+  { src: '/videos/promo/ora60a-1920x1080-en.mp4', label: 'ORA 60A', slug: 'ora-60a' },
+  { src: '/videos/promo/consulting-1920x1080-en.mp4', label: 'PSB Consulting', slug: 'psb-consulting' },
   // Black from 41.93 s to the end (50.05 s).
-  { src: '/videos/promo/rosso-1920x1080.mp4', label: 'Rosso Garage', end: 41.75 },
+  { src: '/videos/promo/rosso-1920x1080.mp4', label: 'Rosso Garage', slug: 'rosso-garage', end: 41.75 },
   // Black from 13.43 s to the end (18.04 s).
-  { src: '/videos/promo/coffee-1920x1080-en.mp4', label: 'Coffee', end: 13.25 },
+  { src: '/videos/promo/coffee-1920x1080-en.mp4', label: 'ORIGIN Coffee', slug: 'origin-coffee', end: 13.25 },
 ]
 export const LEAK_PROMO_VIDEOS: Record<Lang, PromoVideo[]> = {
   en: EN_CUTS,
@@ -29,7 +32,9 @@ export const LEAK_PROMO_VIDEOS: Record<Lang, PromoVideo[]> = {
   he: EN_CUTS,
 }
 
-const COPY: Record<'title' | 'prev' | 'next' | 'slide' | 'soundOn' | 'soundOff', Record<Lang, string>> = {
+const COPY: Record<'title' | 'prev' | 'next' | 'slide' | 'soundOn' | 'soundOff' | 'viewCase' | 'newTab', Record<Lang, string>> = {
+  viewCase: { en: 'View case', ru: 'Смотреть кейс', he: 'לצפייה בפרויקט' },
+  newTab: { en: 'opens in a new tab', ru: 'откроется в новой вкладке', he: 'ייפתח בכרטיסייה חדשה' },
   soundOn: { en: 'Turn sound on', ru: 'Включить звук', he: 'הפעלת סאונד' },
   soundOff: { en: 'Turn sound off', ru: 'Выключить звук', he: 'השתקת סאונד' },
   title: {
@@ -101,6 +106,18 @@ export default function LeakPromoSlider({ locale }: { locale: AuditLpLocale }) {
     }
   }, [index, end])
 
+  // The case opens in a new tab: pause while this tab is hidden (no sound behind the case page), resume on return.
+  useEffect(() => {
+    const onVisibility = () => {
+      const v = ref.current
+      if (!v) return
+      if (document.hidden) v.pause()
+      else if (v.paused && !v.ended) void v.play().catch(() => {})
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
   // Stop playback and sound when the slider leaves the page (stage changes to ready / failed).
   useEffect(() => {
     const v = ref.current
@@ -144,6 +161,28 @@ export default function LeakPromoSlider({ locale }: { locale: AuditLpLocale }) {
           onEnded={finish}
           aria-label={`${COPY.slide[lang]} ${index + 1} / ${count}: ${current.label}`}
         />
+        {/* The whole frame links to the case; the controls below sit on top of it. New tab keeps the audit waiting here. */}
+        <a
+          href={mainSiteUrlWithLang(`/portfolio/${current.slug}`, lang)}
+          target="_blank"
+          rel="noopener"
+          className="lk-promo-link"
+          aria-label={`${COPY.viewCase[lang]}: ${current.label} (${COPY.newTab[lang]})`}
+          onClick={() => {
+            trackLeakLp('promo_video', { action: 'open_case', video: current.label })
+            ref.current?.pause()
+          }}
+        >
+          <span className="lk-promo-case" dir={lang === 'he' ? 'rtl' : 'ltr'} data-rtl={lang === 'he' ? '' : undefined}>
+            <span className="lk-promo-case-name">{current.label}</span>
+            <span className="lk-promo-case-cta">
+              {COPY.viewCase[lang]}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7M8 7h9v9" />
+              </svg>
+            </span>
+          </span>
+        </a>
         <button
           type="button"
           className="lk-promo-sound"
