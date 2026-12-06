@@ -3858,6 +3858,86 @@ html[data-lk] [class*='bottom-[4.5rem]'] > [class*='animate-ping'] {
     opacity: 1;
   }
 }
+/* Whole frame links to the portfolio case; arrows, sound and dots come later in the DOM, so they stay on top. */
+.lk-promo-link {
+  position: absolute;
+  inset: 0;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.lk-promo-link:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+/* Light chip in the reading-start top corner: project name + "View case". */
+.lk-promo-case {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--lk-ink);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition: background-color 0.2s ease;
+}
+.lk-promo-case[data-rtl] {
+  left: auto;
+  right: 12px;
+}
+.lk-promo-case-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.lk-promo-case-cta {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  color: var(--lk-muted);
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+.lk-promo-case-cta svg {
+  width: 14px;
+  height: 14px;
+}
+.lk-promo-case[data-rtl] .lk-promo-case-cta svg {
+  transform: scaleX(-1);
+}
+.lk-promo-link:hover .lk-promo-case,
+.lk-promo-link:focus-visible .lk-promo-case {
+  background: #fff;
+}
+.lk-promo-link:hover .lk-promo-case-cta,
+.lk-promo-link:focus-visible .lk-promo-case-cta {
+  color: var(--lk-ink);
+}
+@media (max-width: 479px) {
+  .lk-promo-case {
+    top: 8px;
+    left: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .lk-promo-case[data-rtl] {
+    left: auto;
+    right: 8px;
+  }
+  .lk-promo-case-name {
+    display: none;
+  }
+}
 /* Sound toggle: always visible, bottom-right corner of the video. */
 .lk-promo-sound {
   position: absolute;
