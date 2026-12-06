@@ -12,13 +12,13 @@ import { isProductionAnalyticsHost } from '@/lib/vercelHost'
  * - partner ID: Measure → Insight Tag;
  * - conversion IDs: Measure → Conversion tracking → Website conversion, method "Event-specific".
  */
-export const LINKEDIN_PARTNER_ID = ''
+export const LINKEDIN_PARTNER_ID = '10239938'
 
 export const LINKEDIN_CONVERSION_IDS = {
   /** Free audit accepted by the server (AuditLpForm, after a successful response — not on the submit click). */
-  audit_submit: '',
+  audit_submit: '32779322',
   /** Any WhatsApp link click on the AI-audit landing (header, FAQ, result, floating button). */
-  wa_click: '',
+  wa_click: '32779330',
 } as const
 
 export type LinkedInConversion = keyof typeof LINKEDIN_CONVERSION_IDS
