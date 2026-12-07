@@ -226,6 +226,19 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-195 — Two `Inter()` calls in next/font download the same file twice; one ₪ pulls latin-ext
+
+**Tags:** `nextjs`, `next-font`, `lcp`, `landing`, `cwv`
+**Seen:** 2026-12-07 — `ai-audit-en.erythro.ai`, mobile PSI 74–81, LCP 4.6 s (H1 text).
+
+**Cause:** (1) `inter` and `interCyrillic` both compile to the family name "Inter" with the same unicode-ranges (`subsets` only picks the preload). The later, non-preloaded latin face wins, so the preloaded 48 KB file is wasted and fetched again under another URL. (2) ₪ (U+20AA) is in Inter latin-ext: one character = 85 KB. (3) The H1 (LCP element) faded in from `opacity: 0` + blur. (4) The landing got the whole CMS content as client props (~100 KB of JSON in the HTML).
+
+**Fix:** One `Inter()` in `src/lib/fonts.ts`; one-glyph `inter-shekel.woff2` (2 KB) first in the landing font stack; H1 animates with transform only (`.lk-rise-lcp`); `LeakLpClient` gets only `phone`, `cookieConsent` and the audit `form`.
+
+**Prevent:** In the network tab each font file must appear once. Never start the LCP element at opacity 0. Pass client components only the fields they render.
+
+---
+
 ## PIT-194 — Visitor country is the Cloudflare edge, not the visitor
 
 **Tags:** `cloudflare`, `vercel`, `geo`, `analytics`, `landing`

@@ -1,5 +1,15 @@
 /* Premium Revenue Leak LP (/lp/audit/leak/*). Scoped under .lk-root. */
 
+/* One glyph of Inter (₪). Without it a single ₪ on the page pulls the 85 KB latin-ext file. */
+@font-face {
+  font-family: 'Inter Shekel';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./inter-shekel.woff2') format('woff2');
+  unicode-range: U+20AA;
+}
+
 /* Tokens follow the HTML audit report (samples/audit/free-*.html): neutral grays, white cards, ink, gold on dark. */
 .lk-root {
   --lk-bg: #f3f3f3;
@@ -277,6 +287,18 @@
 .lk-rise {
   animation: lk-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+/* H1 is the LCP element: it moves like .lk-rise but is opaque from the first paint (opacity 0 / blur delay LCP). */
+@keyframes lk-rise-lcp {
+  from {
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+.lk-rise-lcp {
+  animation: lk-rise-lcp 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
 
 /* Rotating engine name. */
 @keyframes lk-swap {
@@ -474,6 +496,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lk-rise,
+  .lk-rise-lcp,
   .lk-swap,
   .lk-panel,
   .lk-draw,

@@ -31,7 +31,7 @@ import {
   tAudit,
   tAuditWebsitePlatform,
   tAuditWebsiteUnreachable,
-  type AuditPageContent,
+  type AuditFormPageContent,
 } from '@/lib/auditPage'
 import {
   AUDIT_LP_TURNSTILE_ENABLED,
@@ -228,7 +228,7 @@ export default function AuditLpForm({
 }: {
   locale: string
   theme?: 'light' | 'dark'
-  page?: AuditPageContent
+  page?: AuditFormPageContent
   /** Put website input above email input. */
   websiteFirst?: boolean
   /** Replaces the default card heading. */
