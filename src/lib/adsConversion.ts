@@ -94,7 +94,7 @@ export function readLeadAttribution(): LeadAttribution {
 
 /**
  * Synchronously applies an already given Accept to Google / Meta and initializes GA4 config, so a conversion
- * fired right after is not lost. On organic pages this also starts gtag.js / Meta load if they were deferred.
+ * fired right after is not lost. Also starts the gtag.js / Meta load if it has not started yet.
  *
  * Returns false unless the visitor pressed Accept in the cookie banner. A form submit or a payment is not
  * consent to ad tags and never changes the banner choice (PIT-196).
@@ -103,7 +103,7 @@ export function ensureAnalyticsConsentAndGaConfig(): boolean {
   if (typeof window === 'undefined') return false
   if (!hasAcceptedConsent()) return false
 
-  // Organic defer: inject network tags before consent update / events (dataLayer queues).
+  // Inject network tags before consent update / events (dataLayer queues).
   requestAnalyticsScripts()
 
   if (typeof window.gtag === 'function') {

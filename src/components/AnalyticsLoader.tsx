@@ -44,6 +44,8 @@ function updateAnalyticsConsent(consent: ConsentValue) {
   if (typeof window === 'undefined') return
   if (!isProductionAnalyticsHost(window.location.hostname)) return
   const accepted = consent === CONSENT_ACCEPTED
+  // Decline after an earlier Accept: gtag.js is already on the page, stop GA4 hits until the next Accept.
+  ;(window as unknown as Record<string, unknown>)[`ga-disable-${GA_ID}`] = !accepted
 
   if (typeof window.gtag === 'function') {
     const granted = accepted ? 'granted' : 'denied'
@@ -74,7 +76,7 @@ export default function AnalyticsLoader() {
     const accepted = hasAcceptedConsent()
     setEnabled(accepted)
     if (accepted) {
-      // Organic defer: pull gtag/Meta before consent update / GA4 config.
+      // Pull gtag/Meta before consent update / GA4 config.
       requestAnalyticsScripts()
       updateAnalyticsConsent(CONSENT_ACCEPTED)
     }
@@ -119,7 +121,7 @@ export default function AnalyticsLoader() {
   return (
     <>
       <Analytics />
-      {/* gtag.js from AnalyticsBootstrap (eager) or requestAnalyticsScripts (organic). */}
+      {/* gtag.js comes from requestAnalyticsScripts, after Accept only. */}
       <Script id="google-analytics-config" strategy="afterInteractive">
         {`
           if (typeof window.__erythroLoadAnalyticsScripts === 'function') {

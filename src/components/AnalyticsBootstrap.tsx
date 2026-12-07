@@ -3,36 +3,35 @@ import {
   ANALYTICS_GA_ID,
   ANALYTICS_META_PIXEL_ID,
 } from '@/lib/analyticsEager'
-
-export const META_PIXEL_ID = ANALYTICS_META_PIXEL_ID
+import { CONSENT_ACCEPTED, CONSENT_COOKIE } from '@/lib/privacyConsent'
 
 const AW_ID = ANALYTICS_AW_ID
 const GA_ID = ANALYTICS_GA_ID
 const PIXEL_ID = ANALYTICS_META_PIXEL_ID
 
 /**
- * Head bootstrap (ISR-static layout cannot see ?gclid= at SSR — branch in JS).
- *
- * Eager (paid params / ads LP /audit /order): same as before — gtag.js + Meta in
- * head with Consent Mode denied (PIT-108 / PIT-116 / PIT-117).
- *
- * Organic marketing pages: stub only (dataLayer, consent default, UTM snapshot);
- * network scripts load only on Accept via __erythroLoadAnalyticsScripts.
+ * Head bootstrap: `gtag` stub, consent defaults and the UTM snapshot. Nothing is requested from Google or Meta
+ * here — Consent Mode «denied» still sends cookieless pings with the page URL (PIT-197). AnalyticsLoader calls
+ * `__erythroLoadAnalyticsScripts` after Accept (or on load, if accepted earlier).
+ * `event` commands without Accept are dropped, so nothing done before the choice is sent later.
  */
-const BOOTSTRAP_JS = `
+export const BOOTSTRAP_JS = `
 (function(){
 var AW='${AW_ID}';
 var GA='${GA_ID}';
 var PIXEL='${PIXEL_ID}';
 window.dataLayer = window.dataLayer || [];
 var host = (window.location && window.location.hostname || '').toLowerCase();
-var path = (window.location && window.location.pathname || '/').split('?')[0] || '/';
-// Section path without the URL-language prefix (/ru/order/x -> /order/x, LOCALE_ROUTES).
-var barePath = path.replace(/^\\/(?:en|ru|he)(?=\\/|$)/, '') || '/';
 var q = window.location && window.location.search || '';
 var prod = host === 'erythro.ai' || host.slice(-11) === '.erythro.ai';
 window.__ERYTHRO_ANALYTICS_DISABLED__ = !prod;
-function gtag(){if(prod){dataLayer.push(arguments);}}
+function accepted(){
+  return ('; ' + document.cookie + ';').indexOf('; ${CONSENT_COOKIE}=${CONSENT_ACCEPTED};') !== -1;
+}
+function gtag(){
+  if (!prod || (arguments[0] === 'event' && !accepted())) return;
+  dataLayer.push(arguments);
+}
 window.gtag = gtag;
 gtag('consent', 'default', {
   ad_storage: 'denied',
@@ -64,22 +63,6 @@ try {
     };
   }
 } catch (e) {}
-
-function isAuditLpHost(h){
-  return /^(ai-)?audit-[a-z0-9-]+\\.erythro\\.ai$/.test(h);
-}
-function needsEager(){
-  if (isAuditLpHost(host)) return true;
-  if (barePath === '/audit' || barePath.indexOf('/audit/') === 0) return true;
-  if (path.indexOf('/lp/audit') === 0) return true;
-  if (barePath.indexOf('/order/') === 0) return true;
-  if (!q) return false;
-  try {
-    var p = new URLSearchParams(q.charAt(0)==='?' ? q.slice(1) : q);
-    return p.has('fbclid')||p.has('gclid')||p.has('gbraid')||p.has('wbraid')||
-      p.has('utm_source')||p.has('utm_campaign')||p.has('utm_medium');
-  } catch (e) { return false; }
-}
 
 function injectGtag(){
   if (!prod) return;
@@ -117,34 +100,9 @@ window.__erythroLoadAnalyticsScripts = function(){
   injectGtag();
   injectMeta();
 };
-
-if (needsEager()) {
-  window.__ERYTHRO_ANALYTICS_DEFERRED__ = false;
-  window.__erythroLoadAnalyticsScripts();
-} else {
-  // Organic: no gtag.js / fbevents until Accept (requestAnalyticsScripts).
-  window.__ERYTHRO_ANALYTICS_DEFERRED__ = true;
-}
 })();
 `.trim()
 
 export default function AnalyticsBootstrap() {
-  return (
-    <>
-      <script
-        id="google-tag-bootstrap"
-        dangerouslySetInnerHTML={{ __html: BOOTSTRAP_JS }}
-      />
-      <noscript>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          height={1}
-          width={1}
-          style={{ display: 'none' }}
-          src={`https://www.facebook.com/tr?id=${PIXEL_ID}&ev=PageView&noscript=1`}
-          alt=""
-        />
-      </noscript>
-    </>
-  )
+  return <script id="google-tag-bootstrap" dangerouslySetInnerHTML={{ __html: BOOTSTRAP_JS }} />
 }
