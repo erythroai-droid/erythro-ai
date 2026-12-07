@@ -210,6 +210,23 @@ function ScrollAids({ locale }: { locale: string }) {
   )
 }
 
+/**
+ * Phones: scroll position that shows the form down to its red button, above the cookie bar.
+ * Scrolls no further than needed (the end of the intro stays in view where it fits) and never past the form title.
+ * Other widths: 0.
+ */
+function formScrollTop(): number {
+  const card = document.getElementById(WINDOW_ID)
+  if (!card || !window.matchMedia('(max-width: 639px)').matches) return 0
+  const css = getComputedStyle(document.documentElement)
+  const head = parseFloat(css.getPropertyValue('--lk-head')) || 104
+  const bar = parseFloat(css.getPropertyValue('--cookie-consent-h')) || 0
+  const titleTop = (card.querySelector('h2, h3') ?? card).getBoundingClientRect().top
+  const buttonBottom = (card.querySelector('.lk-btn-red') ?? card).getBoundingClientRect().bottom
+  const delta = Math.min(titleTop - head - 12, buttonBottom + 16 - (window.innerHeight - bar))
+  return Math.max(0, Math.round(window.scrollY + delta))
+}
+
 function SectionHead({ kicker, title, sub, center = false }: { kicker: string; title: string; sub?: string; center?: boolean }) {
   return (
     <div className={`flex flex-col gap-3 ${center ? 'items-center text-center' : 'items-start text-start'}`}>
@@ -332,10 +349,36 @@ function LeakLpInner({ locale, page, phone }: { locale: AuditLpLocale; page: Aud
     }
   }, [sampleHref])
 
+  // Phones: the form starts below the first screen, so the page glides to it once after load.
+  // Any touch, key or scroll before that cancels it; #anchors, the demo and report links keep their own position.
+  const glided = useRef(false)
+  useEffect(() => {
+    if (glided.current || stage.name !== 'form' || flow.formStep !== 1 || window.location.hash.length > 1) return
+    const cancelOn = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const
+    const stop = () => {
+      window.clearTimeout(timer)
+      cancelOn.forEach((e) => window.removeEventListener(e, cancel))
+    }
+    const cancel = () => {
+      glided.current = true
+      stop()
+    }
+    const timer = window.setTimeout(() => {
+      stop()
+      glided.current = true
+      const top = formScrollTop()
+      if (window.scrollY > 10 || top === 0) return
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' })
+    }, 900)
+    cancelOn.forEach((e) => window.addEventListener(e, cancel, { passive: true }))
+    return stop
+  }, [stage.name, flow.formStep])
+
   // Final CTA: smooth scroll back up to the form, then put the cursor in the first field.
   const toForm = () => {
     trackLeakLp('lp_cta_click', { cta: 'to_form' })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: formScrollTop(), behavior: 'smooth' })
     // First visible field (skips the hidden anti-spam trap input).
     window.setTimeout(() => {
       const field = Array.from(document.querySelectorAll<HTMLInputElement>(`#${WINDOW_ID} input`)).find((i) => i.offsetParent !== null && i.type !== 'hidden' && !i.name.startsWith('hp_'))
