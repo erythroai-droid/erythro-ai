@@ -527,7 +527,7 @@ function LeakLpInner({ locale, page, phone }: { locale: AuditLpLocale; page: Aud
                 </div>
               ) : (
                 <>
-                  <p className="lk-rise m-0 max-w-[540px] text-[17px] leading-[1.5] text-[var(--lk-muted)]" style={{ animationDelay: '160ms' }}>
+                  <p className="lk-rise-lcp m-0 max-w-[540px] text-[17px] leading-[1.5] text-[var(--lk-muted)]" style={{ animationDelay: '160ms' }}>
                     {t(c.heroSub)} <EngineSwap /> {t(c.heroSubTail)}
                   </p>
                   <p className="lk-rise m-0 text-[13px] leading-[1.5] text-[var(--lk-faint)]" style={{ animationDelay: '320ms' }}>
