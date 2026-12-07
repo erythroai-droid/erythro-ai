@@ -226,6 +226,19 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-194 — Visitor country is the Cloudflare edge, not the visitor
+
+**Tags:** `cloudflare`, `vercel`, `geo`, `analytics`, `landing`
+**Seen:** 2026-12-07 — `lp_events.country` showed GB / US / DE for visits from Israel (no VPN). `/cdn-cgi/trace` from the same computer: `loc=IL`, `colo=LHR`.
+
+**Cause:** `*.erythro.ai` is proxied by Cloudflare. Vercel computes `x-vercel-ip-country` from the connecting IP, which is the Cloudflare edge (London, Frankfurt), not the visitor.
+
+**Fix:** `src/app/api/lp-event/route.ts` reads `cf-ipcountry` first, `x-vercel-ip-country` only as a fallback. Rows written before the deploy keep the wrong country (no IP is stored, so they cannot be repaired).
+
+**Prevent:** Behind the Cloudflare proxy take visitor IP and country from `cf-connecting-ip` / `cf-ipcountry`, never from `x-vercel-ip-*`.
+
+---
+
 ## PIT-193 — Paid landing visits are invisible when analytics waits for cookie consent
 
 **Tags:** `analytics`, `ga4`, `linkedin`, `consent`, `landing`, `ads`
