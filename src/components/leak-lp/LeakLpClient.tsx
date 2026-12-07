@@ -777,7 +777,7 @@ export default function LeakLpClient({
             </CalcCtaVisualProvider>
           </CalcPaletteProvider>
         </CalcCopyProvider>
-        <CookieConsent locale={locale} theme="light" privacyHref={mainSiteUrlWithLang('/privacy', locale)} />
+        <CookieConsent locale={locale} privacyHref={mainSiteUrlWithLang('/privacy', locale)} />
       </div>
     </SiteContentProvider>
   )

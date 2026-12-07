@@ -139,7 +139,7 @@ export default function PortfolioClient({
             showPoweredBy
           />
 
-          <CookieConsent locale={locale} theme={theme} />
+          <CookieConsent locale={locale} />
 
           <ChatButton locale={locale} theme={theme} />
         </div>
