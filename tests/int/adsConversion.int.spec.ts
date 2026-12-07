@@ -17,6 +17,7 @@ describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
     gtagCalls.length = 0
     fbqCalls.length = 0
     window.localStorage.clear()
+    document.cookie = 'cookie_consent=; path=/; max-age=0'
     window.__ERYTHRO_GA_CONFIGURED__ = false
     window.__ERYTHRO_META_PAGEVIEW_SENT__ = false
     window.__ERYTHRO_INITIAL_UTM__ = undefined
@@ -76,6 +77,19 @@ describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
     trackFreeAuditLead('42')
     const countAfterSecond = gtagCalls.filter((c) => c[0] === 'event').length
     expect(countAfterSecond).toBe(countAfterFirst)
+  })
+
+  it('keeps an explicit Decline: no consent update and no conversions from any form or payment', () => {
+    document.cookie = 'cookie_consent=declined; path=/'
+
+    trackFreeAuditLead('43')
+    trackOrderLead('44', 'free-start')
+    trackContactLead('45')
+    trackAdsPurchase('46', 390)
+
+    expect(gtagCalls).toEqual([])
+    expect(fbqCalls).toEqual([])
+    expect(document.cookie).toContain('cookie_consent=declined')
   })
 
   it('propagates initial landing UTM params into GA4 config and qualify_lead to prevent (not set)', () => {

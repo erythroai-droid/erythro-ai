@@ -211,7 +211,7 @@ export default function OrderClient({
             showPoweredBy
           />
 
-          <CookieConsent locale={locale} theme={theme} />
+          <CookieConsent locale={locale} />
 
           <ChatButton locale={locale} theme={theme} />
         </div>

@@ -12,6 +12,8 @@ export const LP_FUNNEL_EVENTS = [
   'lp_cta_click',
   'promo_video',
   'audit_submit',
+  // action: shown | accepted | declined (CookieConsent)
+  'cookie_banner',
 ] as const
 
 export type LpFunnelEventName = (typeof LP_FUNNEL_EVENTS)[number]
