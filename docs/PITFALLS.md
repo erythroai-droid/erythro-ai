@@ -235,6 +235,8 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 **Fix:** (owner decision, strict opt-in) `AnalyticsBootstrap.tsx` is a stub; gtag.js and fbevents.js load only after Accept. The stub drops `event` commands unless the cookie is `accepted`; Decline sets `ga-disable-…`. `<noscript>` pixel and `needsEagerAdAnalytics` removed.
 
+**Follow-up (same day):** after this change the Meta Pixel sent nothing after Accept. `fbq('consent','revoke')` queued before fbevents.js loads locks the queue, and the `grant` behind it never runs (organic pages had this since the 2026-10-26 defer). The loader now queues only `init`; `grant` and one PageView come from `AnalyticsLoader`.
+
 **Cost:** Google Ads may show the tag as inactive / not found (PIT-108 symptom); no modelled conversions; a `gclid` is lost if Accept comes after moving to another page.
 
 **Prevent:** Check the Network panel, not only cookies, before saying «nothing is sent without consent».
