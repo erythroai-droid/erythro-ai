@@ -1,10 +1,10 @@
 'use client'
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { useBackdropContrast } from '@/hooks/useBackdropContrast'
 import CookieConsent from '@/components/CookieConsent'
-import { SiteContentProvider, useSiteContent } from '@/components/SiteContentProvider'
+import { SiteContentProvider } from '@/components/SiteContentProvider'
 import { CalcCopyProvider, CalcCtaVisualProvider, CalcPaletteProvider, CalcResult, type CalcPalette } from '@/components/audit/CalcReport'
 import { leakResultCopy } from '@/lib/leakResultCopy'
 import { displayDomain } from '@/lib/displayDomain'
@@ -14,8 +14,8 @@ import LeakFinalCta, { LeakFixVisual, leakFixTitle } from '@/components/leak-lp/
 import LeakToolsGraph from '@/components/leak-lp/LeakToolsGraph'
 import { useLeakCalcFlow } from '@/components/leak-lp/useLeakCalcFlow'
 import { Reveal, usePrefersReducedMotion } from '@/components/leak-lp/motion'
-import type { SiteContent } from '@/lib/defaultContent'
-import type { AuditPageContent } from '@/lib/auditPage'
+import { defaultSiteContent, type SiteContent } from '@/lib/defaultContent'
+import type { AuditFormPageContent } from '@/lib/auditPage'
 import { buildLeakLpSampleReportUrl, mainSiteUrlWithLang, type AuditLpLocale } from '@/lib/auditLp'
 import { tCalc, type Localized } from '@/lib/auditCalcCopy'
 import { leakLpCopy as c } from '@/lib/leakLpCopy'
@@ -220,10 +220,9 @@ function SectionHead({ kicker, title, sub, center = false }: { kicker: string; t
   )
 }
 
-function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageContent }) {
+function LeakLpInner({ locale, page, phone }: { locale: AuditLpLocale; page: AuditFormPageContent; phone: string }) {
   const t = (f: Localized) => tCalc(f, locale)
   const flow = useLeakCalcFlow(locale)
-  const phone = useSiteContent().siteSettings.phone || ''
   const [waText, setWaText] = useState('')
   // LinkedIn visits get "Ref: LI" at the end of the prefilled WhatsApp text. Read after mount: SSR has no URL/UTM.
   const [fromLinkedIn, setFromLinkedIn] = useState(false)
@@ -512,7 +511,7 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
                 {t(c.heroKicker)}
               </span>
               <h1
-                className={`lk-display lk-rise m-0 leading-[1.05] ${
+                className={`lk-display lk-rise-lcp m-0 leading-[1.05] ${
                   stage.name === 'waiting' || stage.name === 'opening'
                     ? 'text-[30px] sm:text-[36px] lg:text-[40px]'
                     : 'text-[38px] sm:text-[52px] lg:text-[60px]'
@@ -735,13 +734,17 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
 
 export default function LeakLpClient({
   locale,
-  content,
-  auditPageContent,
+  phone,
+  cookieConsent,
+  page,
 }: {
   locale: AuditLpLocale
-  content: SiteContent
-  auditPageContent: AuditPageContent
+  phone?: string
+  cookieConsent: SiteContent['cookieConsent']
+  page: AuditFormPageContent
 }) {
+  // CookieConsent reads its texts from this context; the rest is the static fallback, already in the bundle.
+  const content = useMemo<SiteContent>(() => ({ ...defaultSiteContent, cookieConsent }), [cookieConsent])
   const isHebrew = locale === 'he'
   useEffect(() => {
     document.documentElement.lang = locale
@@ -756,7 +759,7 @@ export default function LeakLpClient({
 
   const font = isHebrew
     ? 'var(--font-heebo), "Heebo", system-ui, sans-serif'
-    : 'var(--font-inter), var(--font-inter-cyrillic), "Inter", system-ui, sans-serif'
+    : '"Inter Shekel", var(--font-inter), "Inter", system-ui, sans-serif'
 
   return (
     <SiteContentProvider value={content}>
@@ -770,7 +773,7 @@ export default function LeakLpClient({
         <CalcCopyProvider value={leakResultCopy}>
           <CalcPaletteProvider value={LK_REPORT_PALETTE}>
             <CalcCtaVisualProvider value={{ visual: <LeakFixVisual locale={locale} />, title: leakFixTitle(locale) }}>
-              <LeakLpInner locale={locale} page={auditPageContent} />
+              <LeakLpInner locale={locale} page={page} phone={phone || ''} />
             </CalcCtaVisualProvider>
           </CalcPaletteProvider>
         </CalcCopyProvider>

@@ -1,7 +1,7 @@
 import React from 'react'
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
-import { heebo, inter, interCyrillic, interLatinFamily, robotoMono } from '@/lib/fonts'
+import { heebo, inter, interLatinFamily, robotoMono } from '@/lib/fonts'
 import AnalyticsBootstrap from '@/components/AnalyticsBootstrap'
 import AnalyticsLoader from '@/components/AnalyticsLoader'
 import SkipToContent from '@/components/SkipToContent'
@@ -51,7 +51,7 @@ export default async function AuditLpLayout(props: { children: React.ReactNode }
   const { children } = props
   const locale = await resolveLpLocale()
   const dir = locale === 'he' ? 'rtl' : 'ltr'
-  const fontVars = [inter.variable, interCyrillic.variable, heebo.variable, robotoMono.variable]
+  const fontVars = [inter.variable, heebo.variable, robotoMono.variable]
     .filter(Boolean)
     .join(' ')
 

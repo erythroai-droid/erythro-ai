@@ -804,7 +804,7 @@ html:not(.dark) .audit-pill-shell input:-webkit-autofill:active {
   }
 
   html[lang='ru'] {
-    --font-sans: var(--font-inter), var(--font-inter-cyrillic), ui-sans-serif, system-ui, sans-serif;
+    --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   }
 
   /* Inter (latin family only, no Arial fallback) then Heebo: digits/English

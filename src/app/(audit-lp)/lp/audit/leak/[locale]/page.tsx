@@ -64,5 +64,13 @@ export default async function LeakLpPage({ params }: PageProps) {
   const { locale } = await params
   if (!isAuditLpLocale(locale)) notFound()
   const [content, auditPageContent] = await Promise.all([getCachedSiteContent(), getCachedAuditPage()])
-  return <LeakLpClient locale={locale} content={content} auditPageContent={auditPageContent} />
+  // Only what the landing renders: the full CMS content added ~100 KB of JSON to the HTML.
+  return (
+    <LeakLpClient
+      locale={locale}
+      phone={content.siteSettings.phone}
+      cookieConsent={content.cookieConsent}
+      page={{ form: auditPageContent.form }}
+    />
+  )
 }

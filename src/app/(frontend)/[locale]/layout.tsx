@@ -1,7 +1,7 @@
 import React from 'react'
 import type { Metadata, Viewport } from 'next'
 import { getCachedSeoSettings } from '@/lib/getSiteContent'
-import { heebo, inter, interCyrillic, interLatinFamily, robotoMono } from '@/lib/fonts'
+import { heebo, inter, interLatinFamily, robotoMono } from '@/lib/fonts'
 import AnalyticsBootstrap from '@/components/AnalyticsBootstrap'
 import AnalyticsLoader from '@/components/AnalyticsLoader'
 import StructuredData from '@/components/StructuredData'
@@ -150,7 +150,7 @@ export default async function RootLayout(props: {
   // Do not read theme/locale cookies here — that forces Dynamic SSR for every
   // page under (frontend). lang/dir come from the path; on EN URLs the bootstrap
   // script may still switch them to the cookie/browser locale (client-only, as before).
-  const fontVars = [inter.variable, interCyrillic.variable, heebo.variable, robotoMono.variable]
+  const fontVars = [inter.variable, heebo.variable, robotoMono.variable]
     .filter(Boolean)
     .join(' ')
 
