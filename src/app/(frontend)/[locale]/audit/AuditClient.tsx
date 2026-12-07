@@ -153,7 +153,7 @@ export default function AuditClient({
             showPoweredBy
           />
 
-          <CookieConsent locale={locale} theme={theme} />
+          <CookieConsent locale={locale} />
           <ChatButton locale={locale} theme={theme} />
         </div>
       </ContactModalProvider>

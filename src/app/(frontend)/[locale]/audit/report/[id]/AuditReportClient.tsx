@@ -194,7 +194,7 @@ export default function AuditReportClient({
           <LetsTalkSection locale={locale} variant="simple" />
           <FooterSection locale={locale} theme={theme} pinSpacer={false} />
           <ChatButton locale={locale} theme={theme} />
-          <CookieConsent locale={locale} theme={theme} />
+          <CookieConsent locale={locale} />
           <AccessibilityPanel
             isOpen={isAccessibilityOpen}
             onClose={() => setIsAccessibilityOpen(false)}

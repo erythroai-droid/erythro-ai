@@ -17,7 +17,6 @@ export const COOKIE_BAR_HEIGHT_VAR = '--cookie-consent-h'
 
 interface CookieConsentProps {
   locale: string
-  theme: 'light' | 'dark'
   /**
    * Absolute URL (e.g. https://erythro.ai/privacy) on ads LPs — avoids Next.js
    * soft-nav / RSC prefetch on the LP host and CSP connect-src issues.
@@ -25,7 +24,8 @@ interface CookieConsentProps {
   privacyHref?: string
 }
 
-export default function CookieConsent({ locale, theme, privacyHref = '/privacy' }: CookieConsentProps) {
+/** Cookie bar: dark on every page and theme (a white bar was rejected, 2026-12-07). */
+export default function CookieConsent({ locale, privacyHref = '/privacy' }: CookieConsentProps) {
   const translations = useSiteContent().cookieConsent
   const [visible, setVisible] = useState(false)
 
@@ -79,20 +79,15 @@ export default function CookieConsent({ locale, theme, privacyHref = '/privacy' 
   if (!visible) return null
 
   const linkClass =
-    theme === 'light'
-      ? 'text-coal-900 underline underline-offset-2 decoration-coal-900/30 transition-colors hover:text-erythro-500 hover:decoration-erythro-500'
-      : 'text-gold-500 underline underline-offset-2 decoration-gold-500/40 transition-colors hover:text-gold-100 hover:decoration-gold-100'
+    'text-gold-500 underline underline-offset-2 decoration-gold-500/40 transition-colors hover:text-gold-100 hover:decoration-gold-100'
 
   const privacyLabel = t(
     translations.privacyLink || { en: 'Privacy Policy', ru: 'Конфиденциальность', he: 'מדיניות פרטיות' },
   )
 
   // Accept and Decline look the same on purpose: consent must be a free choice (no dark pattern).
-  const buttonClass = `inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full border px-5 py-2 text-center text-[14px] font-medium leading-[1.5] transition-colors duration-300 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-erythro-500 sm:min-w-[132px] sm:flex-none ${
-    theme === 'light'
-      ? 'border-coal-900 bg-white text-coal-900 hover:bg-coal-900/5'
-      : 'border-gold-500 bg-transparent text-gold-500 hover:bg-gold-500/15'
-  }`
+  const buttonClass =
+    'inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full border px-5 py-2 text-center text-[14px] font-medium leading-[1.5] transition-colors duration-300 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-erythro-500 sm:min-w-[132px] sm:flex-none border-gold-500 bg-transparent text-gold-500 hover:bg-gold-500/15'
 
   return (
     <div
@@ -108,13 +103,7 @@ export default function CookieConsent({ locale, theme, privacyHref = '/privacy' 
             : 'Cookie consent'
       }
     >
-      <div
-        className={`pointer-events-auto w-full border-t pb-[max(10px,env(safe-area-inset-bottom,0px))] pe-4 ps-4 pt-[10px] backdrop-blur-md sm:pe-6 sm:ps-6 ${
-          theme === 'light'
-            ? 'border-coal-900/20 bg-white text-coal-900 shadow-[0_-8px_32px_0_rgba(13,13,13,0.14)]'
-            : 'border-white/20 bg-coal-900/95 text-gold-100 shadow-[0_-8px_32px_0_rgba(0,0,0,0.5)]'
-        }`}
-      >
+      <div className="pointer-events-auto w-full border-t border-white/20 bg-coal-900/95 pb-[max(10px,env(safe-area-inset-bottom,0px))] pe-4 ps-4 pt-[10px] text-gold-100 shadow-[0_-4px_24px_0_rgba(0,0,0,0.25)] backdrop-blur-md sm:pe-6 sm:ps-6">
         <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
           <p className="m-0 min-w-0 flex-1 text-[13px] leading-[1.5]">
             <span className="lg:hidden">
