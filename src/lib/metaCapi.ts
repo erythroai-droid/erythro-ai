@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { NextRequest } from 'next/server'
 import { ANALYTICS_META_PIXEL_ID } from '@/lib/analyticsEager'
-import { CONSENT_COOKIE, CONSENT_DECLINED } from '@/lib/privacyConsent'
+import { CONSENT_ACCEPTED, CONSENT_COOKIE } from '@/lib/privacyConsent'
 
 const GRAPH_API_VERSION = 'v24.0'
 const SEND_TIMEOUT_MS = 5_000
@@ -31,9 +31,9 @@ export function isMetaCapiConfigured(): boolean {
   return Boolean(accessToken())
 }
 
-/** Visitor explicitly declined cookies in the banner. */
-export function hasDeclinedConsent(request: NextRequest): boolean {
-  return request.cookies.get(CONSENT_COOKIE)?.value === CONSENT_DECLINED
+/** Visitor pressed Accept in the cookie banner. No choice is not consent (PIT-196). */
+export function requestHasAcceptedConsent(request: NextRequest): boolean {
+  return request.cookies.get(CONSENT_COOKIE)?.value === CONSENT_ACCEPTED
 }
 
 function sha256(value: string): string {

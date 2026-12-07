@@ -233,9 +233,9 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 **Cause:** `ensureAnalyticsConsentAndGaConfig()` ran on every lead and payment and always called `setConsentValue('accepted')`. It was meant for visitors who ignored the banner, but never checked for `declined`, so Google, Meta and LinkedIn were switched on after a refusal.
 
-**Fix:** `src/lib/adsConversion.ts` — the function returns `false` when the stored choice is `declined`; free audit, order, contact and purchase trackers then send nothing. No choice in the banner still counts as before (the form submit grants consent). The banner choice is logged in `lp-events` as `cookie_banner` (`action`: shown | accepted | declined).
+**Fix:** `src/lib/adsConversion.ts` — the function returns `false` when the stored choice is `declined`; free audit, order, contact and purchase trackers then send nothing. **Second part (2026-12-07, owner decision):** no choice in the banner is not consent either. `ensureAnalyticsConsentAndGaConfig()` works only after Accept and never writes the cookie; with no choice yet, conversions wait in page memory and are sent only if Accept comes later on the same page. Server Meta CAPI in `/api/contact` also requires `accepted` (was: not `declined`). Lead source no longer depends on ad tags: `utm_*` + referrer host are saved on `contact_submissions` (`src/lib/leadAttribution.ts`). The banner choice is logged in `lp-events` as `cookie_banner` (`action`: shown | accepted | declined).
 
-**Prevent:** Any code that grants consent must first check for an explicit `declined`.
+**Prevent:** Only `CookieConsent.tsx` may call `setConsentValue`. A form checkbox, submit or payment is never consent to ad tags. Check the browser path and the server path (CAPI) together.
 
 ---
 

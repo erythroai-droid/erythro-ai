@@ -32,7 +32,7 @@ import {
   type OrderPlan,
 } from '@/lib/orderPlans'
 import { auditSampleReportHref, auditSampleReportLabel } from '@/lib/auditSampleReports'
-import { trackOrderLead } from '@/lib/adsConversion'
+import { readLeadAttribution, trackOrderLead } from '@/lib/adsConversion'
 import { isLexicalDoc, lexicalHasContent, resolveLexical } from '@/lib/lexical'
 import { RichText } from '@payloadcms/richtext-lexical/react'
 import { useSitePrefs } from '@/hooks/useSitePrefs'
@@ -1330,6 +1330,7 @@ function AuditOrderModal({
             auditLanguage: values.auditLanguage,
             locale,
             message: orderMessage,
+            attribution: readLeadAttribution(),
             ...(proOfferToken ? { proOfferToken } : {}),
             [CONTACT_HONEYPOT_FIELD]: honeypot,
             [TURNSTILE_TOKEN_FIELD]: turnstileToken,

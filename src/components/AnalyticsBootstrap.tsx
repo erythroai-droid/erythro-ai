@@ -17,7 +17,7 @@ const PIXEL_ID = ANALYTICS_META_PIXEL_ID
  * head with Consent Mode denied (PIT-108 / PIT-116 / PIT-117).
  *
  * Organic marketing pages: stub only (dataLayer, consent default, UTM snapshot);
- * network scripts load on Accept or first conversion via __erythroLoadAnalyticsScripts.
+ * network scripts load only on Accept via __erythroLoadAnalyticsScripts.
  */
 const BOOTSTRAP_JS = `
 (function(){
@@ -122,7 +122,7 @@ if (needsEager()) {
   window.__ERYTHRO_ANALYTICS_DEFERRED__ = false;
   window.__erythroLoadAnalyticsScripts();
 } else {
-  // Organic: no gtag.js / fbevents until Accept or conversion (requestAnalyticsScripts).
+  // Organic: no gtag.js / fbevents until Accept (requestAnalyticsScripts).
   window.__ERYTHRO_ANALYTICS_DEFERRED__ = true;
 }
 })();

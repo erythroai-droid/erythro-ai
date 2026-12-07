@@ -75,6 +75,19 @@ export const SubmissionDetail: React.FC = () => {
   const proOfferSentAt = useFormFields(([f]) => f?.proOfferSentAt?.value)
   const proOfferExpiresAt = useFormFields(([f]) => f?.proOfferExpiresAt?.value)
   const leadChannel = useFormFields(([f]) => f?.leadChannel?.value)
+  const trafficSource = useFormFields(([f]) => {
+    const v = (key: string) => asText(f?.[key]?.value)
+    return [
+      [v('utmSource'), v('utmMedium')].filter(Boolean).join(' / '),
+      v('utmCampaign'),
+      v('utmContent'),
+      v('utmTerm'),
+      v('utmId') && `id ${v('utmId')}`,
+      v('referrer') && `from ${v('referrer')}`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  })
 
   const channel = source ? submissionSourceDef(source as 'contact' | 'order' | 'audit') : undefined
   const title =
@@ -215,6 +228,7 @@ export const SubmissionDetail: React.FC = () => {
       <Row label="Report lang">{asText(auditLanguage) || null}</Row>
       <Row label="Audit status">{asText(auditStatus) || null}</Row>
       <Row label="Lead channel">{source === 'audit' ? asText(leadChannel) || '—' : null}</Row>
+      <Row label="Traffic source">{trafficSource || null}</Row>
       <Row label="Pro offer">
         {source === 'audit'
           ? [
