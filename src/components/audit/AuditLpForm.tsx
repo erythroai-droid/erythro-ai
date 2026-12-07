@@ -544,7 +544,7 @@ export default function AuditLpForm({
         type="checkbox"
         checked={mailOptOut}
         onChange={(e) => setMailOptOut(e.target.checked)}
-        className={`mt-px h-3.5 w-3.5 shrink-0 cursor-pointer ${isLight ? 'accent-coal-900' : 'accent-gold-500'}`}
+        className={`mt-0.5 h-[11px] w-[11px] shrink-0 cursor-pointer ${isLight ? 'accent-coal-900' : 'accent-gold-500'}`}
       />
       <span>{mailOptOutLabel[reportLanguage]}</span>
     </label>
