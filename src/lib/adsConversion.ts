@@ -1,5 +1,5 @@
 import { ANALYTICS_GA_ID, requestAnalyticsScripts } from '@/lib/analyticsEager'
-import { setConsentValue, CONSENT_ACCEPTED } from '@/lib/privacyConsent'
+import { getConsentValue, setConsentValue, CONSENT_ACCEPTED, CONSENT_DECLINED } from '@/lib/privacyConsent'
 import type { AuditLeadChannel } from '@/lib/auditLp'
 import { metaLeadContentName } from '@/lib/metaLead'
 import { readPageLanguageConfigParams } from '@/lib/analyticsPageLanguage'
@@ -69,9 +69,13 @@ export function readCampaignConfigParams(): Record<string, string> {
  * Synchronously grants consent and initializes GA4 config if a user submits a form
  * (with form privacy consent) or completes a purchase before clicking the cookie banner.
  * On organic pages this also starts gtag.js / Meta load if they were deferred.
+ *
+ * Returns false after an explicit Decline: the choice stays declined and the caller must send no
+ * Google / Meta / LinkedIn conversion (PIT-196). The lead itself is stored by the server as usual.
  */
-export function ensureAnalyticsConsentAndGaConfig() {
-  if (typeof window === 'undefined') return
+export function ensureAnalyticsConsentAndGaConfig(): boolean {
+  if (typeof window === 'undefined') return false
+  if (getConsentValue() === CONSENT_DECLINED) return false
 
   try {
     setConsentValue(CONSENT_ACCEPTED)
@@ -116,6 +120,7 @@ export function ensureAnalyticsConsentAndGaConfig() {
       // ignore fbq errors
     }
   }
+  return true
 }
 
 /** GA4 Key Events «purchase» + «close_convert_lead». Fires once per transactionId. */
@@ -183,7 +188,7 @@ export function trackGaLead(
 export function trackAdsPurchase(transactionId: string, value: number | null) {
   if (typeof window === 'undefined' || !transactionId) return
 
-  ensureAnalyticsConsentAndGaConfig()
+  if (!ensureAnalyticsConsentAndGaConfig()) return
 
   if (typeof window.gtag === 'function') {
     const key = `${SENT_KEY_PREFIX}${transactionId}`
@@ -257,7 +262,7 @@ export function trackMetaLead(transactionId: string, contentName = 'free_audit')
  * `leak_calc` (calculator LP) gets its own GA4 lead_source and Meta content_name.
  */
 export function trackFreeAuditLead(transactionId: string, leadChannel?: AuditLeadChannel | null) {
-  ensureAnalyticsConsentAndGaConfig()
+  if (!ensureAnalyticsConsentAndGaConfig()) return
   trackAdsLead(transactionId)
   // AI-audit landing shares leadChannel=leak_calc with the calculator; GA4 tells them apart by lead_source.
   const aiAuditLp =
@@ -293,7 +298,7 @@ export function trackOrderLead(transactionId: string, planSlug: string) {
     trackFreeAuditLead(transactionId)
     return
   }
-  ensureAnalyticsConsentAndGaConfig()
+  if (!ensureAnalyticsConsentAndGaConfig()) return
   trackAdsLead(transactionId)
   trackGaLead(transactionId, {
     leadSource: 'order',
@@ -305,7 +310,7 @@ export function trackOrderLead(transactionId: string, planSlug: string) {
 
 /** Contact form / modal lead (/contacts or ContactModal). */
 export function trackContactLead(transactionId: string, source = 'contact') {
-  ensureAnalyticsConsentAndGaConfig()
+  if (!ensureAnalyticsConsentAndGaConfig()) return
   trackAdsLead(transactionId)
   trackGaLead(transactionId, { leadSource: source })
   trackMetaLead(transactionId, source)

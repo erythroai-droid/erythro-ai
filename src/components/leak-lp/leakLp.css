@@ -941,6 +941,10 @@
   transform: translate(-50%, 10px);
   pointer-events: none;
 }
+/* Cookie bar open: the hint would peek out from under it (or sit on the form fields if lifted). */
+html:has([data-cookie-consent]) .lk-scroll-hint {
+  visibility: hidden;
+}
 @media (prefers-reduced-motion: reduce) {
   .lk-side-beacon {
     animation: none;
