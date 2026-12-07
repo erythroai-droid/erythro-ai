@@ -226,6 +226,19 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-196 — A form submit turned an explicit cookie Decline into Accept
+
+**Tags:** `consent`, `privacy`, `analytics`, `forms`, `ads`
+**Seen:** 2026-12-07 — code review of the cookie banner on `ai-audit-*` (the privacy policy promises no measurement cookies after Decline).
+
+**Cause:** `ensureAnalyticsConsentAndGaConfig()` ran on every lead and payment and always called `setConsentValue('accepted')`. It was meant for visitors who ignored the banner, but never checked for `declined`, so Google, Meta and LinkedIn were switched on after a refusal.
+
+**Fix:** `src/lib/adsConversion.ts` — the function returns `false` when the stored choice is `declined`; free audit, order, contact and purchase trackers then send nothing. No choice in the banner still counts as before (the form submit grants consent). The banner choice is logged in `lp-events` as `cookie_banner` (`action`: shown | accepted | declined).
+
+**Prevent:** Any code that grants consent must first check for an explicit `declined`.
+
+---
+
 ## PIT-195 — Two `Inter()` calls in next/font download the same file twice; one ₪ pulls latin-ext
 
 **Tags:** `nextjs`, `next-font`, `lcp`, `landing`, `cwv`

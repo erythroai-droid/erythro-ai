@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import LocaleLink from './LocaleLink'
 import { useSiteContent } from './SiteContentProvider'
-import Button from './Button'
+import { logLpFunnel } from '@/lib/lpFunnelLog'
 import {
   clearAnalyticsCookies,
   getConsentValue,
@@ -34,6 +34,8 @@ export default function CookieConsent({ locale, theme, privacyHref = '/privacy' 
   useEffect(() => {
     if (!getConsentValue()) {
       setVisible(true)
+      // Cookieless landing log (no-op outside ai-audit-*): shown → accepted / declined / no answer.
+      logLpFunnel('cookie_banner', { action: 'shown' })
     }
 
     const onOpen = () => setVisible(true)
@@ -44,22 +46,29 @@ export default function CookieConsent({ locale, theme, privacyHref = '/privacy' 
   // Publish the bar's real height as `--cookie-consent-h` on <html> while it is shown, so
   // floating launchers (AI consultant, LP WhatsApp FAB) sit above it instead of covering
   // the Accept button (PIT-185). Removed when the bar closes → launchers drop back.
+  // The same height goes to scroll-padding-bottom: a focused field never ends up under the bar.
   const barRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = barRef.current
     if (!visible || !el) return
     const root = document.documentElement
-    const publish = () => root.style.setProperty(COOKIE_BAR_HEIGHT_VAR, `${Math.ceil(el.getBoundingClientRect().height)}px`)
+    const publish = () => {
+      const height = `${Math.ceil(el.getBoundingClientRect().height)}px`
+      root.style.setProperty(COOKIE_BAR_HEIGHT_VAR, height)
+      root.style.scrollPaddingBottom = height
+    }
     publish()
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(publish) : null
     observer?.observe(el)
     return () => {
       observer?.disconnect()
       root.style.removeProperty(COOKIE_BAR_HEIGHT_VAR)
+      root.style.scrollPaddingBottom = ''
     }
   }, [visible])
 
   const handleConsent = (value: ConsentValue) => {
+    logLpFunnel('cookie_banner', { action: value })
     setConsentValue(value)
     if (value === 'declined') {
       clearAnalyticsCookies()
@@ -77,7 +86,13 @@ export default function CookieConsent({ locale, theme, privacyHref = '/privacy' 
   const privacyLabel = t(
     translations.privacyLink || { en: 'Privacy Policy', ru: 'Конфиденциальность', he: 'מדיניות פרטיות' },
   )
-  const fullMessage = `${t(translations.message)} ${privacyLabel}`
+
+  // Accept and Decline look the same on purpose: consent must be a free choice (no dark pattern).
+  const buttonClass = `inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-full border px-5 py-2 text-center text-[14px] font-medium leading-[1.5] transition-colors duration-300 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-erythro-500 sm:min-w-[132px] sm:flex-none ${
+    theme === 'light'
+      ? 'border-coal-900 bg-white text-coal-900 hover:bg-coal-900/5'
+      : 'border-gold-500 bg-transparent text-gold-500 hover:bg-gold-500/15'
+  }`
 
   return (
     <div
@@ -94,56 +109,41 @@ export default function CookieConsent({ locale, theme, privacyHref = '/privacy' 
       }
     >
       <div
-        className={`pointer-events-auto flex w-full items-center gap-2 border-t px-3 py-2 backdrop-blur-md sm:gap-3 sm:px-4 ${
+        className={`pointer-events-auto w-full border-t pb-[max(10px,env(safe-area-inset-bottom,0px))] pe-4 ps-4 pt-[10px] backdrop-blur-md sm:pe-6 sm:ps-6 ${
           theme === 'light'
-            ? 'border-coal-900/10 bg-white/95 text-coal-900 shadow-[0_-4px_16px_0_rgba(13,13,13,0.06)]'
-            : 'border-white/10 bg-coal-900/90 text-gold-100 shadow-[0_-4px_16px_0_rgba(0,0,0,0.35)]'
+            ? 'border-coal-900/20 bg-white text-coal-900 shadow-[0_-8px_32px_0_rgba(13,13,13,0.14)]'
+            : 'border-white/20 bg-coal-900/95 text-gold-100 shadow-[0_-8px_32px_0_rgba(0,0,0,0.5)]'
         }`}
       >
-        <p
-          className={`m-0 min-w-0 flex-1 truncate text-[11px] leading-none tracking-[0.3px] ${
-            theme === 'light' ? 'text-coal-900/70' : 'text-gold-100/80'
-          }`}
-          title={fullMessage}
-        >
-          <span className="sm:hidden">
-            {t(translations.messageCompact || translations.message)}{' '}
-          </span>
-          <span className="hidden sm:inline">{t(translations.message)} </span>
-          {/^https?:\/\//i.test(privacyHref) ? (
-            <a
-              href={privacyHref}
-              className={linkClass}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {privacyLabel}
-            </a>
-          ) : (
-            <LocaleLink href={privacyHref} className={linkClass}>
-              {privacyLabel}
-            </LocaleLink>
-          )}
-        </p>
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => handleConsent('declined')}
-            className={`cursor-pointer whitespace-nowrap text-[11px] font-light uppercase tracking-[1.5px] transition-colors duration-300 ${
-              theme === 'light'
-                ? 'text-coal-900/55 hover:text-coal-900'
-                : 'text-gold-100/55 hover:text-gold-500'
-            }`}
-          >
-            {t(translations.decline)}
-          </button>
-          <Button
-            variant={theme === 'light' ? 'gold-outline' : 'nav-talk'}
-            onClick={() => handleConsent('accepted')}
-            className="!min-h-0 !px-3 !py-1.5 text-[11px] tracking-[1.2px]"
-          >
-            {t(translations.accept)}
-          </Button>
+        <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
+          <p className="m-0 min-w-0 flex-1 text-[13px] leading-[1.5]">
+            <span className="lg:hidden">
+              {t(translations.messageCompact || translations.message)}{' '}
+            </span>
+            <span className="hidden lg:inline">{t(translations.message)} </span>
+            {/^https?:\/\//i.test(privacyHref) ? (
+              <a
+                href={privacyHref}
+                className={linkClass}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {privacyLabel}
+              </a>
+            ) : (
+              <LocaleLink href={privacyHref} className={linkClass}>
+                {privacyLabel}
+              </LocaleLink>
+            )}
+          </p>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <button type="button" onClick={() => handleConsent('declined')} className={buttonClass}>
+              {t(translations.decline)}
+            </button>
+            <button type="button" onClick={() => handleConsent('accepted')} className={buttonClass}>
+              {t(translations.accept)}
+            </button>
+          </div>
         </div>
       </div>
     </div>
