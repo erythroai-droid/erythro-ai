@@ -1,6 +1,7 @@
 import { ANALYTICS_GA_ID, requestAnalyticsScripts } from '@/lib/analyticsEager'
-import { getConsentValue, setConsentValue, CONSENT_ACCEPTED, CONSENT_DECLINED } from '@/lib/privacyConsent'
+import { CONSENT_DECLINED, CONSENT_EVENT, getConsentValue, hasAcceptedConsent } from '@/lib/privacyConsent'
 import type { AuditLeadChannel } from '@/lib/auditLp'
+import type { LeadAttribution } from '@/lib/leadAttribution'
 import { metaLeadContentName } from '@/lib/metaLead'
 import { readPageLanguageConfigParams } from '@/lib/analyticsPageLanguage'
 import { trackLinkedInConversion } from '@/lib/linkedinInsight'
@@ -66,22 +67,41 @@ export function readCampaignConfigParams(): Record<string, string> {
 }
 
 /**
- * Synchronously grants consent and initializes GA4 config if a user submits a form
- * (with form privacy consent) or completes a purchase before clicking the cookie banner.
- * On organic pages this also starts gtag.js / Meta load if they were deferred.
+ * Where the visitor came from, sent with every lead form and saved on the submission: `utm_*` of the link
+ * and the referring host. Reads the URL and `document.referrer` only — no cookies or device storage,
+ * so it does not depend on the cookie banner. Server side: `sanitizeLeadAttribution`.
+ */
+export function readLeadAttribution(): LeadAttribution {
+  if (typeof window === 'undefined') return {}
+  const c = readCampaignConfigParams()
+  let referrer: string | undefined
+  try {
+    const host = document.referrer ? new URL(document.referrer).hostname : ''
+    if (host && host !== window.location.hostname) referrer = host
+  } catch {
+    // Malformed referrer
+  }
+  return {
+    utmSource: c.campaign_source,
+    utmMedium: c.campaign_medium,
+    utmCampaign: c.campaign_name,
+    utmContent: c.campaign_content,
+    utmTerm: c.campaign_term,
+    utmId: new URLSearchParams(window.location.search).get('utm_id') || undefined,
+    referrer,
+  }
+}
+
+/**
+ * Synchronously applies an already given Accept to Google / Meta and initializes GA4 config, so a conversion
+ * fired right after is not lost. On organic pages this also starts gtag.js / Meta load if they were deferred.
  *
- * Returns false after an explicit Decline: the choice stays declined and the caller must send no
- * Google / Meta / LinkedIn conversion (PIT-196). The lead itself is stored by the server as usual.
+ * Returns false unless the visitor pressed Accept in the cookie banner. A form submit or a payment is not
+ * consent to ad tags and never changes the banner choice (PIT-196).
  */
 export function ensureAnalyticsConsentAndGaConfig(): boolean {
   if (typeof window === 'undefined') return false
-  if (getConsentValue() === CONSENT_DECLINED) return false
-
-  try {
-    setConsentValue(CONSENT_ACCEPTED)
-  } catch {
-    // Storage blocked
-  }
+  if (!hasAcceptedConsent()) return false
 
   // Organic defer: inject network tags before consent update / events (dataLayer queues).
   requestAnalyticsScripts()
@@ -121,6 +141,26 @@ export function ensureAnalyticsConsentAndGaConfig(): boolean {
     }
   }
   return true
+}
+
+/**
+ * Sends conversions now after Accept, never after Decline. With no choice yet it waits for the banner on this
+ * page: Accept later sends them, Decline or leaving the page drops them.
+ */
+function withAnalyticsConsent(send: () => void) {
+  if (typeof window === 'undefined') return
+  if (ensureAnalyticsConsentAndGaConfig()) {
+    send()
+    return
+  }
+  if (getConsentValue() === CONSENT_DECLINED) return
+  window.addEventListener(
+    CONSENT_EVENT,
+    () => {
+      if (ensureAnalyticsConsentAndGaConfig()) send()
+    },
+    { once: true },
+  )
 }
 
 /** GA4 Key Events «purchase» + «close_convert_lead». Fires once per transactionId. */
@@ -187,9 +227,10 @@ export function trackGaLead(
 /** Google Ads «Покупка» + GA4 «purchase» / «close_convert_lead». Fires once per submission per browser. */
 export function trackAdsPurchase(transactionId: string, value: number | null) {
   if (typeof window === 'undefined' || !transactionId) return
+  withAnalyticsConsent(() => sendAdsPurchase(transactionId, value))
+}
 
-  if (!ensureAnalyticsConsentAndGaConfig()) return
-
+function sendAdsPurchase(transactionId: string, value: number | null) {
   if (typeof window.gtag === 'function') {
     const key = `${SENT_KEY_PREFIX}${transactionId}`
     let alreadySent = false
@@ -247,13 +288,6 @@ export function trackMetaLead(transactionId: string, contentName = 'free_audit')
     // Storage blocked: fire once per call site success path.
   }
 
-  // Ensure Meta Pixel is unblocked/granted upon successful lead submission
-  try {
-    window.fbq('consent', 'grant')
-  } catch {
-    // Storage blocked or fbq error
-  }
-
   window.fbq('track', 'Lead', { content_name: contentName }, { eventID: transactionId })
 }
 
@@ -262,7 +296,10 @@ export function trackMetaLead(transactionId: string, contentName = 'free_audit')
  * `leak_calc` (calculator LP) gets its own GA4 lead_source and Meta content_name.
  */
 export function trackFreeAuditLead(transactionId: string, leadChannel?: AuditLeadChannel | null) {
-  if (!ensureAnalyticsConsentAndGaConfig()) return
+  withAnalyticsConsent(() => sendFreeAuditLead(transactionId, leadChannel))
+}
+
+function sendFreeAuditLead(transactionId: string, leadChannel?: AuditLeadChannel | null) {
   trackAdsLead(transactionId)
   // AI-audit landing shares leadChannel=leak_calc with the calculator; GA4 tells them apart by lead_source.
   const aiAuditLp =
@@ -279,7 +316,7 @@ export function trackFreeAuditLead(transactionId: string, leadChannel?: AuditLea
   trackLinkedInLead(transactionId)
 }
 
-/** LinkedIn conversion «audit_submit», once per submission (consent was just granted by the form above). */
+/** LinkedIn conversion «audit_submit», once per submission (only after Accept, like the calls above). */
 function trackLinkedInLead(transactionId: string) {
   if (typeof window === 'undefined' || !transactionId) return
   try {
@@ -298,20 +335,22 @@ export function trackOrderLead(transactionId: string, planSlug: string) {
     trackFreeAuditLead(transactionId)
     return
   }
-  if (!ensureAnalyticsConsentAndGaConfig()) return
-  trackAdsLead(transactionId)
-  trackGaLead(transactionId, {
-    leadSource: 'order',
-    planSlug,
-    closeConvert: true,
+  withAnalyticsConsent(() => {
+    trackAdsLead(transactionId)
+    trackGaLead(transactionId, {
+      leadSource: 'order',
+      planSlug,
+      closeConvert: true,
+    })
+    trackMetaLead(transactionId, planSlug || 'order_lead')
   })
-  trackMetaLead(transactionId, planSlug || 'order_lead')
 }
 
 /** Contact form / modal lead (/contacts or ContactModal). */
 export function trackContactLead(transactionId: string, source = 'contact') {
-  if (!ensureAnalyticsConsentAndGaConfig()) return
-  trackAdsLead(transactionId)
-  trackGaLead(transactionId, { leadSource: source })
-  trackMetaLead(transactionId, source)
+  withAnalyticsConsent(() => {
+    trackAdsLead(transactionId)
+    trackGaLead(transactionId, { leadSource: source })
+    trackMetaLead(transactionId, source)
+  })
 }

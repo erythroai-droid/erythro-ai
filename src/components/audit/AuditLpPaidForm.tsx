@@ -14,6 +14,7 @@ import {
   requiredPlaceholder,
 } from '@/components/form/FormPills'
 import { ContactSendSpinner } from '@/components/ContactSendingPanel'
+import { readLeadAttribution } from '@/lib/adsConversion'
 import { CONTACT_HONEYPOT_FIELD } from '@/lib/contactHoneypot'
 import { TURNSTILE_TOKEN_FIELD } from '@/lib/turnstile'
 import {
@@ -257,6 +258,7 @@ export default function AuditLpPaidForm({
           auditLanguage: values.auditLanguage,
           locale,
           message: orderMessage,
+          attribution: readLeadAttribution(),
           [CONTACT_HONEYPOT_FIELD]: honeypot,
           ...(AUDIT_LP_TURNSTILE_ENABLED
             ? { [TURNSTILE_TOKEN_FIELD]: turnstileToken }

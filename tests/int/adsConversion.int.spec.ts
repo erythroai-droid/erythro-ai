@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   readCampaignConfigParams,
+  readLeadAttribution,
   trackAdsPurchase,
   trackContactLead,
   trackFreeAuditLead,
   trackOrderLead,
 } from '@/lib/adsConversion'
+import { setConsentValue } from '@/lib/privacyConsent'
 import { needsEagerAdAnalytics } from '@/lib/analyticsEager'
 import { shouldSkipSplashSurface } from '@/lib/splash'
 
@@ -17,7 +19,7 @@ describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
     gtagCalls.length = 0
     fbqCalls.length = 0
     window.localStorage.clear()
-    document.cookie = 'cookie_consent=; path=/; max-age=0'
+    document.cookie = 'cookie_consent=accepted; path=/'
     window.__ERYTHRO_GA_CONFIGURED__ = false
     window.__ERYTHRO_META_PAGEVIEW_SENT__ = false
     window.__ERYTHRO_INITIAL_UTM__ = undefined
@@ -90,6 +92,47 @@ describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
     expect(gtagCalls).toEqual([])
     expect(fbqCalls).toEqual([])
     expect(document.cookie).toContain('cookie_consent=declined')
+  })
+
+  it('treats no banner choice as no consent: sends only if Accept comes later on the page', () => {
+    document.cookie = 'cookie_consent=; path=/; max-age=0'
+
+    trackFreeAuditLead('47')
+    expect(gtagCalls).toEqual([])
+    expect(fbqCalls).toEqual([])
+    expect(document.cookie).not.toContain('cookie_consent')
+
+    setConsentValue('accepted')
+    expect(gtagCalls).toContainEqual(['event', 'qualify_lead', expect.objectContaining({ transaction_id: '47' })])
+    expect(fbqCalls).toContainEqual(['track', 'Lead', { content_name: 'free_audit' }, { eventID: '47' }])
+  })
+
+  it('drops waiting conversions when Decline comes later', () => {
+    document.cookie = 'cookie_consent=; path=/; max-age=0'
+
+    trackContactLead('48')
+    setConsentValue('declined')
+    setConsentValue('accepted')
+
+    expect(gtagCalls).toEqual([])
+    expect(fbqCalls).toEqual([])
+  })
+
+  it('reads the lead traffic source from the URL without consent', () => {
+    document.cookie = 'cookie_consent=declined; path=/'
+    window.history.replaceState(
+      {},
+      '',
+      '/?utm_source=LinkedIn&utm_medium=paid-social&utm_campaign=audit_il_en&utm_content=geo_v1&utm_id=915871644',
+    )
+
+    expect(readLeadAttribution()).toMatchObject({
+      utmSource: 'LinkedIn',
+      utmMedium: 'paid-social',
+      utmCampaign: 'audit_il_en',
+      utmContent: 'geo_v1',
+      utmId: '915871644',
+    })
   })
 
   it('propagates initial landing UTM params into GA4 config and qualify_lead to prevent (not set)', () => {

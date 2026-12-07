@@ -1018,6 +1018,25 @@ export interface ContactSubmission {
    */
   ip?: string | null;
   /**
+   * utm_source of the link (lower case)
+   */
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
+  /**
+   * Ad / creative
+   */
+  utmContent?: string | null;
+  utmTerm?: string | null;
+  /**
+   * LinkedIn: ad set ID
+   */
+  utmId?: string | null;
+  /**
+   * Website the visitor came from (host only)
+   */
+  referrer?: string | null;
+  /**
    * Ordered plan slug from checkout (solutions or audit plans)
    */
   planSlug?: string | null;
@@ -1830,6 +1849,13 @@ export interface ContactSubmissionsSelect<T extends boolean = true> {
   leadChannel?: T;
   locale?: T;
   ip?: T;
+  utmSource?: T;
+  utmMedium?: T;
+  utmCampaign?: T;
+  utmContent?: T;
+  utmTerm?: T;
+  utmId?: T;
+  referrer?: T;
   planSlug?: T;
   planTotal?: T;
   website?: T;

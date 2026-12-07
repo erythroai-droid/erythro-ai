@@ -32,9 +32,9 @@ import {
 } from '@/lib/turnstile'
 import { requestHost } from '@/lib/vercelHost'
 import {
-  hasDeclinedConsent,
   isMetaCapiConfigured,
   metaLeadEventFromRequest,
+  requestHasAcceptedConsent,
   sendMetaLeadEvent,
 } from '@/lib/metaCapi'
 import { metaLeadContentName } from '@/lib/metaLead'
@@ -118,6 +118,7 @@ export async function POST(request: NextRequest) {
     calcClients,
     mailOptOut,
     mailNoticeVersion,
+    attribution,
   } = guarded.data
 
   try {
@@ -169,6 +170,7 @@ export async function POST(request: NextRequest) {
         locale,
         source,
         ip,
+        ...attribution,
         ...(website ? { website } : {}),
         ...(auditLanguage ? { auditLanguage } : {}),
         ...(planSlug ? { planSlug } : {}),
@@ -198,8 +200,8 @@ export async function POST(request: NextRequest) {
 
     if (!isMetaCapiConfigured()) {
       console.warn('[api/contact] Meta CAPI Lead skipped: META_CAPI_ACCESS_TOKEN not set id=', created.id)
-    } else if (hasDeclinedConsent(request)) {
-      console.info('[api/contact] Meta CAPI Lead skipped: cookie consent declined id=', created.id)
+    } else if (!requestHasAcceptedConsent(request)) {
+      console.info('[api/contact] Meta CAPI Lead skipped: cookies not accepted id=', created.id)
     } else {
       const metaLead = metaLeadEventFromRequest(request, {
         eventId: String(created.id),
