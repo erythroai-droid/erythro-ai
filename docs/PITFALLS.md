@@ -226,6 +226,21 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-197 — Google gets cookieless pings before cookie Accept (Consent Mode «denied» is not «off»)
+
+**Tags:** `consent`, `privacy`, `gtag`, `meta-pixel`, `google-ads`
+**Seen:** 2026-12-07 — `ai-audit-en.erythro.ai`, no choice in the banner: `ccm/collect` page_view and GA4 `g/collect` `lp_step` / `form_start` with `gcs=G100`.
+
+**Cause:** gtag.js was loaded in `<head>` with consent denied (PIT-108). In that mode Google sets no cookies but still receives the page URL with `utm_*`, IP and browser data. The Meta `<noscript>` pixel also fired without consent.
+
+**Fix:** (owner decision, strict opt-in) `AnalyticsBootstrap.tsx` is a stub; gtag.js and fbevents.js load only after Accept. The stub drops `event` commands unless the cookie is `accepted`; Decline sets `ga-disable-…`. `<noscript>` pixel and `needsEagerAdAnalytics` removed.
+
+**Cost:** Google Ads may show the tag as inactive / not found (PIT-108 symptom); no modelled conversions; a `gclid` is lost if Accept comes after moving to another page.
+
+**Prevent:** Check the Network panel, not only cookies, before saying «nothing is sent without consent».
+
+---
+
 ## PIT-196 — A form submit turned an explicit cookie Decline into Accept
 
 **Tags:** `consent`, `privacy`, `analytics`, `forms`, `ads`
@@ -2103,7 +2118,7 @@ After a Payload or storage-plugin bump, diff the generated Drizzle schema agains
 
 **Prevent:** Follow `docs/architecture/google-ads-conversions.md`. Do not paste a second Google tag. Do not count a landing-page view as a purchase. Confirm in Tag Assistant: a «Конверсия» hit and an empty console, then wait hours before treating «Неактивно» as a code bug.
 
-**Organic defer (2026-10-26):** Marketing pages without ad params may delay `gtag.js` / `fbevents` until cookie Accept or the first conversion (`requestAnalyticsScripts`). **Do not** defer on paid query params, ads LP hosts, `/lp/audit/*`, `/audit`, or `/order/*` — those stay eager in head (same Consent Mode denied → grant on Accept). See `needsEagerAdAnalytics` / `AnalyticsBootstrap`.
+**Replaced 2026-12-07 (PIT-197):** no page loads tags before Accept any more. Old rule: **Organic defer (2026-10-26):** Marketing pages without ad params may delay `gtag.js` / `fbevents` until cookie Accept or the first conversion (`requestAnalyticsScripts`). **Do not** defer on paid query params, ads LP hosts, `/lp/audit/*`, `/audit`, or `/order/*` — those stay eager in head (same Consent Mode denied → grant on Accept). See `needsEagerAdAnalytics` / `AnalyticsBootstrap`.
 
 ---
 

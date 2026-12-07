@@ -15,6 +15,8 @@
 
 ## 2. Тег в коде и Consent Mode
 
+> **Изменено 2026-12-07 (PIT-196, PIT-197):** gtag.js и Meta Pixel загружаются только после «Принять»; галочка в форме, отправка и оплата согласием не считаются. Пункты ниже про загрузку в `<head>` до согласия и про согласие через форму — история. Google Ads может показывать тег неактивным.
+
 1. Один раз в `<head>`, сырыми `<script>`, чтобы проверка Ads видела `gtag/js?id=AW-…` в HTML. `next/script` и загрузка только после «Принять» проверку не проходят.
 2. **Фильтр dev/preview хостов (`isProductionAnalyticsHost` в `src/lib/vercelHost.ts`, PIT-118):** отправка живых хитов в GA4, Google Ads и Meta Pixel разрешена только на `erythro.ai` и `*.erythro.ai`. На `localhost`, локальных IP (`172.*`, `192.168.*`, `10.*`) и `*.vercel.app` функции `window.gtag` и `window.fbq` работают в режиме no-op, чтобы локальная разработка и превью не засоряли статистику.
 3. Сразу после загрузчика: `dataLayer`, `gtag`, Consent Mode **default denied** (`ad_storage`, `ad_user_data`, `ad_personalization`, `analytics_storage`), `gtag('set', 'url_passthrough', true)`, `gtag('js', new Date())`, `gtag('config', 'AW-…')`.
