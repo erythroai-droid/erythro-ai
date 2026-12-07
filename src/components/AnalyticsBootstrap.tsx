@@ -88,9 +88,9 @@ function injectMeta(){
   t.src=v;s=b.getElementsByTagName(e)[0];
   s.parentNode.insertBefore(t,s)}(window,document,'script',
   'https://connect.facebook.net/en_US/fbevents.js');
-  fbq('consent', 'revoke');
+  // No 'consent revoke' here: queued before fbevents.js loads, it locks the queue and the later 'grant'
+  // in that same queue never runs (PIT-197). PageView is sent by AnalyticsLoader.
   fbq('init', PIXEL);
-  fbq('track', 'PageView');
 }
 
 window.__erythroLoadAnalyticsScripts = function(){

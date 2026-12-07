@@ -5,7 +5,7 @@ type FakeWindow = {
   location: { hostname: string; search: string }
   dataLayer?: IArguments[]
   gtag?: (...args: unknown[]) => void
-  fbq?: unknown
+  fbq?: { queue: IArguments[] }
   __erythroLoadAnalyticsScripts?: () => void
 }
 
@@ -53,5 +53,7 @@ describe('AnalyticsBootstrap: nothing goes to Google / Meta before Accept (PIT-1
       'https://www.googletagmanager.com/gtag/js?id=AW-18453652197',
       'https://connect.facebook.net/en_US/fbevents.js',
     ])
+    // A queued revoke would lock the Pixel for good.
+    expect(page.win.fbq?.queue.map((a) => [...a])).toEqual([['init', '2395401914532727']])
   })
 })
