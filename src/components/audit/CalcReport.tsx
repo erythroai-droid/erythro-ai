@@ -1527,7 +1527,13 @@ function LossHero({
                   <span className="lk-ping absolute inline-flex size-full rounded-full bg-[#22bf16] opacity-70 motion-reduce:hidden" />
                   <span className="relative inline-flex size-2 rounded-full bg-[#22bf16]" />
                 </span>
-                {tCalc(copy.step4InsightBadge, locale)}
+                <span className="shrink-0 whitespace-nowrap">{tCalc(copy.step4InsightBadge, locale)}</span>{' '}
+                {/* Audited site; a long domain is cut with an ellipsis. py/-my: room for descenders (leading-none) without a taller strip. */}
+                {domain ? (
+                  <span dir="ltr" title={domain} className="-my-1 min-w-0 truncate py-1 normal-case tracking-normal">
+                    {domain}
+                  </span>
+                ) : null}
               </p>
             ) : null}
             <div
