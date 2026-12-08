@@ -2398,7 +2398,7 @@ export interface SiteSetting {
    */
   notifyEmailOrder?: string | null;
   /**
-   * Raw phone for tel: link, e.g. +972509312746
+   * Raw phone for tel: link, e.g. +972505308305
    */
   phone?: string | null;
   /**
