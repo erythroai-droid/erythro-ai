@@ -924,10 +924,6 @@
   color: var(--lk-red);
   outline: none;
 }
-.lk-side-word-h {
-  writing-mode: horizontal-tb;
-  transform: none;
-}
 .lk-side-num {
   color: var(--side-ink);
   font-size: 9px;
@@ -958,29 +954,6 @@
   100% {
     transform: translateY(100%);
   }
-}
-/* Mobile cue: word + short track, centred at the bottom of the first screen. */
-.lk-scroll-hint {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  transform: translateX(-50%);
-  transition:
-    opacity 0.35s ease,
-    transform 0.35s ease;
-}
-.lk-scroll-hint .lk-side-track {
-  height: 36px;
-}
-.lk-scroll-hint[data-hide] {
-  opacity: 0;
-  transform: translate(-50%, 10px);
-  pointer-events: none;
-}
-/* Cookie bar open: the hint would peek out from under it (or sit on the form fields if lifted). */
-html:has([data-cookie-consent]) .lk-scroll-hint {
-  visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
   .lk-side-beacon {

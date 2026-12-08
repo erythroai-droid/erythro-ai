@@ -123,15 +123,13 @@ const SIDE_COPY = {
 } satisfies Record<string, Localized>
 
 /**
- * "There is more below" aids, styled like the main site's side control:
- * desktop — fixed on the right: Top · 01 | track with a red beacon | 06 · Scroll (next section);
- * phones/tablets — a thin "Scroll" cue with the same track at the bottom of the first screen, hidden once scrolling starts.
+ * Desktop side control, styled like the main site's: Top · 01 | track with a red beacon | 06 · Scroll (next section).
+ * No cue at the bottom of the screen: on phones it sat on the form button and took its taps.
  * Section positions are computed from the flow (main top + heights + margins).
  */
 function ScrollAids({ locale }: { locale: string }) {
   const [active, setActive] = useState(0)
   const [count, setCount] = useState(0)
-  const [atTop, setAtTop] = useState(true)
   const tops = useRef<number[]>([])
   const sideRef = useRef<HTMLDivElement>(null)
   const overDark = useBackdropContrast(sideRef, 'light')
@@ -158,7 +156,6 @@ function ScrollAids({ locale }: { locale: string }) {
         if (t <= y) i = k
       })
       setActive(i)
-      setAtTop(window.scrollY < 40)
     }
     measure()
     onScroll()
@@ -185,30 +182,21 @@ function ScrollAids({ locale }: { locale: string }) {
   const last = active >= count - 1
   // Same visual language as the main site's side control: 9px tracked caps, a 1px track with a red beacon.
   return (
-    <>
-      <div ref={sideRef} data-contrast-ignore="" data-dark={overDark ? '' : undefined} className="lk-side fixed end-[44px] top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2.5 lg:flex">
-        <button type="button" onClick={() => go(0)} className="lk-side-word" aria-label={tCalc(SIDE_COPY.topAria, locale)}>
-          {tCalc(SIDE_COPY.top, locale)}
-        </button>
-        <div className="flex items-center gap-2" aria-label={`${pad2(active + 1)} / ${pad2(count)}`}>
-          <span className="lk-side-num">{pad2(active + 1)}</span>
-          <span className="lk-side-track" aria-hidden="true">
-            <span className="lk-side-beacon" />
-          </span>
-          <span className="lk-side-num lk-side-num-muted">{pad2(count)}</span>
-        </div>
-        <button type="button" onClick={() => go(last ? 0 : active + 1)} className="lk-side-word" aria-label={tCalc(SIDE_COPY.downAria, locale)}>
-          {tCalc(SIDE_COPY.down, locale)}
-        </button>
-      </div>
-      {/* Phones/tablets: a thin cue at the bottom of the first screen, gone once scrolling starts. */}
-      <button type="button" onClick={() => go(1)} className="lk-scroll-hint fixed bottom-5 left-1/2 z-30 lg:hidden" data-hide={atTop ? undefined : ''} aria-label={tCalc(SIDE_COPY.downAria, locale)}>
-        <span className="lk-side-word lk-side-word-h">{tCalc(SIDE_COPY.down, locale)}</span>
+    <div ref={sideRef} data-contrast-ignore="" data-dark={overDark ? '' : undefined} className="lk-side fixed end-[44px] top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2.5 lg:flex">
+      <button type="button" onClick={() => go(0)} className="lk-side-word" aria-label={tCalc(SIDE_COPY.topAria, locale)}>
+        {tCalc(SIDE_COPY.top, locale)}
+      </button>
+      <div className="flex items-center gap-2" aria-label={`${pad2(active + 1)} / ${pad2(count)}`}>
+        <span className="lk-side-num">{pad2(active + 1)}</span>
         <span className="lk-side-track" aria-hidden="true">
           <span className="lk-side-beacon" />
         </span>
+        <span className="lk-side-num lk-side-num-muted">{pad2(count)}</span>
+      </div>
+      <button type="button" onClick={() => go(last ? 0 : active + 1)} className="lk-side-word" aria-label={tCalc(SIDE_COPY.downAria, locale)}>
+        {tCalc(SIDE_COPY.down, locale)}
       </button>
-    </>
+    </div>
   )
 }
 
