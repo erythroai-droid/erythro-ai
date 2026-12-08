@@ -195,7 +195,7 @@ export default function LeakFinalCta({
       <div className="lk-grad-move absolute -inset-[20%] -z-20" aria-hidden="true" />
 
       {/* Left: copy and the call to action. */}
-      <div className="relative flex flex-col items-start justify-center gap-5 px-6 py-14 text-start sm:px-14 sm:py-16 lg:min-h-[640px] lg:px-12 lg:py-24">
+      <div className="lk-final-copy relative flex flex-col items-start justify-center gap-5 px-6 py-14 text-start sm:px-14 sm:py-16 lg:min-h-[640px] lg:px-12 lg:py-24">
         <span className="inline-flex items-center gap-2 lk-label rounded-[4px] border border-white/15 bg-[var(--lk-dark)] px-2 py-0.5 !text-[var(--lk-gold)]">
           <span className="relative flex size-1.5">
             <span className="lk-ping absolute inline-flex size-full rounded-full bg-[var(--lk-red)] opacity-70" />
