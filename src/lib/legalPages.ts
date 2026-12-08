@@ -31,9 +31,9 @@ export interface LegalPage {
 }
 
 const CONTACT_LINE: LocalizedString = {
-  en: 'Contact: erythro.ai@gmail.com · +972 50 931 27 46 · Eilat, Israel',
-  ru: 'Контакты: erythro.ai@gmail.com · +972 50 931 27 46 · Эйлат, Израиль',
-  he: 'יצירת קשר: erythro.ai@gmail.com · +972 50 931 27 46 · אילת, ישראל',
+  en: 'Contact: erythro.ai@gmail.com · +972 50 530 83 05 · Eilat, Israel',
+  ru: 'Контакты: erythro.ai@gmail.com · +972 50 530 83 05 · Эйлат, Израиль',
+  he: 'יצירת קשר: erythro.ai@gmail.com · +972 50 530 83 05 · אילת, ישראל',
 }
 
 /** Legal identity line (Privacy Data controller, Terms, footer). */
@@ -77,15 +77,15 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
         },
         paragraphs: {
           en: [
-            'The data controller (database owner) is Erythro.ai, based in Eilat, Israel. The contact person for privacy matters is reachable at erythro.ai@gmail.com or +972 50 931 27 46.',
+            'The data controller (database owner) is Erythro.ai, based in Eilat, Israel. The contact person for privacy matters is reachable at erythro.ai@gmail.com or +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.en,
           ],
           ru: [
-            'Владелец базы данных / оператор — Erythro.ai, Эйлат, Израиль. Ответственный контакт по вопросам конфиденциальности: erythro.ai@gmail.com или +972 50 931 27 46.',
+            'Владелец базы данных / оператор — Erythro.ai, Эйлат, Израиль. Ответственный контакт по вопросам конфиденциальности: erythro.ai@gmail.com или +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.ru,
           ],
           he: [
-            'בעל מאגר המידע / בעל השליטה הוא Erythro.ai, אילת, ישראל. איש הקשר לנושאי פרטיות: erythro.ai@gmail.com או +972 50 931 27 46.',
+            'בעל מאגר המידע / בעל השליטה הוא Erythro.ai, אילת, ישראל. איש הקשר לנושאי פרטיות: erythro.ai@gmail.com או +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.he,
           ],
         },
@@ -344,15 +344,15 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
         },
         paragraphs: {
           en: [
-            'The site is operated by Erythro.ai, Eilat, Israel. Contact: erythro.ai@gmail.com, +972 50 931 27 46.',
+            'The site is operated by Erythro.ai, Eilat, Israel. Contact: erythro.ai@gmail.com, +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.en,
           ],
           ru: [
-            'Сайт управляется Erythro.ai, Эйлат, Израиль. Контакты: erythro.ai@gmail.com, +972 50 931 27 46.',
+            'Сайт управляется Erythro.ai, Эйлат, Израиль. Контакты: erythro.ai@gmail.com, +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.ru,
           ],
           he: [
-            'האתר מופעל על ידי Erythro.ai, אילת, ישראל. יצירת קשר: erythro.ai@gmail.com, +972 50 931 27 46.',
+            'האתר מופעל על ידי Erythro.ai, אילת, ישראל. יצירת קשר: erythro.ai@gmail.com, +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.he,
           ],
         },
@@ -658,21 +658,21 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
           en: [
             'For accessibility requests, feedback, or to report a problem on the site, contact our accessibility coordinator:',
             'Email: erythro.ai@gmail.com',
-            'Phone: +972 50 931 27 46',
+            'Phone: +972 50 530 83 05',
             'Location: Eilat, Israel',
             'We aim to respond within a reasonable time and to offer a practical solution (for example, sending content in another format).',
           ],
           ru: [
             'По вопросам доступности, отзывам или сообщениям о проблемах на сайте обращайтесь к координатору по доступности:',
             'Email: erythro.ai@gmail.com',
-            'Телефон: +972 50 931 27 46',
+            'Телефон: +972 50 530 83 05',
             'Адрес: Эйлат, Израиль',
             'Мы стремимся ответить в разумный срок и предложить практическое решение (например, предоставить материалы в другом формате).',
           ],
           he: [
             'לבקשות נגישות, משוב או דיווח על תקלה באתר, פנו לרכז/ת הנגישות:',
             'דוא״ל: erythro.ai@gmail.com',
-            'טלפון: +972 50 931 27 46',
+            'טלפון: +972 50 530 83 05',
             'מיקום: אילת, ישראל',
             'אנו שואפים להשיב בזמן סביר ולהציע פתרון מעשי (למשל מסירת תוכן בפורמט אחר).',
           ],
