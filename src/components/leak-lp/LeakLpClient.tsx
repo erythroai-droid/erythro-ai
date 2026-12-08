@@ -110,7 +110,8 @@ function scrollToStack(target: Element | null) {
   }
   const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lk-head')) || 72
   window.scrollTo({ top: Math.max(0, Math.round(y - head)), behavior: 'smooth' })
-  history.replaceState(null, '', target.id ? `#${target.id}` : window.location.pathname + window.location.search)
+  // No #section in the address: with it every reload would jump back to that section.
+  if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search)
 }
 
 // Same wording as the main site's side scroll control.
@@ -289,7 +290,7 @@ function LeakLpInner({
         html.style.removeProperty('--lk-head')
       }
     }
-    // From 640px sections are stacked (sticky under the header, the next slides over — see .lk-stack in leakLp.css).
+    // From 640px sections are stacked (sticky under the header, the next peeks out below and slides over — see .lk-stack in leakLp.css).
     // A section taller than the room under the header is marked data-tall and scrolls normally; proximity snapping
     // docks sections under the header. Phones keep normal flow without snapping.
     const els = Array.from(document.querySelectorAll<HTMLElement>('main [data-stack]'))
@@ -311,7 +312,33 @@ function LeakLpInner({
       })
     }
     fit()
-    const ro = new ResizeObserver(fit)
+    // Section heights depend on the cookie bar (leakLp.css). When it closes mid-page, keep the reader on the same spot.
+    const barHeight = () => parseFloat(getComputedStyle(html).getPropertyValue('--cookie-consent-h')) || 0
+    let bar = barHeight()
+    let heights = els.map((el) => el.offsetHeight)
+    let lastY = window.scrollY
+    const onScroll = () => {
+      lastY = window.scrollY
+    }
+    const keepPlace = () => {
+      const next = els.map((el) => el.offsetHeight)
+      if (stackMq.matches && bar !== barHeight()) {
+        let before = 0
+        let after = 0
+        for (let i = 0; i < els.length - 1 && before + heights[i] <= lastY + 1; i++) {
+          before += heights[i]
+          after += next[i]
+        }
+        if (after !== before) window.scrollTo({ top: lastY + after - before, behavior: 'instant' })
+      }
+      bar = barHeight()
+      heights = next
+    }
+    const ro = new ResizeObserver(() => {
+      fit()
+      keepPlace()
+    })
+    window.addEventListener('scroll', onScroll, { passive: true })
     els.forEach((el) => ro.observe(el))
     if (headRef.current) ro.observe(headRef.current)
     window.addEventListener('resize', fit)
@@ -326,6 +353,7 @@ function LeakLpInner({
     }
     return () => {
       ro.disconnect()
+      window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', fit)
       html.style.scrollSnapType = ''
       html.style.scrollPaddingTop = ''
@@ -361,6 +389,22 @@ function LeakLpInner({
       root.removeEventListener('input', onInput)
     }
   }, [sampleHref])
+
+  // Phones: a reload starts from the first screen (then glides to the form) instead of the old scroll position.
+  // The browser keeps this setting with the history entry, so it already applies when the page reloads.
+  useEffect(() => {
+    if (stage.name !== 'form') return
+    const phone = window.matchMedia('(max-width: 639px)')
+    const apply = () => {
+      history.scrollRestoration = phone.matches ? 'manual' : 'auto'
+    }
+    apply()
+    phone.addEventListener('change', apply)
+    return () => {
+      phone.removeEventListener('change', apply)
+      history.scrollRestoration = 'auto'
+    }
+  }, [stage.name])
 
   // Phones: the form starts below the first screen, so the page glides to it once after load.
   // Any touch, key or scroll before that cancels it; #anchors, the demo and report links keep their own position.
@@ -631,7 +675,7 @@ function LeakLpInner({
             </section>
 
             {/* ================= BENTO ================= */}
-            <section id="checks" data-stack="" className="lk-stack scroll-mt-20 bg-[var(--lk-bg)]">
+            <section id="checks" data-stack="" className="lk-stack bg-[var(--lk-bg)]">
               <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-4 pb-12 pt-14 sm:px-6 lg:gap-6 lg:pb-4 lg:pt-16">
                 <Reveal>
                   <SectionHead kicker={t(c.bentoKicker)} title={t(c.bentoTitle)} sub={t(c.bentoSub)} />
@@ -669,7 +713,7 @@ function LeakLpInner({
             </section>
 
             {/* ================= HOW (DARK) ================= */}
-            <section id="how" data-stack="" className="lk-stack lk-grad-dark scroll-mt-20 text-white">
+            <section id="how" data-stack="" className="lk-stack lk-grad-dark text-white">
               <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-4 pb-12 pt-14 sm:px-6 lg:gap-10 lg:pb-10 lg:pt-16">
                 <Reveal>
                   <div className="flex flex-col items-start gap-3 text-start">
@@ -725,7 +769,7 @@ function LeakLpInner({
             </section>
 
             {/* ================= FAQ ================= */}
-            <section id="faq" data-stack="" className="lk-stack scroll-mt-20 bg-[var(--lk-bg)]">
+            <section id="faq" data-stack="" className="lk-stack bg-[var(--lk-bg)]">
               <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-8 px-4 pb-12 pt-14 sm:px-6 lg:pb-10 lg:pt-16">
                 <Reveal>
                   <SectionHead kicker={t(c.faqKicker)} title={t(c.faqTitle)} sub={t(c.faqSub)} />
@@ -777,9 +821,6 @@ function LeakLpInner({
                 />
               </Reveal>
             </section>
-            {/* From 640px: room after the last section. A sticky section cannot outlast its container (main), so without it
-                the FAQ would leave while the final block slides over, and the final block would get no hold before the footer. */}
-            <div aria-hidden="true" className="hidden h-[40svh] sm:block" />
           </>
         ) : null}
       <footer className="relative z-10 bg-[var(--lk-dark)]">

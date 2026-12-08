@@ -821,7 +821,8 @@
 }
 
 /* Phones (<640px): sections follow each other in normal flow.
-   From 640px: each section is a full-screen sticky layer; the next slides over it and docks under the header. */
+   From 640px: each section is a sticky layer a bit shorter than the screen, so the top of the next one peeks out
+   below it; the next slides over and docks under the header. */
 .lk-stack {
   position: relative;
   display: flex;
@@ -829,9 +830,12 @@
 }
 @media (min-width: 640px) {
   .lk-stack {
+    /* Less than the top padding of the next section: only its edge shows, never its heading. */
+    --lk-peek: 64px;
     position: sticky;
     top: var(--lk-head, 72px);
-    min-height: calc(100svh - var(--lk-head, 72px));
+    /* The cookie bar is taken off too, so the edge shows above it. */
+    min-height: calc(100svh - var(--lk-head, 72px) - var(--cookie-consent-h, 0px) - var(--lk-peek));
     justify-content: flex-start;
     scroll-snap-align: start;
   }
@@ -847,10 +851,43 @@
   .lk-root footer {
     scroll-snap-align: end;
   }
-  /* Hold: a docked section stays fully visible for a stretch of scrolling before the next one slides over.
-     Not on tall sections (they scroll normally) or the last one. */
-  .lk-stack:not([data-tall]):not(:last-of-type) {
-    margin-bottom: 40svh;
+  .lk-stack + .lk-stack > * {
+    padding-top: 88px;
+  }
+  /* Last section: the 32px footer shows below it. No cookie bar here: a shorter section could not reach the header. */
+  .lk-stack:last-of-type {
+    min-height: calc(100svh - var(--lk-head, 72px) - 32px);
+  }
+  /* Waiting / result screens have a single section: full height, nothing to peek. */
+  .lk-stack:only-of-type {
+    min-height: calc(100svh - var(--lk-head, 72px));
+  }
+}
+/* Laptops (window up to 920px high): tighter sections, otherwise their content fills the screen and hides the next block. */
+@media (min-width: 1024px) and (max-height: 920px) {
+  .lk-stack {
+    --lk-peek: 40px;
+  }
+  .lk-stack + .lk-stack > * {
+    padding-top: 52px;
+    padding-bottom: 16px;
+  }
+  #checks.lk-stack article {
+    padding-block: 24px;
+  }
+  .lk-stack:first-of-type:not(:only-of-type) > * {
+    padding-top: 24px;
+    padding-bottom: 12px;
+  }
+  #faq.lk-stack > * {
+    gap: 20px;
+  }
+  #faq.lk-stack button[aria-expanded] {
+    padding-block: 12px;
+  }
+  .lk-stack .lk-final-copy {
+    min-height: 560px;
+    padding-block: 48px;
   }
 }
 
