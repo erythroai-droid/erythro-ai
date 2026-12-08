@@ -18,6 +18,7 @@ import { defaultSiteContent, type SiteContent } from '@/lib/defaultContent'
 import type { AuditFormPageContent } from '@/lib/auditPage'
 import { buildLeakLpSampleReportUrl, mainSiteUrlWithLang, type AuditLpLocale } from '@/lib/auditLp'
 import { tCalc, type Localized } from '@/lib/auditCalcCopy'
+import type { LeakLpAdHero } from '@/lib/leakLpAdHero'
 import { leakLpCopy as c } from '@/lib/leakLpCopy'
 import { bindLeakLpClickTracking, trackLeakLp } from '@/lib/leakLpAnalytics'
 import { startLpFunnel } from '@/lib/lpFunnelLog'
@@ -237,7 +238,17 @@ function SectionHead({ kicker, title, sub, center = false }: { kicker: string; t
   )
 }
 
-function LeakLpInner({ locale, page, phone }: { locale: AuditLpLocale; page: AuditFormPageContent; phone: string }) {
+function LeakLpInner({
+  locale,
+  page,
+  phone,
+  adHero,
+}: {
+  locale: AuditLpLocale
+  page: AuditFormPageContent
+  phone: string
+  adHero: LeakLpAdHero | null
+}) {
   const t = (f: Localized) => tCalc(f, locale)
   const flow = useLeakCalcFlow(locale)
   const [waText, setWaText] = useState('')
@@ -255,6 +266,8 @@ function LeakLpInner({ locale, page, phone }: { locale: AuditLpLocale; page: Aud
   const [openFaq, setOpenFaq] = useState<number | null>(0)
 
   const { stage, report, pillars } = flow
+  // Ad wording only while the form is open; the waiting and failed screens keep the default headline.
+  const hero = stage.name === 'form' ? adHero : null
   const stripDomain =
     stage.name !== 'form' && 'submitted' in stage && stage.submitted.website
       ? displayDomain(stage.submitted.website)
@@ -551,7 +564,7 @@ function LeakLpInner({ locale, page, phone }: { locale: AuditLpLocale; page: Aud
             <div className="flex flex-col items-start gap-6 text-start">
               <span className="lk-rise lk-badge-dark" style={{ animationDelay: '0ms' }}>
                 <span className="size-1.5 rounded-full bg-[var(--lk-red)]" />
-                {t(c.heroKicker)}
+                {hero ? hero.kicker : t(c.heroKicker)}
               </span>
               <h1
                 className={`lk-display lk-rise-lcp m-0 leading-[1.05] ${
@@ -561,7 +574,9 @@ function LeakLpInner({ locale, page, phone }: { locale: AuditLpLocale; page: Aud
                 }`}
                 style={{ animationDelay: '80ms' }}
               >
-                {t(c.heroL1)} <span className="text-[var(--lk-faint)]">{t(c.heroL2)}</span>
+                {hero ? hero.l1 : t(c.heroL1)}{' '}
+                {/* Ad headline = two sentences: the second starts on its own line, as on the banner. */}
+                <span className={`text-[var(--lk-faint)] ${hero ? 'block text-balance' : ''}`}>{hero ? hero.l2 : t(c.heroL2)}</span>
               </h1>
               {stage.name === 'waiting' || stage.name === 'opening' ? (
                 // While the audit runs: promo videos (16:9) instead of the sub-heading and proof line.
@@ -570,8 +585,14 @@ function LeakLpInner({ locale, page, phone }: { locale: AuditLpLocale; page: Aud
                 </div>
               ) : (
                 <>
-                  <p className="lk-rise-lcp m-0 max-w-[540px] text-[17px] leading-[1.5] text-[var(--lk-muted)]" style={{ animationDelay: '160ms' }}>
-                    {t(c.heroSub)} <EngineSwap /> {t(c.heroSubTail)}
+                  <p className={`lk-rise-lcp m-0 max-w-[540px] text-[17px] leading-[1.5] text-[var(--lk-muted)] ${hero ? 'text-pretty' : ''}`} style={{ animationDelay: '160ms' }}>
+                    {hero ? (
+                      hero.sub
+                    ) : (
+                      <>
+                        {t(c.heroSub)} <EngineSwap /> {t(c.heroSubTail)}
+                      </>
+                    )}
                   </p>
                   <p className="lk-rise m-0 text-[13px] leading-[1.5] text-[var(--lk-faint)]" style={{ animationDelay: '320ms' }}>
                     {t(c.heroProof)}
@@ -583,7 +604,7 @@ function LeakLpInner({ locale, page, phone }: { locale: AuditLpLocale; page: Aud
             {/* Product window */}
             <div id={WINDOW_ID} className="lk-rise w-full scroll-mt-24" style={{ animationDelay: '200ms' }}>
               <div className="overflow-hidden rounded-[10px] border border-[var(--lk-line-2)] border-t-[3px] border-t-[var(--lk-red)] bg-white shadow-[0_24px_48px_-36px_rgba(0,0,0,0.22)]">
-                <LeakCalcPanel locale={locale} page={page} flow={flow} waHref={waHref} sampleHref={sampleHref} />
+                <LeakCalcPanel locale={locale} page={page} flow={flow} waHref={waHref} sampleHref={sampleHref} adHero={hero} />
 
                 <div className="flex items-center justify-center gap-1.5 border-t border-[var(--lk-line)] bg-[var(--lk-stone-50)] px-4 py-2 text-xs text-[var(--lk-faint)]">
                   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3.5">
@@ -780,11 +801,13 @@ export default function LeakLpClient({
   phone,
   cookieConsent,
   page,
+  adHero = null,
 }: {
   locale: AuditLpLocale
   phone?: string
   cookieConsent: SiteContent['cookieConsent']
   page: AuditFormPageContent
+  adHero?: LeakLpAdHero | null
 }) {
   // CookieConsent reads its texts from this context; the rest is the static fallback, already in the bundle.
   const content = useMemo<SiteContent>(() => ({ ...defaultSiteContent, cookieConsent }), [cookieConsent])
@@ -816,7 +839,7 @@ export default function LeakLpClient({
         <CalcCopyProvider value={leakResultCopy}>
           <CalcPaletteProvider value={LK_REPORT_PALETTE}>
             <CalcCtaVisualProvider value={{ visual: <LeakFixVisual locale={locale} />, title: leakFixTitle(locale) }}>
-              <LeakLpInner locale={locale} page={page} phone={phone || ''} />
+              <LeakLpInner locale={locale} page={page} phone={phone || ''} adHero={adHero} />
             </CalcCtaVisualProvider>
           </CalcPaletteProvider>
         </CalcCopyProvider>

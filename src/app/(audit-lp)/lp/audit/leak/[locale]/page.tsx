@@ -6,6 +6,7 @@ import { getCachedSiteContent } from '@/lib/getSiteContent'
 import { getCachedAuditPage } from '@/lib/auditPage.server'
 import { AUDIT_LP_LOCALES, LEAK_LP_HOST_BY_LOCALE, isAuditLpLocale, type AuditLpLocale } from '@/lib/auditLp'
 import { tCalc } from '@/lib/auditCalcCopy'
+import { leakLpAdHero } from '@/lib/leakLpAdHero'
 import { leakLpCopy } from '@/lib/leakLpCopy'
 import { ogImageFields, ogImageForLeakLp } from '@/lib/ogImages'
 
@@ -20,7 +21,10 @@ export function generateStaticParams() {
   return AUDIT_LP_LOCALES.map((locale) => ({ locale }))
 }
 
-type PageProps = { params: Promise<{ locale: string }> }
+type PageProps = {
+  params: Promise<{ locale: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params
@@ -60,8 +64,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 }
 
-export default async function LeakLpPage({ params }: PageProps) {
-  const { locale } = await params
+export default async function LeakLpPage({ params, searchParams }: PageProps) {
+  const [{ locale }, query] = await Promise.all([params, searchParams])
   if (!isAuditLpLocale(locale)) notFound()
   const [content, auditPageContent] = await Promise.all([getCachedSiteContent(), getCachedAuditPage()])
   // Only what the landing renders: the full CMS content added ~100 KB of JSON to the HTML.
@@ -71,6 +75,8 @@ export default async function LeakLpPage({ params }: PageProps) {
       phone={content.siteSettings.phone}
       cookieConsent={content.cookieConsent}
       page={{ form: auditPageContent.form }}
+      // Picked on the server: the H1 is the LCP element, a swap after load would flash.
+      adHero={leakLpAdHero(locale, query.utm_content)}
     />
   )
 }
