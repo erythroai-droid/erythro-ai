@@ -15,7 +15,8 @@ import {
   type AuditLpLocale,
 } from '@/lib/auditLp'
 import { shouldServeMarkdown } from '@/lib/markdownAccept'
-import { isLiveHomePath, localeProxyDecision } from '@/lib/localeRoutes'
+import { DEFAULT_ADMIN_ROUTE, isUnderRoute, serverAdminRoute } from '@/lib/adminRoute'
+import { LOCALE_NOT_FOUND_PATH, isLiveHomePath, localeProxyDecision } from '@/lib/localeRoutes'
 import {
   canonicalUrlForPath,
   isVercelAppHost,
@@ -53,6 +54,28 @@ function isAuditLpInternalPath(pathname: string): boolean {
  */
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
+
+  // Payload admin on a private path (PAYLOAD_ADMIN_ROUTE, src/lib/adminRoute.ts):
+  // `<route>/…` → internal `/admin/…`, the well-known `/admin` → site 404.
+  const adminRoute = serverAdminRoute()
+  if (adminRoute !== DEFAULT_ADMIN_ROUTE) {
+    if (isUnderRoute(pathname, DEFAULT_ADMIN_ROUTE)) {
+      const url = request.nextUrl.clone()
+      url.pathname = LOCALE_NOT_FOUND_PATH
+      url.search = ''
+      const notFound = NextResponse.rewrite(url)
+      notFound.headers.delete('x-powered-by')
+      return notFound
+    }
+    if (isUnderRoute(pathname, adminRoute)) {
+      const url = request.nextUrl.clone()
+      url.pathname = `${DEFAULT_ADMIN_ROUTE}${pathname.slice(adminRoute.length)}`
+      const admin = NextResponse.rewrite(url)
+      admin.headers.set('X-Robots-Tag', 'noindex, nofollow')
+      admin.headers.delete('x-powered-by')
+      return admin
+    }
+  }
   const host = requestHost(request.headers, request.nextUrl.hostname)
   const auditLp = auditLpTargetFromHost(host)
   const leakLpLocale = auditLp ? null : leakLpLocaleFromHost(host)
@@ -210,6 +233,8 @@ export const config = {
   // Keep robots.txt + sitemap.xml so *.vercel.app can noindex / redirect them.
   matcher: [
     '/((?!_next/static|_next/image|favicon.ico|api/media|.*\\..*).*)',
+    // `/admin/x.y` skips the rule above (dot) — still must 404 when the admin is moved.
+    '/admin/:path*',
     '/robots.txt',
     '/sitemap.xml',
   ],

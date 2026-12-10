@@ -1,4 +1,4 @@
-# VPS firewall + Cloudflare Access for `/admin`
+# VPS firewall + Payload admin protection
 
 Hardening for Hostinger VPS (`n8n` + `agent-api` behind Caddy) and Payload admin.
 
@@ -65,24 +65,25 @@ Keep SSH allowlisted to your IP if possible (`ufw allow from <you>/32 to any por
 
 Caddy still binds `80/443` on the host; UFW drops non-Cloudflare sources before Docker.
 
-## 2. Cloudflare Access for `/admin`
+## 2. Payload admin: private path + Payload login + WAF (Cloudflare Access removed)
 
-Goal: Payload login is not on the open internet.
+**2026-12-10:** Cloudflare Access on `erythro.ai/admin*` is retired (PIT-199). It answered the admin's background RSC requests with a cross-origin `302` to `*.cloudflareaccess.com` whenever its session expired, which threw editors out and often broke the return after sign-in. It also never covered `/api/users/login` or `/api/*`. Not acceptable for client projects.
 
-1. Zero Trust → **Access** → **Applications** → Add application → Self-hosted
-2. Application domain: `erythro.ai` (or `www`) with path `/admin*`
-3. Policy: allow your email / Google SSO / one-time PIN
-4. Optional: also protect `/api` admin endpoints if exposed
+Current protection:
 
-No app code change required — Access sits in front of Vercel/Cloudflare. Document the Access app name in the team password manager.
+1. **Private path.** Server env `PAYLOAD_ADMIN_ROUTE` (Vercel → Production, *not* `NEXT_PUBLIC_`; one segment, 3–64 chars `a-z0-9_-`, not a site section). The repo is public, so the value lives only in Vercel env and the password manager. `src/proxy.ts` rewrites `<route>/…` → `/admin/…` and answers plain `/admin` with the site 404. Env unset or invalid → admin stays on `/admin` (`src/lib/adminRoute.ts`). `next.config.ts` moves the admin CSP header to the same path at build time. Changing the value needs a redeploy.
+2. **Payload login** (`src/collections/Users.ts`): 5 wrong passwords → account locked 15 min, server sessions (revocable), `Secure` + `SameSite=Lax` cookie, token 2 h idle (an open tab refreshes it).
+3. **Cloudflare WAF → Rate limiting rule** «Admin login brute force»: `http.request.method eq "POST" and (http.request.uri.path eq "/api/users/login" or http.request.uri.path eq "/api/users/forgot-password")`, per IP, 5 requests / 1 min → Block 10 min.
+4. Optional later: TOTP second factor inside Payload.
 
-**Status (2026-09-06):** **Enabled.** Live check: `curl.exe -sI https://erythro.ai/admin` → **HTTP 302** to `*.cloudflareaccess.com/cdn-cgi/access/login/…` with `Www-Authenticate: Cloudflare-Access`. Public site `/` remains **200** (not gated).
+Smoke after deploy:
 
-**Pitfall:** Subdomain field must be **empty**. Putting `erythro-admin` there would protect `erythro-admin.erythro.ai/admin*` instead of Payload on `erythro.ai/admin*`. App name is a label only.
+```bash
+curl -sI https://erythro.ai/admin            # 404, no cloudflareaccess.com
+curl -sI https://erythro.ai/<route>          # 200/307 to <route>/login, X-Robots-Tag noindex
+```
 
-**API note:** Wrangler OAuth could *list* apps but `POST …/access/apps` returned `auth.forbidden`. Optional script if you later have an Access Edit token: `node scripts/create-cloudflare-access-admin.mjs`.
-
-**Dashboard (done):** Self-hosted app → hostname `erythro.ai` + `/admin*` (empty subdomain) → Allow policy for operator email.
+**History:** 2026-09-06 … 2026-12-10 an Access self-hosted app (hostname `erythro.ai`, path `/admin*`, empty Subdomain — PIT-064) guarded the admin pages.
 
 ## 2b. DMARC quarantine (Cloudflare DNS)
 
@@ -100,7 +101,7 @@ v=DMARC1; p=reject; rua=mailto:order@erythro.ai; pct=100;
 ```
 
 3. Verify: `curl.exe -s "https://cloudflare-dns.com/dns-query?name=_dmarc.erythro.ai&type=TXT" -H "accept: application/dns-json"` shows `p=reject`.
-4. Re-smoke Access: `curl.exe -sI https://erythro.ai/admin` still **302** Cloudflare Access (not bare 200).
+4. Re-smoke admin: `curl.exe -sI https://erythro.ai/admin` → **404** (admin is on the private path, §2).
 5. Mark done in `docs/PLAN-deferred.md` + Obsidian sync.
 
 **API helper (needs Zone DNS Edit token in `CLOUDFLARE_API_TOKEN`):**
@@ -130,6 +131,6 @@ Optional strict mode on the worker: `AGENT_REQUIRE_HMAC=1` rejects requests with
 # Should fail from a non-CF IP once UFW is on:
 curl -I https://<vps-ip>/
 
-# Admin without Access cookie → Cloudflare Access login
+# Plain /admin → 404 (admin on PAYLOAD_ADMIN_ROUTE, §2)
 curl -I https://erythro.ai/admin
 ```

@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useConfig } from '@payloadcms/ui'
+import { withAdminRoute } from '@/lib/adminRoute'
 
 /** Filtered Plans list: kind = audit */
 export const AUDIT_ORDERS_LIST_HREF =
@@ -14,6 +16,7 @@ export const AUDIT_ORDERS_LIST_HREF =
  */
 export const AuditOrdersNavLink: React.FC = () => {
   const pathname = usePathname()
+  const { config } = useConfig()
   const [active, setActive] = useState(false)
 
   useEffect(() => {
@@ -28,7 +31,7 @@ export const AuditOrdersNavLink: React.FC = () => {
   return (
     <Link
       className={`nav__link${active ? ' active' : ''}`}
-      href={AUDIT_ORDERS_LIST_HREF}
+      href={withAdminRoute(AUDIT_ORDERS_LIST_HREF, config.routes.admin)}
       prefetch={false}
       {...(active ? { 'aria-current': 'page' as const } : {})}
     >
