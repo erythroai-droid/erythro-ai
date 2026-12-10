@@ -228,14 +228,14 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ## PIT-199 — Cloudflare Access on `/admin*` throws editors out of Payload
 
-**Status:** Fixed in code 2026-12-10 (branch `feat/audit-nurture`); Access app removal and WAF rule are done in the Cloudflare dashboard.
+**Status:** Fixed 2026-12-10 — PR #534 on prod, Access app deleted in the dashboard, `/admin` → 404.
 **Tags:** `cloudflare`, `access`, `zero-trust`, `payload`, `admin`, `security`
 
 **Symptom:** While working in the admin the editor is sent to the `*.cloudflareaccess.com` login again and again. After signing in, the return to the page often fails (lands on a technical URL or on the dashboard).
 
 **Cause:** Payload admin is a single-page app: navigation loads data with background RSC requests (`/admin/…?_rsc=`). Cloudflare Access answers those with `302` to `*.cloudflareaccess.com` once its session expires (about 24 h). The browser blocks a cross-origin redirect for a fetch, Next.js falls back to a full page load, and Access then returns to the URL of the background request, not the page. Access also never protected the data: `/api/users/login` and `/api/*` were outside `/admin*`.
 
-**Fix:** Access app for `erythro.ai/admin*` removed. The admin public path comes from server env `PAYLOAD_ADMIN_ROUTE` (`src/lib/adminRoute.ts`, never in code: the repo is public). `src/proxy.ts` rewrites `<route>/…` → the fixed `(payload)/admin` folder and answers plain `/admin` with the site 404 (matcher also covers `/admin/:path*` with dots). In-code admin links go through `withAdminRoute()`. `next.config.ts` admin CSP header follows the same segment (headers match the requested path, before the rewrite). `Users.ts`: 5 attempts → 15 min lock, server sessions, secure `Lax` cookie. Cloudflare WAF rate limit on `POST /api/users/login` and `/api/users/forgot-password`.
+**Fix:** Access app for `erythro.ai/admin*` removed. The admin public path comes from server env `PAYLOAD_ADMIN_ROUTE` (`src/lib/adminRoute.ts`, never in code: the repo is public). `src/proxy.ts` rewrites `<route>/…` → the fixed `(payload)/admin` folder and answers plain `/admin` with the site 404 (matcher also covers `/admin/:path*` with dots). In-code admin links go through `withAdminRoute()`. `next.config.ts` admin CSP header follows the same segment (headers match the requested path, before the rewrite). `Users.ts`: 5 attempts → 15 min lock, server sessions, secure `Lax` cookie. No WAF rule on login: the Free plan's only rate limiting rule covers `/api/contact` (owner chose not to extend it).
 
 **Prevent:** Never put Cloudflare Access (or any auth that answers with a cross-origin redirect) in front of a Next.js app-router UI: background requests cannot follow it. Protect the app's own login and API instead. Never hardcode `/admin/…` links: use `withAdminRoute()`.
 
