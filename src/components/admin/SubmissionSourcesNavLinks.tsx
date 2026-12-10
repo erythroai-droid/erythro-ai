@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useConfig } from '@payloadcms/ui'
+import { withAdminRoute } from '@/lib/adminRoute'
 import { SUBMISSION_NAV_LINKS, type SubmissionNavId } from '@/lib/contactSubmissionSources'
 import { activeSubmissionSource } from './submissionAdminLinks'
 
@@ -11,6 +13,7 @@ import { activeSubmissionSource } from './submissionAdminLinks'
  */
 export const SubmissionSourcesNavLinks: React.FC = () => {
   const pathname = usePathname()
+  const { config } = useConfig()
   const [activeSource, setActiveSource] = useState<SubmissionNavId | null>(null)
 
   useEffect(() => {
@@ -30,7 +33,7 @@ export const SubmissionSourcesNavLinks: React.FC = () => {
           <Link
             key={link.id}
             className={`nav__link${active ? ' active' : ''}`}
-            href={link.href}
+            href={withAdminRoute(link.href, config.routes.admin)}
             prefetch={false}
             title={link.description}
             {...(active ? { 'aria-current': 'page' as const } : {})}

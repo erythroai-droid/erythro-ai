@@ -1,6 +1,7 @@
 import React from 'react'
 import type { ServerProps } from 'payload'
 import { SUBMISSION_NAV_LINKS, type SubmissionNavId } from '@/lib/contactSubmissionSources'
+import { withAdminRoute } from '@/lib/adminRoute'
 
 /**
  * Dashboard card: submission counts per sidebar channel + quick links.
@@ -102,7 +103,7 @@ export const SubmissionsOverview: React.FC<ServerProps> = async ({ payload, user
         {SUBMISSION_NAV_LINKS.map((link) => (
           <a
             key={link.id}
-            href={link.href}
+            href={withAdminRoute(link.href, payload.config.routes.admin)}
             style={{
               display: 'block',
               padding: '10px 12px',

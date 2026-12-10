@@ -43,6 +43,7 @@ import {
 import { pagespeedFromAuditSummary } from '@/lib/pagespeedSnapshot'
 import { pillarsFromAuditSummary } from '@/lib/revenueLeak'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
+import { serverAdminRoute } from '@/lib/adminRoute'
 
 export type NurtureStopReason =
   | 'manual'
@@ -255,7 +256,7 @@ export async function notifyTeamHotLead(input: {
     input.reason === 'clicked'
       ? `нажал «Разбор в WhatsApp» в письме ${input.step ?? '?'} — проверьте WhatsApp`
       : `ответил на письмо цепочки — ответ в INBOX team@`
-  const admin = `${resolveSiteUrl()}/admin/collections/contact-submissions/${input.id}`
+  const admin = `${resolveSiteUrl()}${serverAdminRoute()}/collections/contact-submissions/${input.id}`
   const subject = `🔥 Горячий лид ${orderId}: ${input.site} — ${input.reason === 'clicked' ? 'клик «разбор»' : 'ответ'}`
   const text = [
     `Заявка ${orderId} (${input.site}, ${input.email}, язык ${input.locale}) ${what}.`,
