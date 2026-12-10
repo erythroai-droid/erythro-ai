@@ -65,7 +65,7 @@ Keep SSH allowlisted to your IP if possible (`ufw allow from <you>/32 to any por
 
 Caddy still binds `80/443` on the host; UFW drops non-Cloudflare sources before Docker.
 
-## 2. Payload admin: private path + Payload login + WAF (Cloudflare Access removed)
+## 2. Payload admin: private path + Payload login (Cloudflare Access removed)
 
 **2026-12-10:** Cloudflare Access on `erythro.ai/admin*` is retired (PIT-199). It answered the admin's background RSC requests with a cross-origin `302` to `*.cloudflareaccess.com` whenever its session expired, which threw editors out and often broke the return after sign-in. It also never covered `/api/users/login` or `/api/*`. Not acceptable for client projects.
 
@@ -73,7 +73,7 @@ Current protection:
 
 1. **Private path.** Server env `PAYLOAD_ADMIN_ROUTE` (Vercel → Production, *not* `NEXT_PUBLIC_`; one segment, 3–64 chars `a-z0-9_-`, not a site section). The repo is public, so the value lives only in Vercel env and the password manager. `src/proxy.ts` rewrites `<route>/…` → `/admin/…` and answers plain `/admin` with the site 404. Env unset or invalid → admin stays on `/admin` (`src/lib/adminRoute.ts`). `next.config.ts` moves the admin CSP header to the same path at build time. Changing the value needs a redeploy.
 2. **Payload login** (`src/collections/Users.ts`): 5 wrong passwords → account locked 15 min, server sessions (revocable), `Secure` + `SameSite=Lax` cookie, token 2 h idle (an open tab refreshes it).
-3. **Cloudflare WAF → Rate limiting rule** «Admin login brute force»: `http.request.method eq "POST" and (http.request.uri.path eq "/api/users/login" or http.request.uri.path eq "/api/users/forgot-password")`, per IP, 5 requests / 1 min → Block 10 min.
+3. **No WAF rate limit on login (owner decision 2026-12-10).** Free plan allows one rate limiting rule and it is taken by «Rate limit /api/contact (5/10s per IP)». Extending it to `/api/users/login` and `/api/users/forgot-password` was offered and declined. On a paid plan: `http.request.method eq "POST" and http.request.uri.path in {"/api/users/login" "/api/users/forgot-password"}`, per IP.
 4. Optional later: TOTP second factor inside Payload.
 
 Smoke after deploy:
@@ -82,6 +82,8 @@ Smoke after deploy:
 curl -sI https://erythro.ai/admin            # 404, no cloudflareaccess.com
 curl -sI https://erythro.ai/<route>          # 200/307 to <route>/login, X-Robots-Tag noindex
 ```
+
+**Status (2026-12-10):** on prod. Access app deleted in the dashboard; `curl -sI https://erythro.ai/admin` and `/admin/login` → **404**; the private path → Payload «Login» with the admin CSP and `noindex`. Zero Trust account kept (no apps).
 
 **History:** 2026-09-06 … 2026-12-10 an Access self-hosted app (hostname `erythro.ai`, path `/admin*`, empty Subdomain — PIT-064) guarded the admin pages.
 
