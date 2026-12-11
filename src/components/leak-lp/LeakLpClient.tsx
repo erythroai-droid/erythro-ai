@@ -17,11 +17,18 @@ import { useLeakCalcFlow } from '@/components/leak-lp/useLeakCalcFlow'
 import { Reveal, usePrefersReducedMotion } from '@/components/leak-lp/motion'
 import { defaultSiteContent, type SiteContent } from '@/lib/defaultContent'
 import type { AuditFormPageContent } from '@/lib/auditPage'
-import { buildLeakLpSampleReportUrl, mainSiteUrlWithLang, type AuditLpLocale } from '@/lib/auditLp'
+import {
+  AUDIT_LP_LOCALES,
+  LEAK_LP_HOST_BY_LOCALE,
+  buildLeakLpSampleReportUrl,
+  leakLpInternalPath,
+  mainSiteUrlWithLang,
+  type AuditLpLocale,
+} from '@/lib/auditLp'
 import { tCalc, type Localized } from '@/lib/auditCalcCopy'
 import type { LeakLpAdHero } from '@/lib/leakLpAdHero'
 import { leakLpCopy as c } from '@/lib/leakLpCopy'
-import { bindLeakLpClickTracking, trackLeakLp } from '@/lib/leakLpAnalytics'
+import { bindLeakLpClickTracking, trackLeakLp, trackLeakLpLangSwitch } from '@/lib/leakLpAnalytics'
 import { startLpFunnel } from '@/lib/lpFunnelLog'
 import { isLinkedInTraffic, withWaLeadRef } from '@/lib/linkedinInsight'
 import { isLeakLpSampleRequest } from '@/lib/leakLpSampleReport'
@@ -249,6 +256,56 @@ function formScrollTop(): number {
   const buttonBottom = (card.querySelector('.lk-btn-red') ?? card).getBoundingClientRect().bottom
   const delta = Math.min(titleTop - head - 12, buttonBottom + 16 - (window.innerHeight - bar))
   return Math.max(0, Math.round(window.scrollY + delta))
+}
+
+const LANG_NAME: Record<AuditLpLocale, string> = { en: 'English', ru: 'Русский', he: 'עברית' }
+const LANG_SWITCH_LABEL: Record<AuditLpLocale, string> = { en: 'Language', ru: 'Язык', he: 'שפה' }
+
+/**
+ * Same landing in another language. Each locale lives on its own host (ai-audit-{en,ru,he}); locally and on
+ * previews the internal path /lp/audit/leak/{locale}. Query (UTM, `?sample=1`, report deep link) and hash are
+ * carried over, so ad attribution survives the switch. The click is tracked as `lang_switch` (GA4 + lp-events) and
+ * Meta `LangSwitch` — see trackLeakLpLangSwitch.
+ */
+function leakLpLangHref(target: AuditLpLocale): string {
+  const { hostname, pathname, search, hash } = window.location
+  const tail = `${search}${hash}`
+  const internal = pathname.match(/\/lp\/audit\/leak\/(?:en|ru|he)(?=\/|$)/)
+  if (!/^ai-audit-(?:en|ru|he)\./.test(hostname) && internal) {
+    return `${pathname.replace(internal[0], leakLpInternalPath(target))}${tail}`
+  }
+  return `https://${LEAK_LP_HOST_BY_LOCALE[target]}/${tail}`
+}
+
+function LeakLangSwitch({ locale }: { locale: AuditLpLocale }) {
+  const seg = 'flex h-7 min-w-8 items-center justify-center rounded-[4px] px-2 text-[11px] font-semibold uppercase leading-none tracking-[0.08em] no-underline sm:text-xs'
+  return (
+    <nav aria-label={LANG_SWITCH_LABEL[locale]} data-lang-switch="" dir="ltr" className="flex shrink-0 items-center gap-0.5 rounded-[6px] border border-[var(--lk-line)] bg-white/60 p-0.5">
+      {AUDIT_LP_LOCALES.map((l) =>
+        l === locale ? (
+          <span key={l} aria-current="page" lang={l} title={LANG_NAME[l]} className={`${seg} bg-[var(--lk-stone-100)] text-[var(--lk-ink)]`}>
+            {l}
+          </span>
+        ) : (
+          <a
+            key={l}
+            href={`https://${LEAK_LP_HOST_BY_LOCALE[l]}/`}
+            hrefLang={l}
+            lang={l}
+            title={LANG_NAME[l]}
+            aria-label={LANG_NAME[l]}
+            onClick={(e) => {
+              e.currentTarget.href = leakLpLangHref(l)
+              trackLeakLpLangSwitch(l)
+            }}
+            className={`${seg} text-[var(--lk-muted)] transition-colors hover:bg-[var(--lk-stone-100)] hover:text-[var(--lk-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--lk-ink)]`}
+          >
+            {l}
+          </a>
+        ),
+      )}
+    </nav>
+  )
 }
 
 function SectionHead({ kicker, title, sub, center = false }: { kicker: string; title: string; sub?: string; center?: boolean }) {
@@ -500,12 +557,17 @@ function LeakLpInner({
         </div>
       ) : null}
       <div className="relative mx-auto flex h-[72px] max-w-none items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        <a href={mainSiteUrlWithLang('/', locale)} aria-label="Erythro.ai" dir="ltr" className="flex shrink-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/logo/Logo_digital-on-light.svg" alt="Erythro.ai" width={235} height={74} className="h-11 w-auto sm:h-14" />
-        </a>
+        <div className="flex min-w-0 shrink-0 items-center gap-2.5 sm:gap-4">
+          <a href={mainSiteUrlWithLang('/', locale)} aria-label="Erythro.ai" dir="ltr" className="flex shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/logo/Logo_digital-on-light.svg" alt="Erythro.ai" width={235} height={74} className="h-11 w-auto sm:h-14" />
+          </a>
+          <LeakLangSwitch locale={locale} />
+        </div>
         {stage.name === 'form' ? (
-          <nav aria-label="Sections" className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-4 md:flex lg:gap-8">
+          // Logo + language switch take the room on the left: below 1280px the RU section links no longer fit
+          // between the header groups (they wrapped at 1024), so the section links show from 1280 only.
+          <nav aria-label="Sections" className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-6 whitespace-nowrap xl:flex 2xl:gap-8">
             {[
               { h: '#checks', l: c.navChecks },
               { h: '#how', l: c.navHow },
@@ -521,7 +583,6 @@ function LeakLpInner({
           </nav>
         ) : null}
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          {/* No language switch: each locale has its own subdomain (ai-audit-{en,ru,he}). */}
           {waHref ? (
             <a
               href={waHref}

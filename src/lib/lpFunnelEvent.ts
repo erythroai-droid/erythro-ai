@@ -11,6 +11,7 @@ export const LP_FUNNEL_EVENTS = [
   'whatsapp_click',
   'lp_cta_click',
   'promo_video',
+  'lang_switch',
   'audit_submit',
   // action: shown | accepted | declined (CookieConsent)
   'cookie_banner',
