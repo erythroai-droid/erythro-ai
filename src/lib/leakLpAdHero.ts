@@ -11,9 +11,9 @@ export type LeakLpAdHero = {
 }
 
 const KICKER: Record<AuditLpLocale, string> = {
-  en: 'Free audit · Speed & forms',
-  ru: 'Бесплатный аудит · Скорость и формы',
-  he: 'אודיט חינמי · מהירות וטפסים',
+  en: 'Free audit · Speed, forms & GEO',
+  ru: 'Бесплатный аудит · Скорость, формы и GEO',
+  he: 'אודיט חינמי · מהירות, טפסים ו-GEO',
 }
 
 const FORM_SUB: Record<AuditLpLocale, string> = {
