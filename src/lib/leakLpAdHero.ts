@@ -36,7 +36,8 @@ const SAFE: Record<AuditLpLocale, LeakLpAdHero> = {
   ru: {
     kicker: KICKER.ru,
     l1: 'Реклама работает.',
-    l2: 'А сайт теряет заявки.',
+    // One line at 60px in the 596px text column (1280+); "А сайт теряет заявки." was 2px too wide and broke after "А сайт".
+    l2: 'Сайт теряет заявки.',
     sub: 'Узнайте за 5 минут, где платные клики теряются до формы. Проверяем скорость на мобильных и формы заявок, затем ранжируем исправления по эффекту.',
     formHeading: 'Где теряются клики',
     formSub: FORM_SUB.ru,
@@ -62,7 +63,8 @@ const WALLET: Record<AuditLpLocale, LeakLpAdHero> = {
   },
   ru: {
     kicker: KICKER.ru,
-    l1: 'Платных кликов больше.',
+    // "Платных кликов больше." did not fit the line and left "больше." alone.
+    l1: 'Клики растут.',
     l2: 'А заявок меньше?',
     sub: 'Найдите, где лендинг теряет заявки. Проверяем скорость на мобильных и формы заявок, затем ранжируем исправления по эффекту — за 5 минут.',
     formHeading: 'Найдите, где теряются заявки',
