@@ -283,7 +283,7 @@ function LeakLangSwitch({ locale }: { locale: AuditLpLocale }) {
     <nav aria-label={LANG_SWITCH_LABEL[locale]} data-lang-switch="" dir="ltr" className="flex shrink-0 items-center gap-0.5 rounded-[6px] border border-[var(--lk-line)] bg-white/60 p-0.5">
       {AUDIT_LP_LOCALES.map((l) =>
         l === locale ? (
-          <span key={l} aria-current="page" lang={l} title={LANG_NAME[l]} className={`${seg} bg-[var(--lk-stone-100)] text-[var(--lk-ink)]`}>
+          <span key={l} aria-current="page" lang={l} title={LANG_NAME[l]} className={`${seg} bg-[var(--lk-ink)] text-white`}>
             {l}
           </span>
         ) : (
@@ -557,17 +557,14 @@ function LeakLpInner({
         </div>
       ) : null}
       <div className="relative mx-auto flex h-[72px] max-w-none items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        <div className="flex min-w-0 shrink-0 items-center gap-2.5 sm:gap-4">
-          <a href={mainSiteUrlWithLang('/', locale)} aria-label="Erythro.ai" dir="ltr" className="flex shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/logo/Logo_digital-on-light.svg" alt="Erythro.ai" width={235} height={74} className="h-11 w-auto sm:h-14" />
-          </a>
-          <LeakLangSwitch locale={locale} />
-        </div>
+        <a href={mainSiteUrlWithLang('/', locale)} aria-label="Erythro.ai" dir="ltr" className="flex shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/logo/Logo_digital-on-light.svg" alt="Erythro.ai" width={235} height={74} className="h-11 w-auto sm:h-14" />
+        </a>
         {stage.name === 'form' ? (
-          // Logo + language switch take the room on the left: below 1280px the RU section links no longer fit
-          // between the header groups (they wrapped at 1024), so the section links show from 1280 only.
-          <nav aria-label="Sections" className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-6 whitespace-nowrap xl:flex 2xl:gap-8">
+          // WhatsApp + language switch take the room on the end side: below 1280px the RU section links no longer fit
+          // between the header groups, so the section links show from 1280 only, packed tight up to 1440.
+          <nav aria-label="Sections" className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap xl:flex min-[1440px]:gap-6 2xl:gap-8">
             {[
               { h: '#checks', l: c.navChecks },
               { h: '#how', l: c.navHow },
@@ -596,6 +593,8 @@ function LeakLpInner({
               <span className="truncate">{t(c.headerWaCta)}</span>
             </a>
           ) : null}
+          {/* Last in the header (end side); on phones WhatsApp is the floating button, so the switch stands alone. */}
+          <LeakLangSwitch locale={locale} />
         </div>
       </div>
     </header>
