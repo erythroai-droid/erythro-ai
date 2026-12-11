@@ -686,7 +686,9 @@ function LeakLpInner({
         {/* ================= HERO + PRODUCT WINDOW ================= */}
         {/* Hero stays put while the next block slides over it (as on the main site). Sticks once its bottom reaches the viewport bottom, so a hero taller than the screen is fully seen first. */}
         <section data-stack="" className="lk-stack overflow-clip">
-          <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-start gap-10 px-4 pb-12 pt-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:gap-14 lg:pb-10 lg:pt-16 max-sm:pt-9">
+          {/* Form step on desktop: the text column is centred on the (taller) form card, so short copy does not hug the top.
+              Other steps keep the top alignment: the result column is far taller than the text. */}
+          <div className={`mx-auto grid max-w-[1200px] grid-cols-1 items-start gap-10 px-4 pb-12 pt-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:gap-14 lg:pb-10 lg:pt-16 max-sm:pt-9 ${stage.name === 'form' ? 'lg:items-center' : ''}`}>
             <div className="lk-hero-copy flex flex-col items-start gap-6 text-start">
               <span className="lk-rise lk-badge-dark" style={{ animationDelay: '0ms' }}>
                 <span className="size-1.5 rounded-full bg-[var(--lk-red)]" />
