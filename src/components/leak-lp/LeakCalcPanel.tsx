@@ -235,7 +235,7 @@ export default function LeakCalcPanel({
 
           <div className="flex flex-col items-center gap-3 pt-1">
             <div id={SUBMIT_SLOT_ID} className="flex h-12 w-full justify-center [&_button]:!h-12 [&_button]:!w-full" />
-            <div id={LEGAL_SLOT_ID} className={formStep === 1 ? 'w-full text-center' : 'hidden'} />
+            <div id={LEGAL_SLOT_ID} className={formStep === 1 ? 'w-full text-start' : 'hidden'} />
 
             {formStep === 1 ? (
               <a
