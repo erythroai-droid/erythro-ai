@@ -300,6 +300,118 @@
   animation: lk-rise-lcp 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
+/* Hero: the audit in numbers, number above its label. Phones: 2x2 cells split by hairlines; wider hero column: four in a row. */
+.lk-hero-stats {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 540px;
+}
+.lk-hero-stats ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-block: 1px solid var(--lk-line-2);
+  padding: 14px 0;
+  list-style: none;
+}
+.lk-hero-stats li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.lk-hero-stats li + li {
+  border-inline-start: 1px solid var(--lk-line-2);
+  padding-inline-start: 16px;
+}
+.lk-hero-stat-v {
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--lk-ink);
+}
+.lk-hero-stat-l {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lk-muted);
+}
+/* Narrow desktop column (~1024px). */
+@container (max-width: 519.98px) {
+  .lk-hero-stats li + li {
+    padding-inline-start: 10px;
+  }
+  .lk-hero-stat-v {
+    font-size: 26px;
+  }
+  .lk-hero-stat-l {
+    font-size: 11px;
+  }
+}
+@container (max-width: 399.98px) {
+  .lk-hero-stats ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+  }
+  .lk-hero-stats li {
+    padding-block: 16px;
+  }
+  .lk-hero-stats li:nth-child(odd) {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+  }
+  .lk-hero-stats li:nth-child(even) {
+    padding-inline-start: 20px;
+  }
+  .lk-hero-stats li:nth-child(n + 3) {
+    border-top: 1px solid var(--lk-line-2);
+  }
+  .lk-hero-stat-v {
+    font-size: 30px;
+  }
+  .lk-hero-stat-l {
+    font-size: 13px;
+  }
+}
+/* Counting number: the real digits stay in the markup (transparent, they hold the width); the counter is drawn over them. */
+@property --lk-n {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes lk-count {
+  from {
+    --lk-n: 0;
+  }
+}
+.lk-count {
+  position: relative;
+  display: inline-block;
+  color: transparent;
+}
+.lk-count::before {
+  --lk-n: var(--lk-to);
+  position: absolute;
+  inset-inline-end: 0;
+  color: var(--lk-ink);
+  counter-reset: lk-n var(--lk-n);
+  content: counter(lk-n);
+  animation: lk-count 1.4s cubic-bezier(0.16, 1, 0.3, 1) calc(0.4s + var(--lk-i, 0) * 0.15s) backwards;
+}
+/* Empty alt text: screen readers read the real digits only. */
+@supports (content: counter(lk-n) / '') {
+  .lk-count::before {
+    content: counter(lk-n) / '';
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-count::before {
+    animation: none;
+  }
+}
+
 /* Rotating engine name. */
 @keyframes lk-swap {
   0% {
@@ -359,6 +471,42 @@
 }
 .lk-bar-grow[data-in] {
   transform: scaleY(1);
+}
+
+/* "How it works" report card: dark gradient, one step lighter than the section; scale bars fill once the card is in view. */
+.lk-how-report {
+  background-color: #262626;
+  background-image:
+    radial-gradient(60% 120% at 0% 0%, rgba(255, 233, 199, 0.14), transparent 65%),
+    radial-gradient(50% 110% at 100% 100%, rgba(229, 36, 33, 0.16), transparent 70%),
+    linear-gradient(120deg, #333 0%, #202020 100%);
+}
+.lk-how-bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.lk-how-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--lk-gold);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.lk-root[dir='rtl'] .lk-how-bar > span {
+  transform-origin: right;
+}
+.lk-how-report[data-in] .lk-how-bar > span {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-how-bar > span {
+    transform: none;
+    transition: none;
+  }
 }
 
 /* Panel swap in the product window. */
@@ -863,6 +1011,27 @@
     min-height: calc(100svh - var(--lk-head, 72px));
   }
 }
+/* Desktop: "How it works" (steps + report card) is kept as tall as the other sections. */
+@media (min-width: 1024px) {
+  #how.lk-stack > * {
+    gap: 16px;
+  }
+  #how.lk-stack ol > li > div {
+    padding-block: 20px;
+  }
+  .lk-how-report {
+    padding-block: 18px;
+  }
+  .lk-how-report > :first-child {
+    padding-bottom: 12px;
+  }
+  .lk-how-report > :last-child {
+    padding-top: 14px;
+  }
+  .lk-how-report ul {
+    gap: 4px;
+  }
+}
 /* Laptops (window up to 920px high): tighter sections, otherwise their content fills the screen and hides the next block. */
 @media (min-width: 1024px) and (max-height: 920px) {
   .lk-stack {
@@ -878,6 +1047,13 @@
   .lk-stack:first-of-type:not(:only-of-type) > * {
     padding-top: 24px;
     padding-bottom: 12px;
+  }
+  /* With the numbers the text column must not outgrow the form card next to it. */
+  .lk-stack:not(:only-of-type) .lk-hero-copy {
+    gap: 16px;
+  }
+  .lk-hero-stats ul {
+    padding-block: 10px;
   }
   #faq.lk-stack > * {
     gap: 20px;

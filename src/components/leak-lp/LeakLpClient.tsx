@@ -11,6 +11,7 @@ import { displayDomain } from '@/lib/displayDomain'
 import LeakCalcPanel from '@/components/leak-lp/LeakCalcPanel'
 import LeakPromoSlider from '@/components/leak-lp/LeakPromoSlider'
 import LeakFinalCta, { LeakFixVisual, leakFixTitle } from '@/components/leak-lp/LeakFinalCta'
+import LeakHowReport from '@/components/leak-lp/LeakHowReport'
 import LeakToolsGraph from '@/components/leak-lp/LeakToolsGraph'
 import { useLeakCalcFlow } from '@/components/leak-lp/useLeakCalcFlow'
 import { Reveal, usePrefersReducedMotion } from '@/components/leak-lp/motion'
@@ -92,6 +93,39 @@ function EngineSwap() {
         <Letters word={ENGINES[i]} />
       </span>
     </span>
+  )
+}
+
+/**
+ * The audit in numbers, under the hero paragraph, counting up on load.
+ * The count is CSS only (.lk-count): the real digits are in the markup and keep the width, so nothing jumps.
+ */
+function HeroStats({ locale }: { locale: string }) {
+  return (
+    <div className="lk-hero-stats lk-rise" style={{ animationDelay: '240ms' }}>
+      <ul>
+        {c.stats.map((s, i) => {
+          // "60+" → "" 60 "+"; "~5" → "~" 5 "".
+          const [, before = '', digits = s.v, after = ''] = s.v.match(/^(\D*)(\d+)(.*)$/) ?? []
+          return (
+            <li key={s.v}>
+              <span className="lk-hero-stat-v" dir="ltr">
+                {before}
+                {Number(digits) > 0 ? (
+                  <span className="lk-count" style={{ ['--lk-to' as string]: digits, ['--lk-i' as string]: i }}>
+                    {digits}
+                  </span>
+                ) : (
+                  digits
+                )}
+                {after}
+              </span>
+              <span className="lk-hero-stat-l">{tCalc(s.l, locale)}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
 
@@ -593,7 +627,7 @@ function LeakLpInner({
         {/* Hero stays put while the next block slides over it (as on the main site). Sticks once its bottom reaches the viewport bottom, so a hero taller than the screen is fully seen first. */}
         <section data-stack="" className="lk-stack overflow-clip">
           <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-start gap-10 px-4 pb-12 pt-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:gap-14 lg:pb-10 lg:pt-16 max-sm:pt-9">
-            <div className="flex flex-col items-start gap-6 text-start">
+            <div className="lk-hero-copy flex flex-col items-start gap-6 text-start">
               <span className="lk-rise lk-badge-dark" style={{ animationDelay: '0ms' }}>
                 <span className="size-1.5 rounded-full bg-[var(--lk-red)]" />
                 {hero ? hero.kicker : t(c.heroKicker)}
@@ -626,6 +660,7 @@ function LeakLpInner({
                       </>
                     )}
                   </p>
+                  <HeroStats locale={locale} />
                   <p className="lk-rise m-0 text-[13px] leading-[1.5] text-[var(--lk-faint)]" style={{ animationDelay: '320ms' }}>
                     {t(c.heroProof)}
                   </p>
@@ -702,7 +737,7 @@ function LeakLpInner({
 
             {/* ================= HOW (DARK) ================= */}
             <section id="how" data-stack="" className="lk-stack lk-grad-dark text-white">
-              <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-4 pb-12 pt-14 sm:px-6 lg:gap-10 lg:pb-10 lg:pt-16">
+              <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-4 pb-12 pt-14 sm:px-6 lg:gap-6 lg:pb-10 lg:pt-16">
                 <Reveal>
                   <div className="flex flex-col items-start gap-3 text-start">
                     <span className="lk-label !text-white/60">{t(c.howKicker)}</span>
@@ -745,14 +780,7 @@ function LeakLpInner({
                     )
                   })}
                 </ol>
-                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-white/10 bg-white/10 lg:grid-cols-4">
-                  {c.stats.map((s) => (
-                    <div key={s.v} className="flex flex-col items-center gap-1 bg-[var(--lk-dark)] px-5 py-8 text-center sm:py-10">
-                      <span className="text-[36px] font-medium leading-none tracking-[-0.03em]" dir="ltr">{s.v}</span>
-                      <span className="text-sm leading-[1.5] text-white/60">{t(s.l)}</span>
-                    </div>
-                  ))}
-                </div>
+                <LeakHowReport locale={locale} sampleHref={sampleHref} />
               </div>
             </section>
 
