@@ -226,6 +226,22 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-200 — Audit missed a WhatsApp button on a `wa.link` short link: «no messenger, no lead channels»
+
+**Status:** Fixed 2026-12-13 in branch `fix/audit-wa-link` (worktree `C:/dev/erythro-ai-wa-link`), not committed, worker not redeployed.
+**Tags:** `audit`, `lead-capture`, `whatsapp`, `report`
+**Seen:** 2026-12-12 — report 286, Free EN, craft-and-cast.com (Wix). The homepage button «שלחו לנו הודעה בוואטסאפ» links to `https://wa.link/org66q`; the page also has `tel:` and `mailto:` links.
+
+**Symptom:** top-3 №02 «No chat widget or direct WhatsApp/Telegram links» (Critical), «Lead channels: No lead channels found», «Instant contact channel: none», verdict «there is no form, messenger or chat»; on the `ai-audit-*` result screen «Inquiry form» is the biggest drop-off (−10% of 18%).
+
+**Cause:** messenger markers knew only `wa.me` / `api.whatsapp.com` (`AuditCollector.java`: homepage `lead_capture`, funnel page snapshot, technology list, technologies from messenger links) and `/wa\.me|whatsapp\.com/` in `render-v2-reports.mjs` `leadPathFromData`. `tel:` / `mailto:` were not collected at all.
+
+**Fix:** markers `wa.me`, `wa.link/`, `whatsapp.com`, `whatsapp://` (case-insensitive) in both collector snippets, the tech list and the renderer; CTA regex also knows `wa.link` and Hebrew «וואטסאפ». New fields `hasPhoneLink` / `hasEmailLink` (page snapshot, `lead_capture`, aggregated lead) → «Phone» / «E-mail» pills in «Lead path» and a factual verdict «no form, messenger or chat — visitors can only reach you by phone or e-mail» (still Critical). Phone and e-mail do not count as an instant channel and do not change the scale score.
+
+**Prevent:** before a report says «there is no X», check the live page for every common form of X (short links, app schemes, localized button text). Messenger-link detection lives in four places in `AuditCollector.java` and one in `render-v2-reports.mjs` — change them together.
+
+---
+
 ## PIT-199 — Cloudflare Access on `/admin*` throws editors out of Payload
 
 **Status:** Fixed 2026-12-10 — PR #534 on prod, Access app deleted in the dashboard, `/admin` → 404.
@@ -3226,3 +3242,4 @@ The full Pro run (10 funnel URLs, 3 locales, PSI, Gemini) then completes locally
 - [ ] Lexical `<RichText>` with Media uploads: use `richTextConverters` so video is `<video>`, not a filename link (PIT-167)
 - [ ] New Payload collection: also add `payload_locked_documents_rels.<slug>_id` FK or create/update fails after insert (PIT-169)
 - [ ] Public demos/samples: static data in code or `public/`, never a live CMS row (`?sample=1`, PIT-192)
+- [ ] Messenger links: `wa.link/`, `whatsapp://`, `whatsapp.com` count as WhatsApp in all collector snippets and `leadPathFromData`; `tel:` / `mailto:` are lead channels, not instant ones (PIT-200)
