@@ -275,11 +275,16 @@ public class AuditCollector {
             const chatGlobalHit = chatGlobals.find(name => typeof window[name] !== 'undefined') || null;
             const hasChatWidget = !!(chatSelectorHit || chatGlobalHit);
 
-            const messengerMarkers = ['wa.me', 'api.whatsapp.com', 't.me', 'tg://', 'viber:', 'm.me'];
-            const messengerLinks = Array.from(document.querySelectorAll('a[href]'))
-                .map(a => a.getAttribute('href'))
-                .filter(href => href && messengerMarkers.some(marker => href.includes(marker)))
+            // wa.link/… is a common WhatsApp short link (craft-and-cast.com, report 286); whatsapp:// opens the app
+            const messengerMarkers = ['wa.me', 'wa.link/', 'whatsapp.com', 'whatsapp://', 't.me', 'tg://', 'viber:', 'm.me'];
+            const allHrefs = Array.from(document.querySelectorAll('a[href]'))
+                .map(a => (a.getAttribute('href') || '').trim());
+            const messengerLinks = allHrefs
+                .filter(href => href && messengerMarkers.some(marker => href.toLowerCase().includes(marker)))
                 .slice(0, 5);
+            // Phone and e-mail links are lead channels too, though not instant messengers
+            const hasPhoneLink = allHrefs.some(href => href.toLowerCase().startsWith('tel:'));
+            const hasEmailLink = allHrefs.some(href => href.toLowerCase().startsWith('mailto:'));
 
             const htmlDir = document.documentElement.getAttribute('dir');
             const bodyDir = document.body ? document.body.getAttribute('dir') : null;
@@ -360,6 +365,8 @@ public class AuditCollector {
                     hasChatWidget: hasChatWidget,
                     chatWidgetSignature: chatGlobalHit || chatSelectorHit,
                     messengerLinks: messengerLinks,
+                    hasPhoneLink: hasPhoneLink,
+                    hasEmailLink: hasEmailLink,
                     hasInstantContactChannel: hasChatWidget || messengerLinks.length > 0
                 },
                 rtl_audit: {
@@ -608,8 +615,8 @@ public class AuditCollector {
                     || has('cf-turnstile') || win('turnstile')],
                 ['Google reCAPTCHA', () => has('recaptcha') || win('grecaptcha')],
                 ['hCaptcha', () => has('hcaptcha') || win('hcaptcha')],
-                ['WhatsApp', () => links.includes('wa.me') || links.includes('api.whatsapp.com')
-                    || links.includes('whatsapp.com')],
+                ['WhatsApp', () => links.includes('wa.me') || links.includes('wa.link/')
+                    || links.includes('whatsapp.com') || links.includes('whatsapp://')],
                 ['Telegram', () => links.includes('t.me/') || links.includes('tg://')
                     || links.includes('telegram.me')],
                 ['Viber', () => links.includes('viber:') || links.includes('viber.com')],
@@ -752,7 +759,7 @@ public class AuditCollector {
                 || leadForms.some(form => form.querySelector('input[name*="captcha" i], img[src*="captcha" i]')));
             const text = (document.body ? document.body.innerText : '') || '';
             const words = text.split(/\\s+/).filter(Boolean).length;
-            const ctaRe = /(contact|связ|контакт|обсуд|начать|צור|קשר|whatsapp|wa\\.me|telegram|заявк|order|book|הזמנ|оставьте|let'?s talk|get started|start now|discuss)/i;
+            const ctaRe = /(contact|связ|контакт|обсуд|начать|צור|קשר|whatsapp|wa\\.me|wa\\.link|וואטסאפ|ווטסאפ|telegram|заявк|order|book|הזמנ|оставьте|let'?s talk|get started|start now|discuss)/i;
             const hasCta = Array.from(document.querySelectorAll('a, button')).some(el => ctaRe.test(
                 [el.innerText, el.getAttribute('aria-label'), el.getAttribute('href')].filter(Boolean).join(' ')
             ));
@@ -764,11 +771,15 @@ public class AuditCollector {
             const chatGlobals = ['Tawk_API', '$crisp', 'Intercom', 'zE', 'jivo_api', 'LiveChatWidget', 'Chatra'];
             const hasChatWidget = !!(chatSelectors.find(sel => document.querySelector(sel))
                 || chatGlobals.find(name => typeof window[name] !== 'undefined'));
-            const messengerMarkers = ['wa.me', 'api.whatsapp.com', 't.me', 'tg://', 'viber:', 'm.me'];
-            const messengerLinks = Array.from(document.querySelectorAll('a[href]'))
-                .map(a => a.getAttribute('href'))
-                .filter(href => href && messengerMarkers.some(marker => href.includes(marker)))
+            // Same markers as the homepage lead_capture: wa.link/… short links included (report 286)
+            const messengerMarkers = ['wa.me', 'wa.link/', 'whatsapp.com', 'whatsapp://', 't.me', 'tg://', 'viber:', 'm.me'];
+            const allHrefs = Array.from(document.querySelectorAll('a[href]'))
+                .map(a => (a.getAttribute('href') || '').trim());
+            const messengerLinks = allHrefs
+                .filter(href => href && messengerMarkers.some(marker => href.toLowerCase().includes(marker)))
                 .slice(0, 5);
+            const hasPhoneLink = allHrefs.some(href => href.toLowerCase().startsWith('tel:'));
+            const hasEmailLink = allHrefs.some(href => href.toLowerCase().startsWith('mailto:'));
             const soft404 = /404|not found|page not found|הדף לא נמצא|страница не найдена/i.test(title + ' ' + text.slice(0, 800));
             return {
                 title: title.slice(0, 160),
@@ -782,6 +793,8 @@ public class AuditCollector {
                 hasCta: hasCta,
                 hasChatWidget: hasChatWidget,
                 messengerLinks: messengerLinks,
+                hasPhoneLink: hasPhoneLink,
+                hasEmailLink: hasEmailLink,
                 hasInstantContactChannel: hasChatWidget || messengerLinks.length > 0,
                 soft404: soft404,
                 htmlLang: document.documentElement.getAttribute('lang'),
@@ -3919,7 +3932,9 @@ public class AuditCollector {
                 if (lead.get("messengerLinks") instanceof List<?> links) {
                     for (Object linkObj : links) {
                         String href = String.valueOf(linkObj).toLowerCase(Locale.ROOT);
-                        if (href.contains("wa.me") || href.contains("whatsapp")) out.add("WhatsApp");
+                        if (href.contains("wa.me") || href.contains("wa.link/") || href.contains("whatsapp")) {
+                            out.add("WhatsApp");
+                        }
                         if (href.contains("t.me") || href.contains("tg://") || href.contains("telegram")) {
                             out.add("Telegram");
                         }
@@ -4927,6 +4942,7 @@ Map<String, Object> securityHeaders = new LinkedHashMap<>();
         long maxForms = 0, maxEntryForms = 0;
         boolean hasEmail = false, hasPhone = false, hasName = false, hasSubmit = false;
         boolean isProtected = false, hasChat = false, hasInstant = false, openedFromTrigger = false;
+        boolean hasPhoneLink = false, hasEmailLink = false;
         Set<String> providers = new LinkedHashSet<>();
         Set<String> messengers = new LinkedHashSet<>();
         String chatSignature = null;
@@ -4965,6 +4981,8 @@ Map<String, Object> securityHeaders = new LinkedHashMap<>();
                 }
             }
             hasInstant |= Boolean.TRUE.equals(lead.get("hasInstantContactChannel"));
+            hasPhoneLink |= Boolean.TRUE.equals(lead.get("hasPhoneLink"));
+            hasEmailLink |= Boolean.TRUE.equals(lead.get("hasEmailLink"));
             openedFromTrigger |= Boolean.TRUE.equals(lead.get("openedFromTrigger"));
             for (Object link : (List<Object>) lead.getOrDefault("messengerLinks", List.of())) {
                 messengers.add(String.valueOf(link));
@@ -4986,6 +5004,8 @@ Map<String, Object> securityHeaders = new LinkedHashMap<>();
         aggregated.put("chatWidgetSignature", chatSignature);
         aggregated.put("hasInstantContactChannel", hasInstant);
         aggregated.put("messengerLinks", new ArrayList<>(messengers));
+        aggregated.put("hasPhoneLink", hasPhoneLink);
+        aggregated.put("hasEmailLink", hasEmailLink);
         return aggregated;
     }
 
