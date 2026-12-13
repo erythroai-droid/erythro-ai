@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { useDocumentInfo, useFormFields } from '@payloadcms/ui'
-import { resolveClientReportHref } from '@/lib/auditReport'
+import { resolveAdminReportLinks } from '@/lib/auditReport'
 import { submissionSourceDef } from '@/lib/contactSubmissionSources'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
 import { whatsAppHref } from '@/lib/phoneE164'
@@ -108,20 +108,17 @@ export const SubmissionDetail: React.FC = () => {
         }).format(new Date(createdRaw))
       : null
 
-  const statusPage =
+  const reportLinks =
     id && source === 'audit'
-      ? resolveClientReportHref(id, typeof reportAccessToken === 'string' ? reportAccessToken : null, null)
-      : null
-  const reportHref =
-    id && source === 'audit'
-      ? resolveClientReportHref(
+      ? resolveAdminReportLinks(
           id,
           typeof reportAccessToken === 'string' ? reportAccessToken : null,
           typeof reportUrl === 'string' ? reportUrl : null,
         )
-      : typeof reportUrl === 'string' && reportUrl.trim()
-        ? reportUrl.trim()
-        : null
+      : {
+          client: typeof reportUrl === 'string' && reportUrl.trim() ? reportUrl.trim() : null,
+          technical: null,
+        }
   const websiteHref = typeof website === 'string' && website.trim() ? website.trim() : null
   const emailHref = typeof email === 'string' && email.trim() ? `mailto:${email.trim()}` : null
   const phoneHref = typeof phone === 'string' && phone.trim() ? `tel:${phone.trim()}` : null
@@ -166,24 +163,26 @@ export const SubmissionDetail: React.FC = () => {
           </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {statusPage ? (
+          {reportLinks.client ? (
             <a
               className="btn btn--size-small btn--style-secondary"
-              href={statusPage}
+              href={reportLinks.client}
               target="_blank"
               rel="noreferrer"
+              title="The page the client was sent: result screen with the loss % and what to fix"
             >
-              Status page
+              Client view
             </a>
           ) : null}
-          {reportHref ? (
+          {reportLinks.technical ? (
             <a
               className="btn btn--size-small btn--style-secondary"
-              href={reportHref}
+              href={reportLinks.technical}
               target="_blank"
               rel="noreferrer"
+              title="Standalone HTML report with every check"
             >
-              Open report
+              Technical report
             </a>
           ) : null}
         </div>

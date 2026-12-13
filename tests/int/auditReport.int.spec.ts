@@ -127,3 +127,24 @@ describe('nextAuditPollDelayMs', () => {
     expect(nextAuditPollDelayMs(429, null)).toBe(Math.min(AUDIT_REPORT_POLL_MS * 2, 30_000))
   })
 })
+
+describe('resolveAdminReportLinks', () => {
+  it('opens the landing result screen as the client view for ai-audit leads', () => {
+    const lp = 'https://ai-audit-en.erythro.ai/?report=290&k=tok'
+    expect(resolveAdminReportLinks(290, 'tok', lp)).toEqual({
+      client: lp,
+      technical: '/api/audit/report/290/html?k=tok',
+    })
+  })
+
+  it('uses the status page as the client view for hub orders', () => {
+    expect(resolveAdminReportLinks(12, 'a b', '/audit/report/12')).toEqual({
+      client: '/audit/report/12?k=a%20b',
+      technical: '/api/audit/report/12/html?k=a%20b',
+    })
+  })
+
+  it('has no technical link without an access token', () => {
+    expect(resolveAdminReportLinks(5, null, null)).toEqual({ client: null, technical: null })
+  })
+})
