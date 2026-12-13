@@ -3,7 +3,7 @@ import {
   ANALYTICS_GA_ID,
   ANALYTICS_META_PIXEL_ID,
 } from '@/lib/analyticsEager'
-import { CONSENT_ACCEPTED, CONSENT_COOKIE } from '@/lib/privacyConsent'
+import { CONSENT_ACCEPTED, CONSENT_COOKIE, NO_BANNER_LP_HOST_RE } from '@/lib/privacyConsent'
 
 const AW_ID = ANALYTICS_AW_ID
 const GA_ID = ANALYTICS_GA_ID
@@ -14,6 +14,8 @@ const PIXEL_ID = ANALYTICS_META_PIXEL_ID
  * here — Consent Mode «denied» still sends cookieless pings with the page URL (PIT-197). AnalyticsLoader calls
  * `__erythroLoadAnalyticsScripts` after Accept (or on load, if accepted earlier).
  * `event` commands without Accept are dropped, so nothing done before the choice is sent later.
+ * Exception: AI-audit landings (`ai-audit-*`) have no banner — consent defaults to granted and events pass
+ * (PIT-202); scripts still load from AnalyticsLoader after hydration, not from this head script.
  */
 export const BOOTSTRAP_JS = `
 (function(){
@@ -25,19 +27,22 @@ var host = (window.location && window.location.hostname || '').toLowerCase();
 var q = window.location && window.location.search || '';
 var prod = host === 'erythro.ai' || host.slice(-11) === '.erythro.ai';
 window.__ERYTHRO_ANALYTICS_DISABLED__ = !prod;
+// AI-audit landings: no cookie banner, tags run from the first page view (PIT-202).
+var noBanner = ${NO_BANNER_LP_HOST_RE}.test(host);
 function accepted(){
-  return ('; ' + document.cookie + ';').indexOf('; ${CONSENT_COOKIE}=${CONSENT_ACCEPTED};') !== -1;
+  return noBanner || ('; ' + document.cookie + ';').indexOf('; ${CONSENT_COOKIE}=${CONSENT_ACCEPTED};') !== -1;
 }
 function gtag(){
   if (!prod || (arguments[0] === 'event' && !accepted())) return;
   dataLayer.push(arguments);
 }
 window.gtag = gtag;
+var consentDefault = noBanner ? 'granted' : 'denied';
 gtag('consent', 'default', {
-  ad_storage: 'denied',
-  ad_user_data: 'denied',
-  ad_personalization: 'denied',
-  analytics_storage: 'denied',
+  ad_storage: consentDefault,
+  ad_user_data: consentDefault,
+  ad_personalization: consentDefault,
+  analytics_storage: consentDefault,
   functionality_storage: 'granted',
   security_storage: 'granted'
 });

@@ -10,9 +10,9 @@ type FakeWindow = {
 }
 
 /** Runs the inline head script against a fake production window. Returns it and the injected script URLs. */
-function boot(search = '?utm_source=linkedin&gclid=x') {
+function boot(search = '?utm_source=linkedin&gclid=x', hostname = 'erythro.ai') {
   const srcs: string[] = []
-  const win: FakeWindow = { location: { hostname: 'ai-audit-en.erythro.ai', search } }
+  const win: FakeWindow = { location: { hostname, search } }
   const doc = {
     cookie: '',
     createElement: () => ({ src: '' }),
@@ -30,7 +30,7 @@ describe('AnalyticsBootstrap: nothing goes to Google / Meta before Accept (PIT-1
     page = boot()
   })
 
-  it('loads no scripts on a paid landing visit', () => {
+  it('loads no scripts on a paid visit', () => {
     expect(page.srcs).toEqual([])
     expect(page.win.fbq).toBeUndefined()
   })
@@ -55,5 +55,27 @@ describe('AnalyticsBootstrap: nothing goes to Google / Meta before Accept (PIT-1
     ])
     // A queued revoke would lock the Pixel for good.
     expect(page.win.fbq?.queue.map((a) => [...a])).toEqual([['init', '2395401914532727']])
+  })
+})
+
+describe('AnalyticsBootstrap: AI-audit landing has no cookie banner (PIT-202)', () => {
+  it('grants consent by default and keeps events with no choice and after an old Decline', () => {
+    const lp = boot('?fbclid=x', 'ai-audit-en.erythro.ai')
+    const consent = (lp.win.dataLayer || []).map((a) => [...a]).find((a) => a[0] === 'consent')
+    expect(consent?.[2]).toMatchObject({ ad_storage: 'granted', analytics_storage: 'granted' })
+    lp.win.gtag?.('event', 'no_choice')
+    lp.doc.cookie = 'cookie_consent=declined'
+    lp.win.gtag?.('event', 'old_decline')
+    expect(events(lp.win)).toEqual([['event', 'no_choice'], ['event', 'old_decline']])
+    // Scripts still come from AnalyticsLoader, not from the head script.
+    expect(lp.srcs).toEqual([])
+  })
+
+  it('keeps the banner rules on erythro.ai and other subdomains', () => {
+    for (const host of ['erythro.ai', 'audit-pro-en.erythro.ai', 'ai-audit-de.erythro.ai']) {
+      const page = boot('', host)
+      page.win.gtag?.('event', 'x')
+      expect(events(page.win)).toEqual([])
+    }
   })
 })

@@ -32,9 +32,9 @@ import {
 } from '@/lib/turnstile'
 import { requestHost } from '@/lib/vercelHost'
 import {
+  cookieBannerChoice,
   isMetaCapiConfigured,
   metaLeadEventFromRequest,
-  requestHasAcceptedConsent,
   sendMetaLeadEvent,
 } from '@/lib/metaCapi'
 import { metaLeadContentName } from '@/lib/metaLead'
@@ -200,9 +200,11 @@ export async function POST(request: NextRequest) {
 
     if (!isMetaCapiConfigured()) {
       console.warn('[api/contact] Meta CAPI Lead skipped: META_CAPI_ACCESS_TOKEN not set id=', created.id)
-    } else if (!requestHasAcceptedConsent(request)) {
-      console.info('[api/contact] Meta CAPI Lead skipped: cookies not accepted id=', created.id)
     } else {
+      // Sent whatever the cookie banner choice (owner decision 2026-12-14, PIT-202): Meta ads optimise
+      // on Lead, and most ad visitors never press Accept. The browser Pixel `Lead` still waits for
+      // Accept; the shared event_id (submission id) deduplicates the two when both arrive.
+      const consent = cookieBannerChoice(request)
       const metaLead = metaLeadEventFromRequest(request, {
         eventId: String(created.id),
         contentName: metaLeadContentName({ source, planSlug, leadChannel }),
@@ -231,6 +233,8 @@ export async function POST(request: NextRequest) {
           Boolean(metaLead.fbp),
           'fbc=',
           Boolean(metaLead.fbc),
+          'consent=',
+          consent,
         )
       })
     }

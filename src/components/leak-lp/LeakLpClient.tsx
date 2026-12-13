@@ -3,7 +3,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { useBackdropContrast } from '@/hooks/useBackdropContrast'
-import CookieConsent from '@/components/CookieConsent'
 import { SiteContentProvider } from '@/components/SiteContentProvider'
 import { CalcCopyProvider, CalcCtaVisualProvider, CalcPaletteProvider, CalcResult, type CalcPalette } from '@/components/audit/CalcReport'
 import { leakResultCopy } from '@/lib/leakResultCopy'
@@ -928,7 +927,7 @@ export default function LeakLpClient({
   page: AuditFormPageContent
   adHero?: LeakLpAdHero | null
 }) {
-  // CookieConsent reads its texts from this context; the rest is the static fallback, already in the bundle.
+  // No cookie banner on this landing (PIT-202); cookieConsent stays in the context for shared components.
   const content = useMemo<SiteContent>(() => ({ ...defaultSiteContent, cookieConsent }), [cookieConsent])
   const isHebrew = locale === 'he'
   useEffect(() => {
@@ -962,7 +961,6 @@ export default function LeakLpClient({
             </CalcCtaVisualProvider>
           </CalcPaletteProvider>
         </CalcCopyProvider>
-        <CookieConsent locale={locale} privacyHref={mainSiteUrlWithLang('/privacy', locale)} />
       </div>
     </SiteContentProvider>
   )

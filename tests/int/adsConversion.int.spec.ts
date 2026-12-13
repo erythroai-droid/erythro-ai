@@ -7,7 +7,7 @@ import {
   trackFreeAuditLead,
   trackOrderLead,
 } from '@/lib/adsConversion'
-import { setConsentValue } from '@/lib/privacyConsent'
+import { isNoBannerLpHost, setConsentValue } from '@/lib/privacyConsent'
 import { shouldSkipSplashSurface } from '@/lib/splash'
 
 describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
@@ -269,5 +269,17 @@ describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
         currency: 'ILS',
       }),
     ])
+  })
+})
+
+describe('isNoBannerLpHost (PIT-202)', () => {
+  it('is true only for the three AI-audit landing hosts', () => {
+    expect(isNoBannerLpHost('ai-audit-en.erythro.ai')).toBe(true)
+    expect(isNoBannerLpHost('AI-AUDIT-HE.erythro.ai')).toBe(true)
+    expect(isNoBannerLpHost('ai-audit-ru.erythro.ai')).toBe(true)
+    expect(isNoBannerLpHost('erythro.ai')).toBe(false)
+    expect(isNoBannerLpHost('audit-pro-en.erythro.ai')).toBe(false)
+    expect(isNoBannerLpHost('ai-audit-en.erythro.ai.evil.com')).toBe(false)
+    expect(isNoBannerLpHost('localhost')).toBe(false)
   })
 })
