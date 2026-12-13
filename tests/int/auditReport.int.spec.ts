@@ -8,6 +8,7 @@ import {
   nextAuditPollDelayMs,
   parseAuditReportId,
   parseAuditTimestampMs,
+  resolveAdminReportLinks,
   tReportFill,
 } from '@/lib/auditReport'
 
