@@ -226,6 +226,19 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-202 — Meta campaign `OUTCOME_LEADS` saw 0 leads: server CAPI waited for cookie Accept
+
+**Tags:** `meta`, `capi`, `consent`, `ads`, `attribution`
+**Seen:** 2026-12-14 — Meta campaign `120252415704760749` (`meta_leads_audit_en_hold_on_video`): 9 link clicks, 1 `landing_page_view`, 0 `Lead`, while `contact_submissions` #289 and #290 came from it (`lp-events`: `utm_campaign=meta_leads_audit_en_hold_on_video`, `audit_submit`).
+
+**Cause:** Since PIT-196 part 2 (2026-12-07) `/api/contact` sent the Meta CAPI `Lead` only with `cookie_consent=accepted`. Ad visitors rarely press Accept: #289 never touched the banner, #290 pressed Decline 6 s *after* the submission was saved (`lp-events` `cookie_banner: declined` is later than `contact_submissions.created_at`). Server and browser both stayed silent, so Meta optimised a Lead campaign blind. GA4 has no rows for the same reason (not configured before Accept) — by design.
+
+**Fix:** Owner decision 2026-12-14: the server `Lead` goes out on every form submission whatever the banner choice (`src/app/api/contact/route.ts`); the choice is only logged (`consent=` in `[api/contact] Meta CAPI Lead sent`, `cookieBannerChoice()` in `src/lib/metaCapi.ts`). **Second owner decision the same day:** no cookie banner on the AI-audit landings `ai-audit-{en,ru,he}.erythro.ai` — the banner and the policy stay on erythro.ai. `isNoBannerLpHost()` / `NO_BANNER_LP_HOST_RE` (`src/lib/privacyConsent.ts`) make `hasAcceptedConsent()` true on those hosts (an old `declined` cookie is ignored there); the head script (`AnalyticsBootstrap.tsx`) uses the same regex: Consent Mode default `granted`, events pass. GA4, Google Ads, Meta Pixel, LinkedIn and Vercel Web Analytics load on the first page view; `<CookieConsent>` removed from `LeakLpClient`. On erythro.ai and the paid LPs (`audit-pro-*`, `audit-diag-*`) the banner works as before. Privacy policy §4 (two new paragraphs: no banner on the landings; CAPI) and §5 (Google / Meta / LinkedIn / Vercel: «on erythro.ai only after Accept») — `legalPages.ts`, CMS via `scripts/patch-privacy-meta-capi.ts`. `lp-events` no longer gets `cookie_banner` rows from the landings.
+
+**Prevent:** Before tightening consent on a server-side ad event, check what the ad platform will see for a visitor with no choice, and agree it with the owner. Read the ad funnel against `lp-events` (cookieless), not GA4. When the server event and the policy text disagree, change both in one PR.
+
+---
+
 ## PIT-200 — Audit missed a WhatsApp button on a `wa.link` short link: «no messenger, no lead channels»
 
 **Status:** Fixed 2026-12-13 in branch `fix/audit-wa-link` (worktree `C:/dev/erythro-ai-wa-link`), not committed, worker not redeployed.
@@ -281,7 +294,7 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 **Cause:** `ensureAnalyticsConsentAndGaConfig()` ran on every lead and payment and always called `setConsentValue('accepted')`. It was meant for visitors who ignored the banner, but never checked for `declined`, so Google, Meta and LinkedIn were switched on after a refusal.
 
-**Fix:** `src/lib/adsConversion.ts` — the function returns `false` when the stored choice is `declined`; free audit, order, contact and purchase trackers then send nothing. **Second part (2026-12-07, owner decision):** no choice in the banner is not consent either. `ensureAnalyticsConsentAndGaConfig()` works only after Accept and never writes the cookie; with no choice yet, conversions wait in page memory and are sent only if Accept comes later on the same page. Server Meta CAPI in `/api/contact` also requires `accepted` (was: not `declined`). Lead source no longer depends on ad tags: `utm_*` + referrer host are saved on `contact_submissions` (`src/lib/leadAttribution.ts`). The banner choice is logged in `lp-events` as `cookie_banner` (`action`: shown | accepted | declined).
+**Fix:** `src/lib/adsConversion.ts` — the function returns `false` when the stored choice is `declined`; free audit, order, contact and purchase trackers then send nothing. **Second part (2026-12-07, owner decision):** no choice in the banner is not consent either. `ensureAnalyticsConsentAndGaConfig()` works only after Accept and never writes the cookie; with no choice yet, conversions wait in page memory and are sent only if Accept comes later on the same page. Server Meta CAPI in `/api/contact` also required `accepted` (was: not `declined`) — reverted 2026-12-14, now sent whatever the choice (PIT-202). Lead source no longer depends on ad tags: `utm_*` + referrer host are saved on `contact_submissions` (`src/lib/leadAttribution.ts`). The banner choice is logged in `lp-events` as `cookie_banner` (`action`: shown | accepted | declined).
 
 **Prevent:** Only `CookieConsent.tsx` may call `setConsentValue`. A form checkbox, submit or payment is never consent to ad tags. Check the browser path and the server path (CAPI) together.
 

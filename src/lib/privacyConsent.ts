@@ -22,7 +22,20 @@ export function getConsentValue(): ConsentValue | null {
   return value === CONSENT_ACCEPTED || value === CONSENT_DECLINED ? value : null
 }
 
+/**
+ * AI-audit ad landings (`ai-audit-{en,ru,he}.erythro.ai`) have no cookie banner (owner decision 2026-12-14,
+ * PIT-202): the banner and the policy live on erythro.ai, and every tag runs on the landing from the first
+ * page view. The same regex drives the head script (`AnalyticsBootstrap.tsx`).
+ */
+export const NO_BANNER_LP_HOST_RE = /^ai-audit-(en|ru|he)\.erythro\.ai$/
+
+export function isNoBannerLpHost(hostname: string | null | undefined): boolean {
+  return NO_BANNER_LP_HOST_RE.test((hostname || '').toLowerCase())
+}
+
+/** Accept in the banner — or an AI-audit landing, where tags run without one (an old Decline is ignored there). */
 export function hasAcceptedConsent(): boolean {
+  if (typeof window !== 'undefined' && isNoBannerLpHost(window.location.hostname)) return true
   return getConsentValue() === CONSENT_ACCEPTED
 }
 
