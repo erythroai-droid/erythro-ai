@@ -314,6 +314,24 @@ export function resolveClientReportHref(
   return null
 }
 
+/**
+ * The two report links the admin shows for an audit order.
+ * `client` — what the client was sent: the result screen on `ai-audit-*` (`?report=&k=`) for
+ * landing leads, the `/audit/report/[id]` status page for hub orders.
+ * `technical` — the standalone Free/Diagnostic/Pro HTML report (`/api/audit/report/[id]/html`).
+ */
+export function resolveAdminReportLinks(
+  id: number | string,
+  token: string | null | undefined,
+  reportUrl?: string | null,
+): { client: string | null; technical: string | null } {
+  const access = typeof token === 'string' ? token.trim() : ''
+  return {
+    client: resolveClientReportHref(id, access || null, reportUrl),
+    technical: access ? buildAuditReportHtmlPath(id, access) : null,
+  }
+}
+
 /** Private S3/R2 API endpoints are not openable in the browser without signed URLs. */
 export function isPublicReportUrl(url: string | null | undefined): boolean {
   if (!url || !/^https?:\/\//i.test(url)) return false

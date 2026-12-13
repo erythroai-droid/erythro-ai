@@ -2,7 +2,7 @@
 
 import React, { useCallback, useState } from 'react'
 import { useDocumentInfo, useFormFields } from '@payloadcms/ui'
-import { resolveClientReportHref } from '@/lib/auditReport'
+import { resolveAdminReportLinks } from '@/lib/auditReport'
 
 type Row = {
   id?: unknown
@@ -78,12 +78,9 @@ export const AuditActions: React.FC = () => {
 
   if (source !== 'audit') return null
 
-  const statusPage = id
-    ? resolveClientReportHref(id, reportAccessToken, null)
-    : null
-  const reportHref = id
-    ? resolveClientReportHref(id, reportAccessToken, reportUrl)
-    : null
+  const links = id
+    ? resolveAdminReportLinks(id, reportAccessToken, reportUrl)
+    : { client: null, technical: null }
   const canRequeue = Boolean(id && website?.trim())
 
   return (
@@ -129,26 +126,28 @@ export const AuditActions: React.FC = () => {
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        {statusPage ? (
+        {links.client ? (
           <a
             className="btn btn--size-small btn--style-secondary"
-            href={statusPage}
+            href={links.client}
             target="_blank"
             rel="noreferrer"
             style={btnStyle}
+            title="The page the client was sent: result screen with the loss % and what to fix"
           >
-            Open status page
+            Client view
           </a>
         ) : null}
-        {reportHref ? (
+        {links.technical ? (
           <a
             className="btn btn--size-small btn--style-secondary"
-            href={reportHref}
+            href={links.technical}
             target="_blank"
             rel="noreferrer"
             style={btnStyle}
+            title="Standalone HTML report with every check"
           >
-            Open report URL
+            Technical report
           </a>
         ) : null}
         <button
@@ -204,13 +203,11 @@ export const AuditActionsCell: React.FC<{ rowData?: Row }> = ({ rowData }) => {
   const id = rowData.id
   if (typeof id !== 'string' && typeof id !== 'number') return <span>—</span>
 
-  const statusPage = resolveClientReportHref(id, rowData.reportAccessToken, null)
-  const reportUrl =
-    resolveClientReportHref(
-      id,
-      rowData.reportAccessToken,
-      typeof rowData.reportUrl === 'string' ? rowData.reportUrl : null,
-    ) || ''
+  const links = resolveAdminReportLinks(
+    id,
+    typeof rowData.reportAccessToken === 'string' ? rowData.reportAccessToken : null,
+    typeof rowData.reportUrl === 'string' ? rowData.reportUrl : null,
+  )
   const website = typeof rowData.website === 'string' ? rowData.website.trim() : ''
 
   const onRequeue = async () => {
@@ -228,14 +225,26 @@ export const AuditActionsCell: React.FC<{ rowData?: Row }> = ({ rowData }) => {
 
   return (
     <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 4, alignItems: 'center', maxWidth: 132 }}>
-      {statusPage ? (
-        <a href={statusPage} target="_blank" rel="noreferrer" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
-          Status
+      {links.client ? (
+        <a
+          href={links.client}
+          target="_blank"
+          rel="noreferrer"
+          title="Client view: the result screen the client was sent"
+          style={{ fontSize: 11, whiteSpace: 'nowrap' }}
+        >
+          Client
         </a>
       ) : null}
-      {reportUrl ? (
-        <a href={reportUrl} target="_blank" rel="noreferrer" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
-          PDF
+      {links.technical ? (
+        <a
+          href={links.technical}
+          target="_blank"
+          rel="noreferrer"
+          title="Technical HTML report"
+          style={{ fontSize: 11, whiteSpace: 'nowrap' }}
+        >
+          HTML
         </a>
       ) : null}
       <button
