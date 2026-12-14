@@ -228,7 +228,7 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ## PIT-204 — Audit listed «Google Tag Manager» on sites with only gtag.js (no GTM container)
 
-**Status:** Fixed 2026-12-14 in branch `fix/audit-gtm-detect` (worktree `C:/dev/erythro-ai-gtm`), not committed, worker not redeployed.
+**Status:** Fixed 2026-12-14 in branch `fix/audit-gtm-detect` (worktree `C:/dev/erythro-ai-gtm`), pushed, waits for a GitHub PR; worker not redeployed.
 **Tags:** `audit`, `analytics`, `gtm`, `report`
 **Seen:** reports 239 (meser10.co.il), 240 (bigcars.co.il), 288 (baitshelmilim.co.il) — minor issue MI-004, third repeat. 288: the page loads only `googletagmanager.com/gtag/js?id=G-3XXL9E6KJ9`, no `GTM-…` anywhere, yet «Detected technologies» shows Google Tag Manager next to Google Analytics 4.
 
