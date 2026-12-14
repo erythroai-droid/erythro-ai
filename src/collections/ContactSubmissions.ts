@@ -189,6 +189,20 @@ export const ContactSubmissions: CollectionConfig = {
                 components: { Cell: '/components/admin/CompactTextCell#CompactTextCell' },
               },
             },
+            {
+              type: 'collapsible',
+              label: 'Traffic source',
+              // Sent by the form itself (src/lib/leadAttribution.ts) — no cookies, independent of the banner.
+              fields: [
+                { name: 'utmSource', type: 'text', admin: { description: 'utm_source of the link (lower case)', readOnly: true } },
+                { name: 'utmMedium', type: 'text', admin: { readOnly: true } },
+                { name: 'utmCampaign', type: 'text', admin: { readOnly: true } },
+                { name: 'utmContent', type: 'text', admin: { description: 'Ad / creative', readOnly: true } },
+                { name: 'utmTerm', type: 'text', admin: { readOnly: true } },
+                { name: 'utmId', type: 'text', admin: { description: 'LinkedIn: ad set ID', readOnly: true } },
+                { name: 'referrer', type: 'text', admin: { description: 'Website the visitor came from (host only)', readOnly: true } },
+              ],
+            },
           ],
         },
         {

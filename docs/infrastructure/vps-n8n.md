@@ -15,7 +15,7 @@
 
 | Service | URL | Notes |
 |---|---|---|
-| n8n | `https://n8n.erythro.ai` | Image pinned `2.49.7`; DNS A (DNS only) → VPS |
+| n8n | `https://n8n.erythro.ai` | Image pinned `2.50.9`; DNS A (DNS only) → VPS |
 | Audit worker | `https://agent-api.erythro.ai` | `GET /health`, `POST /api/run-audit` |
 
 Until DNS exists, hit via IP + Host header for smoke tests.
@@ -37,7 +37,7 @@ Deploy from repo: `py -3 scripts/deploy_vps_audit_stack.py` (needs `VPS_PASSWORD
 
 **Новые контейнеры:** не публиковать порты на `0.0.0.0` — см. [`vps-docker-ports.md`](./vps-docker-ports.md) (PIT-053).
 
-**Image:** `docker.n8n.io/n8nio/n8n:2.49.7` in [`infra/n8n/docker-compose.yml`](../../infra/n8n/docker-compose.yml) (live: `/root/n8n/compose.yaml`). Do **not** use `:latest` — it is not auto-pulled. Security floor from n8n advisories (2026-11-26): `2.49.7` (stable) / `2.50.2` (beta) / `1.123.102` (v1) / `3.4.1` (v3). Stay on the stable patch line.
+**Image:** `docker.n8n.io/n8nio/n8n:2.50.9` in [`infra/n8n/docker-compose.yml`](../../infra/n8n/docker-compose.yml) (live: `/root/n8n/compose.yaml`). Do **not** use `:latest` — it is not auto-pulled. Security floor from n8n advisories (2026-12-10): this instance stays on the v2 patch line at `2.50.9`. Other branches the same day: `1.123.106` (v1), `3.5.6` (stable), `3.6.1` (beta). Do not jump this instance to 3.x for the patch.
 
 See also: [`caddy-dns-audit-worker.md`](./caddy-dns-audit-worker.md), [`n8n-audit-reconcile.md`](./n8n-audit-reconcile.md).
 
@@ -74,4 +74,4 @@ docker exec n8n n8n list:workflow --active=true
 curl -fsS https://n8n.erythro.ai/healthz
 ```
 
-Volume `n8n_data` must stay. Port 5678 must stay unpublished (PIT-053). History: 2.39.6 → 2.41.4 (2026-10-01) → 2.41.7 (2026-10-07) → 2.47.6 (2026-11-13, GHSA-m7qq / q8rc / h59h / g333 / c772) → 2.49.7 (2026-11-26, GHSA-w6f8 / g45f / p3cc / rqx8). Prefer `py -3 scripts/upgrade_n8n_image.py` (backup under `/root/n8n/backups/<stamp>/`, pull, recreate, healthz + active workflows). Optional Audit reconcile stays inactive (Vercel Cron is primary).
+Volume `n8n_data` must stay. Port 5678 must stay unpublished (PIT-053). History: 2.39.6 → 2.41.4 (2026-10-01) → 2.41.7 (2026-10-07) → 2.47.6 (2026-11-13, GHSA-m7qq / q8rc / h59h / g333 / c772) → 2.49.7 (2026-11-26, GHSA-w6f8 / g45f / p3cc / rqx8) → 2.50.9 (2026-12-11, GHSA-crff / wmc2 / fjj8 / 3jgj / 892g). The 2026-12-11 upgrade changed only the image tag in `/root/n8n/compose.yaml` (backup `/root/n8n/backups/20261211T122739Z-image-2.50.9`). `scripts/upgrade_n8n_image.py` replaces that whole file with the repo compose — use it only when the repo file is the intended full compose. Optional Audit reconcile stays inactive (Vercel Cron is primary).

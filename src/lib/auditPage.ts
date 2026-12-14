@@ -538,6 +538,9 @@ export const auditPage = {
 }
 
 /** Mutable CMS / runtime shape for fetch/merge and client providers. */
+/** The audit form's slice of the audit page — all the AI-audit landing needs in the browser. */
+export type AuditFormPageContent = Pick<AuditPageContent, 'form'>
+
 export type AuditPageContent = {
   slug: string
   title: Localized

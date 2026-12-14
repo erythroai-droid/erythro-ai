@@ -14,7 +14,6 @@ import {
 import { generateMarkdownForRoute } from '@/lib/markdownNegotiation'
 import { buildLlmsTxt } from '@/lib/llmsTxt'
 import { mainSiteUrlWithLang } from '@/lib/auditLp'
-import { needsEagerAdAnalytics } from '@/lib/analyticsEager'
 import { getAllOrderSlugs, isNonSitemapOrderSlug } from '@/lib/orderPlans'
 
 const prevBaked = process.env.NEXT_PUBLIC_LOCALE_ROUTES
@@ -119,15 +118,6 @@ describe('payment return metadata helpers', () => {
     expect(absoluteLocaleUrl('ru', '/order/success')).toBe('https://erythro.ai/ru/order/success')
     expect(absoluteLocaleUrl('he', '/order/cancel')).toBe('https://erythro.ai/he/order/cancel')
     expect(absoluteLocaleUrl('en', '/order/success')).toBe('https://erythro.ai/order/success')
-  })
-})
-
-describe('eager ads analytics on conversion pages', () => {
-  it('treats /ru|he/audit and /ru|he/order/… like their EN URLs', () => {
-    for (const path of ['/ru/audit', '/he/audit', `/ru/order/${PUBLIC_SLUG}`, '/he/order/success']) {
-      expect(needsEagerAdAnalytics(path, '', 'erythro.ai'), path).toBe(true)
-    }
-    expect(needsEagerAdAnalytics('/ru/portfolio', '', 'erythro.ai')).toBe(false)
   })
 })
 

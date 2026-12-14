@@ -134,7 +134,7 @@ export const SiteSettings: GlobalConfig = {
             {
               name: 'phone',
               type: 'text',
-              admin: { description: 'Raw phone for tel: link, e.g. +972509312746' },
+              admin: { description: 'Raw phone for tel: link, e.g. +972505308305' },
             },
             { name: 'phoneDisplay', type: 'text', admin: { description: 'Formatted phone shown to users' } },
             { name: 'facebook', type: 'text', admin: { description: 'Facebook URL' } },

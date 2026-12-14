@@ -31,9 +31,9 @@ export interface LegalPage {
 }
 
 const CONTACT_LINE: LocalizedString = {
-  en: 'Contact: erythro.ai@gmail.com · +972 50 931 27 46 · Eilat, Israel',
-  ru: 'Контакты: erythro.ai@gmail.com · +972 50 931 27 46 · Эйлат, Израиль',
-  he: 'יצירת קשר: erythro.ai@gmail.com · +972 50 931 27 46 · אילת, ישראל',
+  en: 'Contact: erythro.ai@gmail.com · +972 50 530 83 05 · Eilat, Israel',
+  ru: 'Контакты: erythro.ai@gmail.com · +972 50 530 83 05 · Эйлат, Израиль',
+  he: 'יצירת קשר: erythro.ai@gmail.com · +972 50 530 83 05 · אילת, ישראל',
 }
 
 /** Legal identity line (Privacy Data controller, Terms, footer). */
@@ -62,7 +62,7 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
       ru: 'Последнее обновление',
       he: 'עודכן לאחרונה',
     },
-    updatedAt: '2026-12-06',
+    updatedAt: '2026-12-14',
     intro: {
       en: 'This Privacy Policy explains how Erythro.ai (“we”, “us”) processes personal information when you visit erythro.ai, contact us, or use our services. We process data in accordance with the Israeli Privacy Protection Law, 5741-1981 (including Amendment 13), the Privacy Protection Regulations (Data Security), 5777-2017, and other applicable rules.',
       ru: 'Настоящая Политика конфиденциальности объясняет, как Erythro.ai («мы») обрабатывает персональные данные при посещении сайта erythro.ai, обращении к нам или использовании наших услуг. Мы обрабатываем данные в соответствии с Законом Израиля о защите частной жизни 5741-1981 (включая Поправку 13), Правилами защиты частной жизни (информационная безопасность) 5777-2017 и иными применимыми нормами.',
@@ -77,15 +77,15 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
         },
         paragraphs: {
           en: [
-            'The data controller (database owner) is Erythro.ai, based in Eilat, Israel. The contact person for privacy matters is reachable at erythro.ai@gmail.com or +972 50 931 27 46.',
+            'The data controller (database owner) is Erythro.ai, based in Eilat, Israel. The contact person for privacy matters is reachable at erythro.ai@gmail.com or +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.en,
           ],
           ru: [
-            'Владелец базы данных / оператор — Erythro.ai, Эйлат, Израиль. Ответственный контакт по вопросам конфиденциальности: erythro.ai@gmail.com или +972 50 931 27 46.',
+            'Владелец базы данных / оператор — Erythro.ai, Эйлат, Израиль. Ответственный контакт по вопросам конфиденциальности: erythro.ai@gmail.com или +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.ru,
           ],
           he: [
-            'בעל מאגר המידע / בעל השליטה הוא Erythro.ai, אילת, ישראל. איש הקשר לנושאי פרטיות: erythro.ai@gmail.com או +972 50 931 27 46.',
+            'בעל מאגר המידע / בעל השליטה הוא Erythro.ai, אילת, ישראל. איש הקשר לנושאי פרטיות: erythro.ai@gmail.com או +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.he,
           ],
         },
@@ -157,16 +157,25 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
         },
         paragraphs: {
           en: [
-            'Necessary cookies support basic site functions such as language preference (en/ru/he), accessibility settings, theme, and storing your cookie consent choice. The Google tag and Meta Pixel base code are present site-wide with consent denied / revoked by default. The LinkedIn Insight Tag is not loaded at all until you accept. Measurement cookies for Google Analytics / Google Ads, Meta Pixel, LinkedIn Insight Tag, and Vercel Web Analytics activate only after you press Accept. If you Decline, non-essential measurement cookies should not be set; necessary cookies may still be set. You can reopen cookie settings from the site footer at any time.',
-            'On our free AI audit landing pages (ai-audit-en / ai-audit-ru / ai-audit-he.erythro.ai) we also keep a first-party visit log that works without cookies, including when you Decline. For each page load it records the steps taken (page opened, form step reached, audit submitted, WhatsApp or other button clicked, video controls, time on page and how far the page was scrolled), the campaign tags in the link (utm_*), the referring website domain, country and device type. It uses no cookies or device storage, does not store your IP address, and the visit code is random and not linked to you unless you submit the audit form. These records are kept for 12 months and are used only to measure our own pages and ads.',
+            'Necessary cookies support basic site functions such as language preference (en/ru/he), accessibility settings, theme, and storing your cookie consent choice. The Google tag, Meta Pixel and LinkedIn Insight Tag are not loaded at all until you accept. Measurement cookies for Google Analytics / Google Ads, Meta Pixel, LinkedIn Insight Tag, and Vercel Web Analytics activate only after you press Accept. If you Decline, non-essential measurement cookies should not be set; necessary cookies may still be set. You can reopen cookie settings from the site footer at any time.',
+            'On our free AI audit landing pages (ai-audit-en / ai-audit-ru / ai-audit-he.erythro.ai) we also keep a first-party visit log that works without cookies, including when you Decline. For each page load it records the steps taken (page opened, form step reached, audit submitted, WhatsApp or other button clicked, cookie banner shown and your choice in it, video controls, time on page and how far the page was scrolled), the campaign tags in the link (utm_*), the referring website domain, country and device type. It uses no cookies or device storage, does not store your IP address, and the visit code is random and not linked to you unless you submit the audit form. These records are kept for 12 months and are used only to measure our own pages and ads.',
+            'When you submit a form (audit, contact or order), we save with your request the campaign tags from the link you came by (utm_*) and the domain of the referring website, so we know which ad or page brought it. This uses no cookies and works whatever you choose in the cookie banner. Submitting a form does not count as accepting cookies.',
+            'Our free AI audit landing pages (ai-audit-en / ai-audit-ru / ai-audit-he.erythro.ai) have no cookie banner: the Google tag, Meta Pixel, LinkedIn Insight Tag and Vercel Web Analytics load when the page opens and may set the measurement cookies described above, without waiting for Accept. A Decline given earlier on these pages is not applied there. The cookie banner and this policy remain on erythro.ai. If you do not want measurement cookies, block them in your browser settings or do not use these landing pages.',
+            'When you submit a form (audit, contact or order), our server also sends Meta Platforms a “Lead” event through the Meta Conversions API, to measure and optimise our Meta ads: your email address and phone number in hashed form (SHA-256), your IP address, browser user agent, the page address and the Meta ad click identifier (fbclid, and the _fbc / _fbp cookies if you accepted them). Meta uses this to match the request to an ad click. Your name, website and message are not sent. This server-side transfer sets no cookies on your device and happens whatever you choose in the cookie banner.',
           ],
           ru: [
-            'Обязательные cookie обеспечивают базовую работу сайта: язык (en/ru/he), настройки доступности, тему и сохранение выбора согласия на cookie. Google-тег и базовый код Meta Pixel присутствуют на сайте с согласием по умолчанию denied / revoke. LinkedIn Insight Tag до согласия не загружается вовсе. Измерительные cookie Google Analytics / Google Ads, Meta Pixel, LinkedIn Insight Tag и Vercel Web Analytics включаются только после «Accept». При отказе необязательные измерительные cookie не должны устанавливаться; обязательные cookie могут сохраняться. Настройки cookie можно снова открыть из футера сайта.',
-            'На лендингах бесплатного AI-аудита (ai-audit-en / ai-audit-ru / ai-audit-he.erythro.ai) мы также ведём собственный журнал визитов, который работает без cookie, в том числе при отказе. Для каждого открытия страницы он записывает пройденные шаги (страница открыта, шаг формы, отправка аудита, клик по WhatsApp или другой кнопке, управление видео, время на странице и глубину прокрутки), метки кампании в ссылке (utm_*), домен сайта, с которого вы пришли, страну и тип устройства. Журнал не использует cookie и хранилище устройства, не сохраняет ваш IP-адрес, а код визита случайный и не связан с вами, пока вы не отправите форму аудита. Записи хранятся 12 месяцев и используются только для оценки наших страниц и рекламы.',
+            'Обязательные cookie обеспечивают базовую работу сайта: язык (en/ru/he), настройки доступности, тему и сохранение выбора согласия на cookie. Google-тег, Meta Pixel и LinkedIn Insight Tag до согласия не загружаются вовсе. Измерительные cookie Google Analytics / Google Ads, Meta Pixel, LinkedIn Insight Tag и Vercel Web Analytics включаются только после «Accept». При отказе необязательные измерительные cookie не должны устанавливаться; обязательные cookie могут сохраняться. Настройки cookie можно снова открыть из футера сайта.',
+            'На лендингах бесплатного AI-аудита (ai-audit-en / ai-audit-ru / ai-audit-he.erythro.ai) мы также ведём собственный журнал визитов, который работает без cookie, в том числе при отказе. Для каждого открытия страницы он записывает пройденные шаги (страница открыта, шаг формы, отправка аудита, клик по WhatsApp или другой кнопке, показ cookie-баннера и ваш выбор в нём, управление видео, время на странице и глубину прокрутки), метки кампании в ссылке (utm_*), домен сайта, с которого вы пришли, страну и тип устройства. Журнал не использует cookie и хранилище устройства, не сохраняет ваш IP-адрес, а код визита случайный и не связан с вами, пока вы не отправите форму аудита. Записи хранятся 12 месяцев и используются только для оценки наших страниц и рекламы.',
+            'Когда вы отправляете форму (аудит, контакт или заказ), мы сохраняем вместе с заявкой метки кампании из ссылки, по которой вы пришли (utm_*), и домен сайта, с которого вы пришли, чтобы понимать, какая реклама или страница её принесла. Для этого не нужны cookie, и это не зависит от выбора в cookie-баннере. Отправка формы не считается согласием на cookie.',
+            'На лендингах бесплатного AI-аудита (ai-audit-en / ai-audit-ru / ai-audit-he.erythro.ai) нет cookie-баннера: Google-тег, Meta Pixel, LinkedIn Insight Tag и Vercel Web Analytics загружаются при открытии страницы и могут устанавливать описанные выше измерительные cookie, не дожидаясь «Accept». Отказ, данный на этих страницах раньше, там не применяется. Cookie-баннер и эта политика остаются на erythro.ai. Если вы не хотите измерительных cookie, заблокируйте их в настройках браузера или не пользуйтесь этими лендингами.',
+            'Когда вы отправляете форму (аудит, контакт или заказ), наш сервер также передаёт Meta Platforms событие «Lead» через Meta Conversions API, чтобы измерять и оптимизировать нашу рекламу в Meta: ваш email и телефон в хешированном виде (SHA-256), IP-адрес, данные браузера (user agent), адрес страницы и идентификатор клика по рекламе Meta (fbclid, а также cookie _fbc / _fbp, если вы их приняли). Meta использует это, чтобы связать заявку с кликом по объявлению. Имя, сайт и текст сообщения не передаются. Эта передача идёт с сервера, не ставит cookie на ваше устройство и не зависит от выбора в cookie-баннере.',
           ],
           he: [
-            'Cookie חיוניים תומכים בתפקוד בסיסי של האתר: העדפת שפה (en/ru/he), הגדרות נגישות, ערכת נושא ושמירת בחירת ההסכמה ל־Cookie. תג Google וקוד הבסיס של Meta Pixel קיימים באתר עם הסכמה חסומה / revoked כברירת מחדל. LinkedIn Insight Tag אינו נטען כלל לפני האישור. Cookie למדידה של Google Analytics / Google Ads, Meta Pixel, LinkedIn Insight Tag ו־Vercel Web Analytics מופעלים רק לאחר Accept. אם תבחרו Decline, Cookie מדידה שאינם חיוניים לא אמורים להישמר; Cookie חיוניים עשויים להישמר. ניתן לפתוח מחדש את הגדרות ה־Cookie מכותרת התחתונה של האתר בכל עת.',
-            'בדפי הנחיתה של ביקורת ה־AI החינמית (ai-audit-en / ai-audit-ru / ai-audit-he.erythro.ai) אנו מנהלים גם יומן ביקורים משלנו שפועל ללא Cookie, גם אם בחרתם Decline. עבור כל טעינת דף הוא רושם את השלבים שבוצעו (פתיחת הדף, שלב בטופס, שליחת הביקורת, לחיצה על WhatsApp או על כפתור אחר, שליטה בסרטון, זמן בדף ועומק הגלילה), את תגי הקמפיין בקישור (utm_*), את דומיין האתר שממנו הגעתם, מדינה וסוג מכשיר. היומן אינו משתמש ב־Cookie או באחסון במכשיר, אינו שומר את כתובת ה־IP שלכם, וקוד הביקור אקראי ואינו מקושר אליכם אלא אם תשלחו את טופס הביקורת. הרשומות נשמרות 12 חודשים ומשמשות רק למדידת הדפים והפרסום שלנו.',
+            'Cookie חיוניים תומכים בתפקוד בסיסי של האתר: העדפת שפה (en/ru/he), הגדרות נגישות, ערכת נושא ושמירת בחירת ההסכמה ל־Cookie. תג Google,‏ Meta Pixel ו־LinkedIn Insight Tag אינם נטענים כלל לפני האישור. Cookie למדידה של Google Analytics / Google Ads, Meta Pixel, LinkedIn Insight Tag ו־Vercel Web Analytics מופעלים רק לאחר Accept. אם תבחרו Decline, Cookie מדידה שאינם חיוניים לא אמורים להישמר; Cookie חיוניים עשויים להישמר. ניתן לפתוח מחדש את הגדרות ה־Cookie מכותרת התחתונה של האתר בכל עת.',
+            'בדפי הנחיתה של ביקורת ה־AI החינמית (ai-audit-en / ai-audit-ru / ai-audit-he.erythro.ai) אנו מנהלים גם יומן ביקורים משלנו שפועל ללא Cookie, גם אם בחרתם Decline. עבור כל טעינת דף הוא רושם את השלבים שבוצעו (פתיחת הדף, שלב בטופס, שליחת הביקורת, לחיצה על WhatsApp או על כפתור אחר, הצגת באנר ה־Cookie והבחירה שלכם בו, שליטה בסרטון, זמן בדף ועומק הגלילה), את תגי הקמפיין בקישור (utm_*), את דומיין האתר שממנו הגעתם, מדינה וסוג מכשיר. היומן אינו משתמש ב־Cookie או באחסון במכשיר, אינו שומר את כתובת ה־IP שלכם, וקוד הביקור אקראי ואינו מקושר אליכם אלא אם תשלחו את טופס הביקורת. הרשומות נשמרות 12 חודשים ומשמשות רק למדידת הדפים והפרסום שלנו.',
+            'כאשר אתם שולחים טופס (ביקורת, יצירת קשר או הזמנה), אנו שומרים יחד עם הפנייה את תגי הקמפיין מהקישור שדרכו הגעתם (utm_*) ואת דומיין האתר שממנו הגעתם, כדי לדעת איזו מודעה או איזה עמוד הביאו אותה. הדבר נעשה ללא Cookie ואינו תלוי בבחירה שלכם בבאנר ה־Cookie. שליחת טופס אינה נחשבת להסכמה ל־Cookie.',
+            'בדפי הנחיתה של ביקורת ה־AI החינמית (ai-audit-en / ai-audit-ru / ai-audit-he.erythro.ai) אין באנר Cookie: תג Google, ‏Meta Pixel, ‏LinkedIn Insight Tag ו־Vercel Web Analytics נטענים עם פתיחת הדף ועשויים לשמור את קובצי ה־Cookie למדידה שתוארו לעיל, בלי להמתין ל־Accept. סירוב שניתן בעבר בדפים אלה אינו חל שם. באנר ה־Cookie ומדיניות זו נשארים ב־erythro.ai. אם אינכם רוצים Cookie למדידה, חסמו אותם בהגדרות הדפדפן או אל תשתמשו בדפי נחיתה אלה.',
+            'כאשר אתם שולחים טופס (ביקורת, יצירת קשר או הזמנה), השרת שלנו שולח גם ל־Meta Platforms אירוע „Lead” באמצעות Meta Conversions API, כדי למדוד ולשפר את הפרסום שלנו ב־Meta: כתובת הדוא״ל ומספר הטלפון שלכם בצורה מגובבת (SHA-256), כתובת ה־IP, נתוני הדפדפן (user agent), כתובת העמוד ומזהה הלחיצה על מודעת Meta (fbclid, וכן קובצי ה־Cookie ‏_fbc / _fbp אם אישרתם אותם). Meta משתמשת בכך כדי לקשר את הפנייה ללחיצה על מודעה. השם, האתר ותוכן ההודעה אינם נשלחים. העברה זו נעשית מהשרת, אינה שומרת Cookie במכשיר שלכם ואינה תלויה בבחירה שלכם בבאנר ה־Cookie.',
           ],
         },
       },
@@ -189,34 +198,34 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
         },
         bullets: {
           en: [
-            'Vercel Inc. — website hosting, CDN, serverless functions, and Vercel Web Analytics (only after you accept analytics cookies).',
+            'Vercel Inc. — website hosting, CDN, serverless functions, and Vercel Web Analytics (on erythro.ai only after you accept analytics cookies; on the AI audit landing pages, without a banner — see section 4).',
             'Hostinger — hosting / infrastructure services where used for deployment or related systems.',
             'Supabase / managed PostgreSQL — database storage for CMS content and contact submissions.',
             'Payload CMS — content management and storage of form submissions.',
             'n8n — workflow automation that may receive inquiry data to notify our team.',
-            'Google LLC — Google Analytics and Google Ads measurement, only after you accept analytics cookies.',
-            'Meta Platforms, Inc. — Meta Pixel for ad measurement and conversion tracking (Lead on free-audit submit), only after you accept analytics cookies.',
-            'LinkedIn Ireland Unlimited Company — LinkedIn Insight Tag for ad measurement and conversion tracking (free-audit submit, WhatsApp click), loaded only after you accept analytics cookies.',
+            'Google LLC — Google Analytics and Google Ads measurement, on erythro.ai only after you accept analytics cookies (on the AI audit landing pages, without a banner — see section 4).',
+            'Meta Platforms, Inc. — Meta Pixel for ad measurement and conversion tracking (Lead on free-audit submit), on erythro.ai only after you accept analytics cookies (on the AI audit landing pages, without a banner — see section 4); and the server-side Meta Conversions API (a Lead event with hashed email and phone, IP address, user agent and ad click identifier) on every form submission, whatever your cookie choice — see section 4.',
+            'LinkedIn Ireland Unlimited Company — LinkedIn Insight Tag for ad measurement and conversion tracking (free-audit submit, WhatsApp click), loaded on erythro.ai only after you accept analytics cookies (on the AI audit landing pages, without a banner — see section 4).',
           ],
           ru: [
-            'Vercel Inc. — хостинг сайта, CDN, serverless-функции и Vercel Web Analytics (только после согласия на аналитические cookie).',
+            'Vercel Inc. — хостинг сайта, CDN, serverless-функции и Vercel Web Analytics (на erythro.ai только после согласия на аналитические cookie; на лендингах AI-аудита — без баннера, см. раздел 4).',
             'Hostinger — хостинг / инфраструктура, если используется для деплоя или связанных систем.',
             'Supabase / управляемый PostgreSQL — хранение данных CMS и заявок из форм.',
             'Payload CMS — управление контентом и хранение заявок.',
             'n8n — автоматизация процессов, которая может получать данные обращений для уведомления команды.',
-            'Google LLC — Google Analytics и измерение Google Ads только после согласия на аналитические cookie.',
-            'Meta Platforms, Inc. — Meta Pixel для измерения рекламы и конверсий (Lead при отправке бесплатного аудита), только после согласия на аналитические cookie.',
-            'LinkedIn Ireland Unlimited Company — LinkedIn Insight Tag для измерения рекламы и конверсий (отправка бесплатного аудита, клик в WhatsApp), загружается только после согласия на аналитические cookie.',
+            'Google LLC — Google Analytics и измерение Google Ads на erythro.ai только после согласия на аналитические cookie (на лендингах AI-аудита — без баннера, см. раздел 4).',
+            'Meta Platforms, Inc. — Meta Pixel для измерения рекламы и конверсий (Lead при отправке бесплатного аудита), на erythro.ai только после согласия на аналитические cookie (на лендингах AI-аудита — без баннера, см. раздел 4); а также серверный Meta Conversions API (событие Lead с хешем email и телефона, IP-адресом, user agent и идентификатором клика по рекламе) при каждой отправке формы, независимо от выбора по cookie — см. раздел 4.',
+            'LinkedIn Ireland Unlimited Company — LinkedIn Insight Tag для измерения рекламы и конверсий (отправка бесплатного аудита, клик в WhatsApp), загружается на erythro.ai только после согласия на аналитические cookie (на лендингах AI-аудита — без баннера, см. раздел 4).',
           ],
           he: [
-            'Vercel Inc. — אחסון האתר, CDN, פונקציות serverless ו־Vercel Web Analytics (רק לאחר אישור Cookie אנליטיים).',
+            'Vercel Inc. — אחסון האתר, CDN, פונקציות serverless ו־Vercel Web Analytics (ב־erythro.ai רק לאחר אישור Cookie אנליטיים; בדפי הנחיתה של ביקורת ה־AI — ללא באנר, ראו סעיף 4).',
             'Hostinger — שירותי אחסון / תשתית כאשר נעשה בהם שימוש לפריסה או מערכות קשורות.',
             'Supabase / PostgreSQL מנוהל — אחסון מסד נתונים לתוכן ה־CMS ולפניות מטפסים.',
             'Payload CMS — ניהול תוכן ושמירת פניות.',
             'n8n — אוטומציה של תהליכים שעשויה לקבל נתוני פנייה כדי לעדכן את הצוות.',
-            'Google LLC — Google Analytics ומדידת Google Ads, רק לאחר אישור Cookie אנליטיים.',
-            'Meta Platforms, Inc. — Meta Pixel למדידת פרסום ומעקב המרות (Lead בשליחת ביקורת חינם), רק לאחר אישור Cookie אנליטיים.',
-            'LinkedIn Ireland Unlimited Company — LinkedIn Insight Tag למדידת פרסום ומעקב המרות (שליחת ביקורת חינם, לחיצה על WhatsApp), נטען רק לאחר אישור Cookie אנליטיים.',
+            'Google LLC — Google Analytics ומדידת Google Ads, ב־erythro.ai רק לאחר אישור Cookie אנליטיים (בדפי הנחיתה של ביקורת ה־AI — ללא באנר, ראו סעיף 4).',
+            'Meta Platforms, Inc. — Meta Pixel למדידת פרסום ומעקב המרות (Lead בשליחת ביקורת חינם), ב־erythro.ai רק לאחר אישור Cookie אנליטיים (בדפי הנחיתה של ביקורת ה־AI — ללא באנר, ראו סעיף 4); וכן Meta Conversions API מצד השרת (אירוע Lead עם דוא״ל וטלפון מגובבים, כתובת IP, user agent ומזהה לחיצה על מודעה) בכל שליחת טופס, ללא תלות בבחירה לגבי Cookie — ראו סעיף 4.',
+            'LinkedIn Ireland Unlimited Company — LinkedIn Insight Tag למדידת פרסום ומעקב המרות (שליחת ביקורת חינם, לחיצה על WhatsApp), נטען ב־erythro.ai רק לאחר אישור Cookie אנליטיים (בדפי הנחיתה של ביקורת ה־AI — ללא באנר, ראו סעיף 4).',
           ],
         },
       },
@@ -341,15 +350,15 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
         },
         paragraphs: {
           en: [
-            'The site is operated by Erythro.ai, Eilat, Israel. Contact: erythro.ai@gmail.com, +972 50 931 27 46.',
+            'The site is operated by Erythro.ai, Eilat, Israel. Contact: erythro.ai@gmail.com, +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.en,
           ],
           ru: [
-            'Сайт управляется Erythro.ai, Эйлат, Израиль. Контакты: erythro.ai@gmail.com, +972 50 931 27 46.',
+            'Сайт управляется Erythro.ai, Эйлат, Израиль. Контакты: erythro.ai@gmail.com, +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.ru,
           ],
           he: [
-            'האתר מופעל על ידי Erythro.ai, אילת, ישראל. יצירת קשר: erythro.ai@gmail.com, +972 50 931 27 46.',
+            'האתר מופעל על ידי Erythro.ai, אילת, ישראל. יצירת קשר: erythro.ai@gmail.com, +972 50 530 83 05.',
             LEGAL_OPERATOR_LINE.he,
           ],
         },
@@ -655,21 +664,21 @@ export const legalPages: Record<LegalPageId, LegalPage> = {
           en: [
             'For accessibility requests, feedback, or to report a problem on the site, contact our accessibility coordinator:',
             'Email: erythro.ai@gmail.com',
-            'Phone: +972 50 931 27 46',
+            'Phone: +972 50 530 83 05',
             'Location: Eilat, Israel',
             'We aim to respond within a reasonable time and to offer a practical solution (for example, sending content in another format).',
           ],
           ru: [
             'По вопросам доступности, отзывам или сообщениям о проблемах на сайте обращайтесь к координатору по доступности:',
             'Email: erythro.ai@gmail.com',
-            'Телефон: +972 50 931 27 46',
+            'Телефон: +972 50 530 83 05',
             'Адрес: Эйлат, Израиль',
             'Мы стремимся ответить в разумный срок и предложить практическое решение (например, предоставить материалы в другом формате).',
           ],
           he: [
             'לבקשות נגישות, משוב או דיווח על תקלה באתר, פנו לרכז/ת הנגישות:',
             'דוא״ל: erythro.ai@gmail.com',
-            'טלפון: +972 50 931 27 46',
+            'טלפון: +972 50 530 83 05',
             'מיקום: אילת, ישראל',
             'אנו שואפים להשיב בזמן סביר ולהציע פתרון מעשי (למשל מסירת תוכן בפורמט אחר).',
           ],

@@ -3,9 +3,10 @@ import { Heebo, Inter, Roboto_Mono } from 'next/font/google'
 /**
  * Self-hosted via next/font — avoids a render-blocking fonts.googleapis.com request.
  *
- * Latin Inter is the only family preloaded on every locale. Cyrillic / Hebrew /
- * mono are extra @font-face files — they were all on the PSI critical path
- * (~1.5 s) even when unused (e.g. cyrillic on he/en).
+ * One Inter for latin + cyrillic. `subsets` only picks what is preloaded: next/font
+ * emits @font-face for every subset and unicode-range fetches cyrillic on `ru` only.
+ * Do not add a second `Inter()` call (PIT-195): both get the family name "Inter", the
+ * later non-preloaded latin face wins and the same 48 KB file is downloaded twice.
  */
 export const inter = Inter({
   subsets: ['latin'],
@@ -15,14 +16,6 @@ export const inter = Inter({
 
 /** Hashed Inter family only — strips next/font's Arial metric fallback. */
 export const interLatinFamily = inter.style.fontFamily.split(',')[0]!.trim()
-
-/** Russian body copy — unicode-range keeps this off en/he. */
-export const interCyrillic = Inter({
-  subsets: ['cyrillic'],
-  variable: '--font-inter-cyrillic',
-  display: 'swap',
-  preload: false,
-})
 
 /**
  * Inter has no Hebrew subset in next/font — Heebo covers `he` headlines.

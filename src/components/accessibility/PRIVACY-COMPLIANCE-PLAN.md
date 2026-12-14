@@ -22,7 +22,7 @@
 | Clear analytics cookies on Decline | `clearAnalyticsCookies()` in `privacyConsent.ts` |
 | Cookie consent banner (accept / decline) | `CookieConsent.tsx` |
 | Revoke consent via footer | `openConsentSettings()` → footer button |
-| Google tag always in head (Consent Mode) | `AnalyticsBootstrap.tsx` — `gtag/js?id=AW-18453652197` + config; storage denied until Accept |
+| Google tag / Meta Pixel not loaded before Accept (PIT-197) | `AnalyticsBootstrap.tsx` — stub only; `AnalyticsLoader.tsx` loads the scripts after Accept |
 | GA4 config after Accept | `AnalyticsLoader.tsx` — grants consent + `gtag('config', G-…)` (no second gtag.js) |
 | Accessibility statement (IS 5568) | `/accessibility` page |
 

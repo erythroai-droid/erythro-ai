@@ -188,6 +188,34 @@ export const leakLpCopy = {
       },
     },
   ] satisfies { t: Localized; d: Localized }[],
+  /** Report card under the steps; score and scales: `leakLpSampleReport`, fixes: the top 3 of the same sample. */
+  howReportTitle: { en: 'What you get', ru: 'Что вы получите', he: 'מה תקבלו' } satisfies Localized,
+  howReportExample: { en: 'Example: our own website,', ru: 'Пример: наш собственный сайт,', he: 'דוגמה: האתר שלנו,' } satisfies Localized,
+  howReportScore: { en: 'Site score', ru: 'Оценка сайта', he: 'ציון האתר' } satisfies Localized,
+  howReportScales: { en: 'Where you stand', ru: 'Где сильно, где слабо', he: 'חוזקות וחולשות' } satisfies Localized,
+  howReportPillars: [
+    { key: 'speed', l: { en: 'Speed', ru: 'Скорость', he: 'מהירות' } },
+    { key: 'seo', l: { en: 'Google & SEO', ru: 'Google и SEO', he: 'גוגל ו-SEO' } },
+    { key: 'leads', l: { en: 'Lead forms', ru: 'Формы заявок', he: 'טפסי לידים' } },
+    { key: 'ai', l: { en: 'AI visibility', ru: 'AI-видимость', he: 'נראות ב-AI' } },
+    { key: 'security', l: { en: 'Security', ru: 'Безопасность', he: 'אבטחה' } },
+  ] satisfies { key: 'speed' | 'seo' | 'leads' | 'ai' | 'security'; l: Localized }[],
+  howReportPlan: { en: 'What to fix first', ru: 'Что исправить сначала', he: 'מה לתקן קודם' } satisfies Localized,
+  howReportFixes: [
+    {
+      t: { en: 'Speed up the mobile first screen', ru: 'Ускорить первый экран на мобильных', he: 'להאיץ את המסך הראשון במובייל' },
+      s: { en: 'Needs attention', ru: 'Требует внимания', he: 'דורש תשומת לב' },
+    },
+    {
+      t: { en: 'Qualify inbound leads with AI', ru: 'Квалифицировать заявки с помощью AI', he: 'לסווג לידים נכנסים עם AI' },
+      s: { en: 'Growth opportunity', ru: 'Точка роста', he: 'הזדמנות לצמיחה' },
+    },
+    {
+      t: { en: 'Expand the multilingual funnel', ru: 'Расширить мультиязычную воронку', he: 'להרחיב את המשפך הרב-לשוני' },
+      s: { en: 'Growth opportunity', ru: 'Точка роста', he: 'הזדמנות לצמיחה' },
+    },
+  ] satisfies { t: Localized; s: Localized }[],
+  /** Numbers under the hero paragraph. */
   stats: [
     { v: '60+', l: { en: 'automated checks', ru: 'автоматических проверок', he: 'בדיקות אוטומטיות' } },
     { v: '~5', l: { en: 'minutes to result', ru: 'минут до результата', he: 'דקות לתוצאה' } },

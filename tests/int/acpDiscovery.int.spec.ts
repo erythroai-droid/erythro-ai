@@ -26,6 +26,10 @@ describe('ACP Discovery Document', () => {
     expect(Array.isArray(doc.capabilities.services)).toBe(true)
     expect(doc.capabilities.services.length).toBeGreaterThan(0)
     expect(doc.capabilities.services).toContain('catalog')
+
+    // 5. No links to routes that do not exist (`/api/acp`, bare `/order`)
+    expect(doc.api_base_url.endsWith('/api/mcp')).toBe(true)
+    expect(doc.endpoints.catalog.endsWith('/order')).toBe(false)
   })
 
   it('serves HTTP 200 with application/json at /.well-known/acp.json', async () => {

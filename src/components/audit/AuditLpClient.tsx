@@ -484,7 +484,6 @@ export default function AuditLpClient({
         <WhatsAppButton alwaysVisible />
         <CookieConsent
           locale={locale}
-          theme={theme}
           privacyHref={mainSiteUrlWithLang('/privacy', locale)}
         />
       </div>

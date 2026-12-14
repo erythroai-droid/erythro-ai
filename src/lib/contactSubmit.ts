@@ -1,3 +1,5 @@
+import { readLeadAttribution } from '@/lib/adsConversion'
+
 export const CONTACT_SUBMIT_TIMEOUT_MS = 30_000
 export const WEBSITE_CHECK_TIMEOUT_MS = 8_000
 
@@ -57,14 +59,15 @@ export function readContactSubmitTicketId(payload: unknown): string | null {
   return null
 }
 
+/** POST to `/api/contact`; adds the traffic source (utm_*, referrer host) to every form. */
 export async function postContactForm(
-  body: unknown,
+  body: Record<string, unknown>,
   timeoutMs = CONTACT_SUBMIT_TIMEOUT_MS,
 ): Promise<Response> {
   return fetch('/api/contact', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, attribution: readLeadAttribution() }),
     signal: AbortSignal.timeout(timeoutMs),
   })
 }

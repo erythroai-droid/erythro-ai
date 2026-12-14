@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { heebo, interCyrillic, interLatinFamily } from '@/lib/fonts'
+import { heebo, interLatinFamily } from '@/lib/fonts'
 import {
   isSiteLocale,
   persistLocale,
@@ -17,7 +17,7 @@ import { localeSwitchTarget } from '@/lib/localeRoutes'
 
 /**
  * Mirror layout.tsx font wiring on client locale switches.
- * SSR only adds `heebo` / `interCyrillic` CSS variables for the cookie locale;
+ * SSR only adds the `heebo` CSS variable for the cookie locale;
  * without this, `html[dir=rtl]` references unset `--font-heebo` until reload.
  */
 function applyDocumentLocale(locale: string) {
@@ -25,7 +25,6 @@ function applyDocumentLocale(locale: string) {
   root.lang = locale
   root.dir = locale === 'he' ? 'rtl' : 'ltr'
   root.classList.toggle(heebo.variable, locale === 'he')
-  root.classList.toggle(interCyrillic.variable, locale === 'ru')
   if (locale === 'he') {
     root.style.setProperty('--font-inter-latin', interLatinFamily)
   } else {

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   readCampaignConfigParams,
+  readLeadAttribution,
   trackAdsPurchase,
   trackContactLead,
   trackFreeAuditLead,
   trackOrderLead,
 } from '@/lib/adsConversion'
-import { needsEagerAdAnalytics } from '@/lib/analyticsEager'
+import { isNoBannerLpHost, setConsentValue } from '@/lib/privacyConsent'
 import { shouldSkipSplashSurface } from '@/lib/splash'
 
 describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
@@ -17,6 +18,7 @@ describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
     gtagCalls.length = 0
     fbqCalls.length = 0
     window.localStorage.clear()
+    document.cookie = 'cookie_consent=accepted; path=/'
     window.__ERYTHRO_GA_CONFIGURED__ = false
     window.__ERYTHRO_META_PAGEVIEW_SENT__ = false
     window.__ERYTHRO_INITIAL_UTM__ = undefined
@@ -76,6 +78,60 @@ describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
     trackFreeAuditLead('42')
     const countAfterSecond = gtagCalls.filter((c) => c[0] === 'event').length
     expect(countAfterSecond).toBe(countAfterFirst)
+  })
+
+  it('keeps an explicit Decline: no consent update and no conversions from any form or payment', () => {
+    document.cookie = 'cookie_consent=declined; path=/'
+
+    trackFreeAuditLead('43')
+    trackOrderLead('44', 'free-start')
+    trackContactLead('45')
+    trackAdsPurchase('46', 390)
+
+    expect(gtagCalls).toEqual([])
+    expect(fbqCalls).toEqual([])
+    expect(document.cookie).toContain('cookie_consent=declined')
+  })
+
+  it('treats no banner choice as no consent: sends only if Accept comes later on the page', () => {
+    document.cookie = 'cookie_consent=; path=/; max-age=0'
+
+    trackFreeAuditLead('47')
+    expect(gtagCalls).toEqual([])
+    expect(fbqCalls).toEqual([])
+    expect(document.cookie).not.toContain('cookie_consent')
+
+    setConsentValue('accepted')
+    expect(gtagCalls).toContainEqual(['event', 'qualify_lead', expect.objectContaining({ transaction_id: '47' })])
+    expect(fbqCalls).toContainEqual(['track', 'Lead', { content_name: 'free_audit' }, { eventID: '47' }])
+  })
+
+  it('drops waiting conversions when Decline comes later', () => {
+    document.cookie = 'cookie_consent=; path=/; max-age=0'
+
+    trackContactLead('48')
+    setConsentValue('declined')
+    setConsentValue('accepted')
+
+    expect(gtagCalls).toEqual([])
+    expect(fbqCalls).toEqual([])
+  })
+
+  it('reads the lead traffic source from the URL without consent', () => {
+    document.cookie = 'cookie_consent=declined; path=/'
+    window.history.replaceState(
+      {},
+      '',
+      '/?utm_source=LinkedIn&utm_medium=paid-social&utm_campaign=audit_il_en&utm_content=geo_v1&utm_id=915871644',
+    )
+
+    expect(readLeadAttribution()).toMatchObject({
+      utmSource: 'LinkedIn',
+      utmMedium: 'paid-social',
+      utmCampaign: 'audit_il_en',
+      utmContent: 'geo_v1',
+      utmId: '915871644',
+    })
   })
 
   it('propagates initial landing UTM params into GA4 config and qualify_lead to prevent (not set)', () => {
@@ -139,21 +195,6 @@ describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
     expect(shouldSkipSplashSurface('/', '?gclid=CjwKCAjw', 'erythro.ai')).toBe(true)
     // Home organic: keep splash. Explicit empty search must not fall back (PIT-126).
     expect(shouldSkipSplashSurface('/', '', 'erythro.ai')).toBe(false)
-  })
-
-  it('loads ad tags eagerly on paid/LP/audit/order; defers on organic marketing pages', () => {
-    expect(needsEagerAdAnalytics('/audit', '', 'erythro.ai')).toBe(true)
-    expect(needsEagerAdAnalytics('/order/free-start', '', 'erythro.ai')).toBe(true)
-    expect(needsEagerAdAnalytics('/lp/audit/he', '', 'erythro.ai')).toBe(true)
-    expect(needsEagerAdAnalytics('/', '', 'audit-he.erythro.ai')).toBe(true)
-    expect(needsEagerAdAnalytics('/', '?gclid=CjwKCAjw', 'erythro.ai')).toBe(true)
-    expect(needsEagerAdAnalytics('/', '?fbclid=IwZXh0bg', 'erythro.ai')).toBe(true)
-    expect(needsEagerAdAnalytics('/portfolio', '?utm_source=fb', 'erythro.ai')).toBe(true)
-    // Organic marketing: defer gtag/Meta until consent or conversion.
-    expect(needsEagerAdAnalytics('/', '', 'erythro.ai')).toBe(false)
-    expect(needsEagerAdAnalytics('/portfolio', '', 'erythro.ai')).toBe(false)
-    expect(needsEagerAdAnalytics('/services/ai-automation', '', 'erythro.ai')).toBe(false)
-    expect(needsEagerAdAnalytics('/contacts', '', 'erythro.ai')).toBe(false)
   })
 
   it('fires qualify_lead and close_convert_lead for non-audit order packages', () => {
@@ -228,5 +269,17 @@ describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
         currency: 'ILS',
       }),
     ])
+  })
+})
+
+describe('isNoBannerLpHost (PIT-202)', () => {
+  it('is true only for the three AI-audit landing hosts', () => {
+    expect(isNoBannerLpHost('ai-audit-en.erythro.ai')).toBe(true)
+    expect(isNoBannerLpHost('AI-AUDIT-HE.erythro.ai')).toBe(true)
+    expect(isNoBannerLpHost('ai-audit-ru.erythro.ai')).toBe(true)
+    expect(isNoBannerLpHost('erythro.ai')).toBe(false)
+    expect(isNoBannerLpHost('audit-pro-en.erythro.ai')).toBe(false)
+    expect(isNoBannerLpHost('ai-audit-en.erythro.ai.evil.com')).toBe(false)
+    expect(isNoBannerLpHost('localhost')).toBe(false)
   })
 })

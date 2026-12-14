@@ -64,7 +64,7 @@ export const cookieConsent = {
     ru: 'Мы используем необходимые cookie для языка и настроек сайта. Если вы согласитесь, мы также подключим Google Analytics, Google Ads, Meta Pixel, LinkedIn Insight Tag и Vercel Web Analytics для измерения использования сайта и рекламы.',
     he: 'אנו משתמשים ב־Cookie חיוניים לשפה ולהעדפות האתר. אם תאשרו, נטען גם את Google Analytics, Google Ads, Meta Pixel, LinkedIn Insight Tag ו־Vercel Web Analytics כדי למדוד שימוש באתר וביצועי פרסום.',
   },
-  /** One-line bar on narrow screens (full `message` stays in title + sm+). */
+  /** Short text on phones and tablets (full `message` from lg up). */
   messageCompact: {
     en: 'Essential cookies for prefs; analytics only if you accept.',
     ru: 'Нужные cookie для настроек; аналитика — только с согласия.',

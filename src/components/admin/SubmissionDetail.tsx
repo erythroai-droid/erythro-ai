@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { useDocumentInfo, useFormFields } from '@payloadcms/ui'
-import { resolveClientReportHref } from '@/lib/auditReport'
+import { resolveAdminReportLinks } from '@/lib/auditReport'
 import { submissionSourceDef } from '@/lib/contactSubmissionSources'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
 import { whatsAppHref } from '@/lib/phoneE164'
@@ -75,6 +75,19 @@ export const SubmissionDetail: React.FC = () => {
   const proOfferSentAt = useFormFields(([f]) => f?.proOfferSentAt?.value)
   const proOfferExpiresAt = useFormFields(([f]) => f?.proOfferExpiresAt?.value)
   const leadChannel = useFormFields(([f]) => f?.leadChannel?.value)
+  const trafficSource = useFormFields(([f]) => {
+    const v = (key: string) => asText(f?.[key]?.value)
+    return [
+      [v('utmSource'), v('utmMedium')].filter(Boolean).join(' / '),
+      v('utmCampaign'),
+      v('utmContent'),
+      v('utmTerm'),
+      v('utmId') && `id ${v('utmId')}`,
+      v('referrer') && `from ${v('referrer')}`,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  })
 
   const channel = source ? submissionSourceDef(source as 'contact' | 'order' | 'audit') : undefined
   const title =
@@ -95,20 +108,17 @@ export const SubmissionDetail: React.FC = () => {
         }).format(new Date(createdRaw))
       : null
 
-  const statusPage =
+  const reportLinks =
     id && source === 'audit'
-      ? resolveClientReportHref(id, typeof reportAccessToken === 'string' ? reportAccessToken : null, null)
-      : null
-  const reportHref =
-    id && source === 'audit'
-      ? resolveClientReportHref(
+      ? resolveAdminReportLinks(
           id,
           typeof reportAccessToken === 'string' ? reportAccessToken : null,
           typeof reportUrl === 'string' ? reportUrl : null,
         )
-      : typeof reportUrl === 'string' && reportUrl.trim()
-        ? reportUrl.trim()
-        : null
+      : {
+          client: typeof reportUrl === 'string' && reportUrl.trim() ? reportUrl.trim() : null,
+          technical: null,
+        }
   const websiteHref = typeof website === 'string' && website.trim() ? website.trim() : null
   const emailHref = typeof email === 'string' && email.trim() ? `mailto:${email.trim()}` : null
   const phoneHref = typeof phone === 'string' && phone.trim() ? `tel:${phone.trim()}` : null
@@ -153,24 +163,26 @@ export const SubmissionDetail: React.FC = () => {
           </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {statusPage ? (
+          {reportLinks.client ? (
             <a
               className="btn btn--size-small btn--style-secondary"
-              href={statusPage}
+              href={reportLinks.client}
               target="_blank"
               rel="noreferrer"
+              title="The page the client was sent: result screen with the loss % and what to fix"
             >
-              Status page
+              Client view
             </a>
           ) : null}
-          {reportHref ? (
+          {reportLinks.technical ? (
             <a
               className="btn btn--size-small btn--style-secondary"
-              href={reportHref}
+              href={reportLinks.technical}
               target="_blank"
               rel="noreferrer"
+              title="Standalone HTML report with every check"
             >
-              Open report
+              Technical report
             </a>
           ) : null}
         </div>
@@ -215,6 +227,7 @@ export const SubmissionDetail: React.FC = () => {
       <Row label="Report lang">{asText(auditLanguage) || null}</Row>
       <Row label="Audit status">{asText(auditStatus) || null}</Row>
       <Row label="Lead channel">{source === 'audit' ? asText(leadChannel) || '—' : null}</Row>
+      <Row label="Traffic source">{trafficSource || null}</Row>
       <Row label="Pro offer">
         {source === 'audit'
           ? [

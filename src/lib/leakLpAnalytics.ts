@@ -7,8 +7,8 @@ import { logLpFunnel, lpLocale } from '@/lib/lpFunnelLog'
  * GA4 funnel events for the AI-audit landing (ai-audit-{en,ru,he}.erythro.ai, /lp/audit/leak/{locale}).
  *
  * Every event carries `lp: 'ai_audit'` + `lp_locale`, so the landing is separable from the calculator in GA4.
- * GA4 sees these only after the cookie banner is accepted: before that GA4 is not configured at all
- * (AnalyticsLoader), so nothing reaches its reports. Every event is therefore also written to the cookieless
+ * GA4 gets these only after the cookie banner is accepted: before that gtag.js is not loaded and the `gtag`
+ * stub drops events (AnalyticsBootstrap, PIT-197). Every event is therefore also written to the cookieless
  * first-party log `lp-events` (src/lib/lpFunnelLog.ts) — the source of truth for ad clicks (PIT-193).
  *
  * Events:

@@ -5,9 +5,9 @@ export const Users: CollectionConfig = {
   admin: {
     useAsTitle: 'email',
   },
-  // Admin protection lives here (Cloudflare Access on /admin removed: it broke admin
-  // background requests and did not cover /api). Brute force is also rate-limited by a
-  // Cloudflare WAF rule on POST /api/users/login. See docs/infrastructure/vps-firewall-cloudflare-access.md §2.
+  // Admin protection lives here, together with the private admin path (src/lib/adminRoute.ts).
+  // Cloudflare Access on /admin was removed: it broke admin background requests and did not
+  // cover /api. No WAF rule on login (Free plan). See docs/infrastructure/vps-firewall-cloudflare-access.md §2.
   auth: {
     maxLoginAttempts: 5,
     lockTime: 15 * 60 * 1000,

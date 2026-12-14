@@ -4,7 +4,8 @@ import React from 'react'
 import AuditLpForm from '@/components/audit/AuditLpForm'
 import { CalcNumbers, CalcWaiting } from '@/components/audit/CalcReport'
 import { displayDomain } from '@/lib/displayDomain'
-import type { AuditPageContent } from '@/lib/auditPage'
+import type { AuditFormPageContent } from '@/lib/auditPage'
+import type { LeakLpAdHero } from '@/lib/leakLpAdHero'
 import { auditCalcCopy as baseCopy, fillCalc, tCalc } from '@/lib/auditCalcCopy'
 import type { useLeakCalcFlow } from '@/components/leak-lp/useLeakCalcFlow'
 
@@ -62,12 +63,14 @@ export default function LeakCalcPanel({
   flow,
   waHref,
   sampleHref,
+  adHero,
 }: {
   locale: string
-  page: AuditPageContent
+  page: AuditFormPageContent
   flow: Flow
   waHref: string
   sampleHref: string
+  adHero: LeakLpAdHero | null
 }) {
   const { stage, formStep, skipToPercent, revenue, clients } = flow
   const t = (f: { en: string; ru: string; he: string }) => tCalc(f, locale)
@@ -116,11 +119,11 @@ export default function LeakCalcPanel({
           </div>
           <div>
             <h3 className="lk-bar lk-bar-cap m-0 !gap-5 text-[22px] !font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--lk-ink)] sm:text-[26px]">
-              {formStep === 1 ? t(copy.step1Heading) : t(copy.step2Heading)}
+              {formStep === 1 ? (adHero?.formHeading ?? t(copy.step1Heading)) : t(copy.step2Heading)}
             </h3>
             {/* Heading gap 20px + 2px bar = 22px: heading, this line and the "gets" items (16px icon + 6px gap) all start on one line. */}
             <p className="m-0 mt-2.5 ps-[22px] text-sm leading-[1.5] text-[var(--lk-muted)]">
-              {formStep === 1 ? t(copy.step1Sub) : t(copy.step2Sub)}
+              {formStep === 1 ? (adHero?.formSub ?? t(copy.step1Sub)) : t(copy.step2Sub)}
             </p>
           </div>
           {formStep === 1 ? (
@@ -232,7 +235,7 @@ export default function LeakCalcPanel({
 
           <div className="flex flex-col items-center gap-3 pt-1">
             <div id={SUBMIT_SLOT_ID} className="flex h-12 w-full justify-center [&_button]:!h-12 [&_button]:!w-full" />
-            <div id={LEGAL_SLOT_ID} className={formStep === 1 ? 'w-full text-center' : 'hidden'} />
+            <div id={LEGAL_SLOT_ID} className={formStep === 1 ? 'w-full text-start' : 'hidden'} />
 
             {formStep === 1 ? (
               <a

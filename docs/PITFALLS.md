@@ -226,16 +226,72 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-204 — Audit listed «Google Tag Manager» on sites with only gtag.js (no GTM container)
+
+**Status:** Fixed 2026-12-14, live — PR #550 → `main` `9a74492`, VPS worker redeployed from `fa2ed6d` (md5 checked).
+**Tags:** `audit`, `analytics`, `gtm`, `report`
+**Seen:** reports 239 (meser10.co.il), 240 (bigcars.co.il), 288 (baitshelmilim.co.il) — minor issue MI-004, third repeat. 288: the page loads only `googletagmanager.com/gtag/js?id=G-3XXL9E6KJ9`, no `GTM-…` anywhere, yet «Detected technologies» shows Google Tag Manager next to Google Analytics 4.
+
+**Cause:** the technology rule in `AuditCollector.java` also accepted `window.google_tag_manager`. gtag.js creates that object too (it runs on the GTM runtime): on 288 its keys are `G-3XXL9E6KJ9`, `dataLayer`, `tcf`… — no `GTM-` key.
+
+**Fix:** the window check now needs a `GTM-…` key in `window.google_tag_manager`; `gtm.js` in the page and a `GTM-…` id in the HTML still count.
+
+**Prevent:** a vendor's global object is not proof of a product when several of its tags share one runtime: check the container/account id (`GTM-`, `G-`, `AW-`).
+
+---
+
+## PIT-203 — Soft-save from an admin tab opened before a CMS script reverts the script's write
+
+**Tags:** `payload`, `cms`, `scripts`, `admin`
+**Seen:** 2026-12-14 — `scripts/patch-privacy-meta-capi.ts` wrote the privacy policy (EN/RU/HE + `statementDate`); the owner then soft-saved Legal — Privacy Policy from a tab opened earlier. RU §4/§5 went back to the old text and the shared `statementDate` to 2026-12-07; EN/HE stayed new.
+
+**Cause:** The admin form holds the document as loaded. Save sends that whole state for the open locale plus non-localized fields, so it overwrites what a script wrote in between. The script itself cannot bust the cache (`revalidateTag` outside a request), so a soft-save is always needed after it.
+
+**Fix:** Re-ran the script (idempotent: `--dry` showed only RU and the date), checked the tables in the DB, soft-saved again from a freshly loaded tab.
+
+**Prevent:** After a CMS script: reload the admin page (F5), then Save without changes. Verify in the DB or on the live page for every locale, not only the one open in the admin.
+
+---
+
+## PIT-202 — Meta campaign `OUTCOME_LEADS` saw 0 leads: server CAPI waited for cookie Accept
+
+**Tags:** `meta`, `capi`, `consent`, `ads`, `attribution`
+**Seen:** 2026-12-14 — Meta campaign `120252415704760749` (`meta_leads_audit_en_hold_on_video`): 9 link clicks, 1 `landing_page_view`, 0 `Lead`, while `contact_submissions` #289 and #290 came from it (`lp-events`: `utm_campaign=meta_leads_audit_en_hold_on_video`, `audit_submit`).
+
+**Cause:** Since PIT-196 part 2 (2026-12-07) `/api/contact` sent the Meta CAPI `Lead` only with `cookie_consent=accepted`. Ad visitors rarely press Accept: #289 never touched the banner, #290 pressed Decline 6 s *after* the submission was saved (`lp-events` `cookie_banner: declined` is later than `contact_submissions.created_at`). Server and browser both stayed silent, so Meta optimised a Lead campaign blind. GA4 has no rows for the same reason (not configured before Accept) — by design.
+
+**Fix:** Owner decision 2026-12-14: the server `Lead` goes out on every form submission whatever the banner choice (`src/app/api/contact/route.ts`); the choice is only logged (`consent=` in `[api/contact] Meta CAPI Lead sent`, `cookieBannerChoice()` in `src/lib/metaCapi.ts`). **Second owner decision the same day:** no cookie banner on the AI-audit landings `ai-audit-{en,ru,he}.erythro.ai` — the banner and the policy stay on erythro.ai. `isNoBannerLpHost()` / `NO_BANNER_LP_HOST_RE` (`src/lib/privacyConsent.ts`) make `hasAcceptedConsent()` true on those hosts (an old `declined` cookie is ignored there); the head script (`AnalyticsBootstrap.tsx`) uses the same regex: Consent Mode default `granted`, events pass. GA4, Google Ads, Meta Pixel, LinkedIn and Vercel Web Analytics load on the first page view; `<CookieConsent>` removed from `LeakLpClient`. On erythro.ai and the paid LPs (`audit-pro-*`, `audit-diag-*`) the banner works as before. Privacy policy §4 (two new paragraphs: no banner on the landings; CAPI) and §5 (Google / Meta / LinkedIn / Vercel: «on erythro.ai only after Accept») — `legalPages.ts`, CMS via `scripts/patch-privacy-meta-capi.ts`. `lp-events` no longer gets `cookie_banner` rows from the landings.
+
+**Prevent:** Before tightening consent on a server-side ad event, check what the ad platform will see for a visitor with no choice, and agree it with the owner. Read the ad funnel against `lp-events` (cookieless), not GA4. When the server event and the policy text disagree, change both in one PR.
+
+---
+
+## PIT-200 — Audit missed a WhatsApp button on a `wa.link` short link: «no messenger, no lead channels»
+
+**Status:** Fixed 2026-12-13 in branch `fix/audit-wa-link` (worktree `C:/dev/erythro-ai-wa-link`), not committed, worker not redeployed.
+**Tags:** `audit`, `lead-capture`, `whatsapp`, `report`
+**Seen:** 2026-12-12 — report 286, Free EN, craft-and-cast.com (Wix). The homepage button «שלחו לנו הודעה בוואטסאפ» links to `https://wa.link/org66q`; the page also has `tel:` and `mailto:` links.
+
+**Symptom:** top-3 №02 «No chat widget or direct WhatsApp/Telegram links» (Critical), «Lead channels: No lead channels found», «Instant contact channel: none», verdict «there is no form, messenger or chat»; on the `ai-audit-*` result screen «Inquiry form» is the biggest drop-off (−10% of 18%).
+
+**Cause:** messenger markers knew only `wa.me` / `api.whatsapp.com` (`AuditCollector.java`: homepage `lead_capture`, funnel page snapshot, technology list, technologies from messenger links) and `/wa\.me|whatsapp\.com/` in `render-v2-reports.mjs` `leadPathFromData`. `tel:` / `mailto:` were not collected at all.
+
+**Fix:** markers `wa.me`, `wa.link/`, `whatsapp.com`, `whatsapp://` (case-insensitive) in both collector snippets, the tech list and the renderer; CTA regex also knows `wa.link` and Hebrew «וואטסאפ». New fields `hasPhoneLink` / `hasEmailLink` (page snapshot, `lead_capture`, aggregated lead) → «Phone» / «E-mail» pills in «Lead path» and a factual verdict «no form, messenger or chat — visitors can only reach you by phone or e-mail» (still Critical). Phone and e-mail do not count as an instant channel and do not change the scale score.
+
+**Prevent:** before a report says «there is no X», check the live page for every common form of X (short links, app schemes, localized button text). Messenger-link detection lives in four places in `AuditCollector.java` and one in `render-v2-reports.mjs` — change them together.
+
+---
+
 ## PIT-199 — Cloudflare Access on `/admin*` throws editors out of Payload
 
-**Status:** Fixed in code 2026-12-10 (branch `feat/audit-nurture`); Access app removal and WAF rule are done in the Cloudflare dashboard.
+**Status:** Fixed 2026-12-10 — PR #534 on prod, Access app deleted in the dashboard, `/admin` → 404.
 **Tags:** `cloudflare`, `access`, `zero-trust`, `payload`, `admin`, `security`
 
 **Symptom:** While working in the admin the editor is sent to the `*.cloudflareaccess.com` login again and again. After signing in, the return to the page often fails (lands on a technical URL or on the dashboard).
 
 **Cause:** Payload admin is a single-page app: navigation loads data with background RSC requests (`/admin/…?_rsc=`). Cloudflare Access answers those with `302` to `*.cloudflareaccess.com` once its session expires (about 24 h). The browser blocks a cross-origin redirect for a fetch, Next.js falls back to a full page load, and Access then returns to the URL of the background request, not the page. Access also never protected the data: `/api/users/login` and `/api/*` were outside `/admin*`.
 
-**Fix:** Access app for `erythro.ai/admin*` removed. The admin public path comes from server env `PAYLOAD_ADMIN_ROUTE` (`src/lib/adminRoute.ts`, never in code: the repo is public). `src/proxy.ts` rewrites `<route>/…` → the fixed `(payload)/admin` folder and answers plain `/admin` with the site 404 (matcher also covers `/admin/:path*` with dots). In-code admin links go through `withAdminRoute()`. `next.config.ts` admin CSP header follows the same segment (headers match the requested path, before the rewrite). `Users.ts`: 5 attempts → 15 min lock, server sessions, secure `Lax` cookie. Cloudflare WAF rate limit on `POST /api/users/login` and `/api/users/forgot-password`.
+**Fix:** Access app for `erythro.ai/admin*` removed. The admin public path comes from server env `PAYLOAD_ADMIN_ROUTE` (`src/lib/adminRoute.ts`, never in code: the repo is public). `src/proxy.ts` rewrites `<route>/…` → the fixed `(payload)/admin` folder and answers plain `/admin` with the site 404 (matcher also covers `/admin/:path*` with dots). In-code admin links go through `withAdminRoute()`. `next.config.ts` admin CSP header follows the same segment (headers match the requested path, before the rewrite). `Users.ts`: 5 attempts → 15 min lock, server sessions, secure `Lax` cookie. No WAF rule on login: the Free plan's only rate limiting rule covers `/api/contact` (owner chose not to extend it).
 
 **Prevent:** Never put Cloudflare Access (or any auth that answers with a cross-origin redirect) in front of a Next.js app-router UI: background requests cannot follow it. Protect the app's own login and API instead. Never hardcode `/admin/…` links: use `withAdminRoute()`.
 
@@ -252,6 +308,51 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 **Fix (owner approved):** Training → Allow (do not block), Agents → Allow (do not block). All checked bot user agents now get 200. `Content-Signal: ai-train=no` in robots.txt stays as a request. Meta-ExternalAgent crawls `/_next/image` a lot; it can be blocked separately in AI Crawl Control → Security.
 
 **Prevent:** A correct `robots.txt` does not prove access. After any Cloudflare change, request `/` and `/llms.txt` with each bot user agent and expect 200.
+
+---
+
+## PIT-197 — Google gets cookieless pings before cookie Accept (Consent Mode «denied» is not «off»)
+
+**Tags:** `consent`, `privacy`, `gtag`, `meta-pixel`, `google-ads`
+**Seen:** 2026-12-07 — `ai-audit-en.erythro.ai`, no choice in the banner: `ccm/collect` page_view and GA4 `g/collect` `lp_step` / `form_start` with `gcs=G100`.
+
+**Cause:** gtag.js was loaded in `<head>` with consent denied (PIT-108). In that mode Google sets no cookies but still receives the page URL with `utm_*`, IP and browser data. The Meta `<noscript>` pixel also fired without consent.
+
+**Fix:** (owner decision, strict opt-in) `AnalyticsBootstrap.tsx` is a stub; gtag.js and fbevents.js load only after Accept. The stub drops `event` commands unless the cookie is `accepted`; Decline sets `ga-disable-…`. `<noscript>` pixel and `needsEagerAdAnalytics` removed.
+
+**Follow-up (same day):** after this change the Meta Pixel sent nothing after Accept. `fbq('consent','revoke')` queued before fbevents.js loads locks the queue, and the `grant` behind it never runs (organic pages had this since the 2026-10-26 defer). The loader now queues only `init`; `grant` and one PageView come from `AnalyticsLoader`.
+
+**Cost:** Google Ads may show the tag as inactive / not found (PIT-108 symptom); no modelled conversions; a `gclid` is lost if Accept comes after moving to another page.
+
+**Prevent:** Check the Network panel, not only cookies, before saying «nothing is sent without consent».
+
+---
+
+## PIT-196 — A form submit turned an explicit cookie Decline into Accept
+
+**Tags:** `consent`, `privacy`, `analytics`, `forms`, `ads`
+**Seen:** 2026-12-07 — code review of the cookie banner on `ai-audit-*` (the privacy policy promises no measurement cookies after Decline).
+
+**Cause:** `ensureAnalyticsConsentAndGaConfig()` ran on every lead and payment and always called `setConsentValue('accepted')`. It was meant for visitors who ignored the banner, but never checked for `declined`, so Google, Meta and LinkedIn were switched on after a refusal.
+
+**Fix:** `src/lib/adsConversion.ts` — the function returns `false` when the stored choice is `declined`; free audit, order, contact and purchase trackers then send nothing. **Second part (2026-12-07, owner decision):** no choice in the banner is not consent either. `ensureAnalyticsConsentAndGaConfig()` works only after Accept and never writes the cookie; with no choice yet, conversions wait in page memory and are sent only if Accept comes later on the same page. Server Meta CAPI in `/api/contact` also required `accepted` (was: not `declined`) — reverted 2026-12-14, now sent whatever the choice (PIT-202). Lead source no longer depends on ad tags: `utm_*` + referrer host are saved on `contact_submissions` (`src/lib/leadAttribution.ts`). The banner choice is logged in `lp-events` as `cookie_banner` (`action`: shown | accepted | declined).
+
+**Prevent:** Only `CookieConsent.tsx` may call `setConsentValue`. A form checkbox, submit or payment is never consent to ad tags. Check the browser path and the server path (CAPI) together.
+
+---
+
+## PIT-195 — Two `Inter()` calls in next/font download the same file twice; one ₪ pulls latin-ext
+
+**Tags:** `nextjs`, `next-font`, `lcp`, `landing`, `cwv`
+**Seen:** 2026-12-07 — `ai-audit-en.erythro.ai`, mobile PSI 74–81, LCP 4.6 s (H1 text).
+
+**Cause:** (1) `inter` and `interCyrillic` both compile to the family name "Inter" with the same unicode-ranges (`subsets` only picks the preload). The later, non-preloaded latin face wins, so the preloaded 48 KB file is wasted and fetched again under another URL. (2) ₪ (U+20AA) is in Inter latin-ext: one character = 85 KB. (3) The H1 (LCP element) faded in from `opacity: 0` + blur. (4) The landing got the whole CMS content as client props (~100 KB of JSON in the HTML).
+
+**Fix:** One `Inter()` in `src/lib/fonts.ts`; one-glyph `inter-shekel.woff2` (2 KB) first in the landing font stack; H1 animates with transform only (`.lk-rise-lcp`); `LeakLpClient` gets only `phone`, `cookieConsent` and the audit `form`.
+
+**Prevent:** In the network tab each font file must appear once. Never start the LCP element at opacity 0. Pass client components only the fields they render.
+
+---
 
 ## PIT-194 — Visitor country is the Cloudflare edge, not the visitor
 
@@ -2104,7 +2205,7 @@ After a Payload or storage-plugin bump, diff the generated Drizzle schema agains
 
 **Prevent:** Follow `docs/architecture/google-ads-conversions.md`. Do not paste a second Google tag. Do not count a landing-page view as a purchase. Confirm in Tag Assistant: a «Конверсия» hit and an empty console, then wait hours before treating «Неактивно» as a code bug.
 
-**Organic defer (2026-10-26):** Marketing pages without ad params may delay `gtag.js` / `fbevents` until cookie Accept or the first conversion (`requestAnalyticsScripts`). **Do not** defer on paid query params, ads LP hosts, `/lp/audit/*`, `/audit`, or `/order/*` — those stay eager in head (same Consent Mode denied → grant on Accept). See `needsEagerAdAnalytics` / `AnalyticsBootstrap`.
+**Replaced 2026-12-07 (PIT-197):** no page loads tags before Accept any more. Old rule: **Organic defer (2026-10-26):** Marketing pages without ad params may delay `gtag.js` / `fbevents` until cookie Accept or the first conversion (`requestAnalyticsScripts`). **Do not** defer on paid query params, ads LP hosts, `/lp/audit/*`, `/audit`, or `/order/*` — those stay eager in head (same Consent Mode denied → grant on Accept). See `needsEagerAdAnalytics` / `AnalyticsBootstrap`.
 
 ---
 
@@ -3195,3 +3296,5 @@ The full Pro run (10 funnel URLs, 3 locales, PSI, Gemini) then completes locally
 - [ ] Lexical `<RichText>` with Media uploads: use `richTextConverters` so video is `<video>`, not a filename link (PIT-167)
 - [ ] New Payload collection: also add `payload_locked_documents_rels.<slug>_id` FK or create/update fails after insert (PIT-169)
 - [ ] Public demos/samples: static data in code or `public/`, never a live CMS row (`?sample=1`, PIT-192)
+- [ ] Messenger links: `wa.link/`, `whatsapp://`, `whatsapp.com` count as WhatsApp in all collector snippets and `leadPathFromData`; `tel:` / `mailto:` are lead channels, not instant ones (PIT-200)
+- [ ] Google Tag Manager in technologies only with a container id: `gtm.js`, `GTM-…` in HTML or a `GTM-` key in `window.google_tag_manager`; gtag.js alone is GA4 / Ads (PIT-204)

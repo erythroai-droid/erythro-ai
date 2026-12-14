@@ -3,6 +3,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { consumeContactRateLimit, getRequestIp } from '@/lib/contactRateLimit'
 import { isBotUserAgent, parseLpFunnelEvent } from '@/lib/lpFunnelEvent'
+import { LP_INTERNAL_COOKIE } from '@/lib/lpInternalDevice'
 
 export const runtime = 'nodejs'
 
@@ -16,6 +17,9 @@ const PURGE_SAMPLE = 0.02
  * The IP is used in memory for the rate limit only.
  */
 export async function POST(request: NextRequest) {
+  // Own device (marked via /api/lp-internal): not a visitor, keep it out of the log.
+  if (request.cookies.has(LP_INTERNAL_COOKIE)) return new NextResponse(null, { status: 204 })
+
   const ip = getRequestIp(request)
   const limited = consumeContactRateLimit(`lp-event:${ip}`, Date.now(), undefined, {
     limit: 120,

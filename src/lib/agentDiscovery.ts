@@ -66,15 +66,12 @@ export function buildAcpDiscoveryDocument() {
       version: '2025-01',
       supported_versions: ['2025-01', '1.0.0', '0.1'],
     },
-    api_base_url: `${SITE_URL}/api/acp`,
+    // There is no ACP API: agents read brand facts here, people order on `/order/{slug}` pages.
+    api_base_url: `${SITE_URL}/api/mcp`,
     transports: ['http', 'rest', 'mcp'],
     capabilities: {
-      services: [
-        'catalog',
-        'checkout',
-        'orders',
-        'delegate_payment',
-      ],
+      // Only what works today; do not list checkout / orders / delegate_payment without an API.
+      services: ['catalog'],
       extensions: [
         'currency_conversion',
         'localized_content',
@@ -89,7 +86,8 @@ export function buildAcpDiscoveryDocument() {
       },
     },
     endpoints: {
-      catalog: `${SITE_URL}/order`,
+      // `/order` itself is 404; the homepage lists every plan with its `/order/{slug}` link.
+      catalog: `${SITE_URL}/`,
       contact: `${SITE_URL}/contacts`,
       mcp: `${SITE_URL}/api/mcp`,
     },

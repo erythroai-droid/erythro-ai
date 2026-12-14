@@ -1,21 +1,21 @@
 'use client'
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { useBackdropContrast } from '@/hooks/useBackdropContrast'
-import CookieConsent from '@/components/CookieConsent'
-import { SiteContentProvider, useSiteContent } from '@/components/SiteContentProvider'
+import { SiteContentProvider } from '@/components/SiteContentProvider'
 import { CalcCopyProvider, CalcCtaVisualProvider, CalcPaletteProvider, CalcResult, type CalcPalette } from '@/components/audit/CalcReport'
 import { leakResultCopy } from '@/lib/leakResultCopy'
 import { displayDomain } from '@/lib/displayDomain'
 import LeakCalcPanel from '@/components/leak-lp/LeakCalcPanel'
 import LeakPromoSlider from '@/components/leak-lp/LeakPromoSlider'
 import LeakFinalCta, { LeakFixVisual, leakFixTitle } from '@/components/leak-lp/LeakFinalCta'
+import LeakHowReport from '@/components/leak-lp/LeakHowReport'
 import LeakToolsGraph from '@/components/leak-lp/LeakToolsGraph'
 import { useLeakCalcFlow } from '@/components/leak-lp/useLeakCalcFlow'
 import { Reveal, usePrefersReducedMotion } from '@/components/leak-lp/motion'
-import type { SiteContent } from '@/lib/defaultContent'
-import type { AuditPageContent } from '@/lib/auditPage'
+import { defaultSiteContent, type SiteContent } from '@/lib/defaultContent'
+import type { AuditFormPageContent } from '@/lib/auditPage'
 import {
   AUDIT_LP_LOCALES,
   LEAK_LP_HOST_BY_LOCALE,
@@ -25,6 +25,7 @@ import {
   type AuditLpLocale,
 } from '@/lib/auditLp'
 import { tCalc, type Localized } from '@/lib/auditCalcCopy'
+import type { LeakLpAdHero } from '@/lib/leakLpAdHero'
 import { leakLpCopy as c } from '@/lib/leakLpCopy'
 import { bindLeakLpClickTracking, trackLeakLp, trackLeakLpLangSwitch } from '@/lib/leakLpAnalytics'
 import { startLpFunnel } from '@/lib/lpFunnelLog'
@@ -102,6 +103,39 @@ function EngineSwap() {
 }
 
 /**
+ * The audit in numbers, under the hero paragraph, counting up on load.
+ * The count is CSS only (.lk-count): the real digits are in the markup and keep the width, so nothing jumps.
+ */
+function HeroStats({ locale }: { locale: string }) {
+  return (
+    <div className="lk-hero-stats lk-rise" style={{ animationDelay: '240ms' }}>
+      <ul>
+        {c.stats.map((s, i) => {
+          // "60+" → "" 60 "+"; "~5" → "~" 5 "".
+          const [, before = '', digits = s.v, after = ''] = s.v.match(/^(\D*)(\d+)(.*)$/) ?? []
+          return (
+            <li key={s.v}>
+              <span className="lk-hero-stat-v" dir="ltr">
+                {before}
+                {Number(digits) > 0 ? (
+                  <span className="lk-count" style={{ ['--lk-to' as string]: digits, ['--lk-i' as string]: i }}>
+                    {digits}
+                  </span>
+                ) : (
+                  digits
+                )}
+                {after}
+              </span>
+              <span className="lk-hero-stat-l">{tCalc(s.l, locale)}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/**
  * Scroll so a section lands exactly under the sticky header. Its position is computed from the flow:
  * main top + heights and margins of the sections before it.
  */
@@ -116,7 +150,8 @@ function scrollToStack(target: Element | null) {
   }
   const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lk-head')) || 72
   window.scrollTo({ top: Math.max(0, Math.round(y - head)), behavior: 'smooth' })
-  history.replaceState(null, '', target.id ? `#${target.id}` : window.location.pathname + window.location.search)
+  // No #section in the address: with it every reload would jump back to that section.
+  if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search)
 }
 
 // Same wording as the main site's side scroll control.
@@ -128,15 +163,13 @@ const SIDE_COPY = {
 } satisfies Record<string, Localized>
 
 /**
- * "There is more below" aids, styled like the main site's side control:
- * desktop — fixed on the right: Top · 01 | track with a red beacon | 06 · Scroll (next section);
- * phones/tablets — a thin "Scroll" cue with the same track at the bottom of the first screen, hidden once scrolling starts.
+ * Desktop side control, styled like the main site's: Top · 01 | track with a red beacon | 06 · Scroll (next section).
+ * No cue at the bottom of the screen: on phones it sat on the form button and took its taps.
  * Section positions are computed from the flow (main top + heights + margins).
  */
 function ScrollAids({ locale }: { locale: string }) {
   const [active, setActive] = useState(0)
   const [count, setCount] = useState(0)
-  const [atTop, setAtTop] = useState(true)
   const tops = useRef<number[]>([])
   const sideRef = useRef<HTMLDivElement>(null)
   const overDark = useBackdropContrast(sideRef, 'light')
@@ -163,7 +196,6 @@ function ScrollAids({ locale }: { locale: string }) {
         if (t <= y) i = k
       })
       setActive(i)
-      setAtTop(window.scrollY < 40)
     }
     measure()
     onScroll()
@@ -190,31 +222,39 @@ function ScrollAids({ locale }: { locale: string }) {
   const last = active >= count - 1
   // Same visual language as the main site's side control: 9px tracked caps, a 1px track with a red beacon.
   return (
-    <>
-      <div ref={sideRef} data-contrast-ignore="" data-dark={overDark ? '' : undefined} className="lk-side fixed end-[44px] top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2.5 lg:flex">
-        <button type="button" onClick={() => go(0)} className="lk-side-word" aria-label={tCalc(SIDE_COPY.topAria, locale)}>
-          {tCalc(SIDE_COPY.top, locale)}
-        </button>
-        <div className="flex items-center gap-2" aria-label={`${pad2(active + 1)} / ${pad2(count)}`}>
-          <span className="lk-side-num">{pad2(active + 1)}</span>
-          <span className="lk-side-track" aria-hidden="true">
-            <span className="lk-side-beacon" />
-          </span>
-          <span className="lk-side-num lk-side-num-muted">{pad2(count)}</span>
-        </div>
-        <button type="button" onClick={() => go(last ? 0 : active + 1)} className="lk-side-word" aria-label={tCalc(SIDE_COPY.downAria, locale)}>
-          {tCalc(SIDE_COPY.down, locale)}
-        </button>
-      </div>
-      {/* Phones/tablets: a thin cue at the bottom of the first screen, gone once scrolling starts. */}
-      <button type="button" onClick={() => go(1)} className="lk-scroll-hint fixed bottom-5 left-1/2 z-30 lg:hidden" data-hide={atTop ? undefined : ''} aria-label={tCalc(SIDE_COPY.downAria, locale)}>
-        <span className="lk-side-word lk-side-word-h">{tCalc(SIDE_COPY.down, locale)}</span>
+    <div ref={sideRef} data-contrast-ignore="" data-dark={overDark ? '' : undefined} className="lk-side fixed end-[44px] top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2.5 lg:flex">
+      <button type="button" onClick={() => go(0)} className="lk-side-word" aria-label={tCalc(SIDE_COPY.topAria, locale)}>
+        {tCalc(SIDE_COPY.top, locale)}
+      </button>
+      <div className="flex items-center gap-2" aria-label={`${pad2(active + 1)} / ${pad2(count)}`}>
+        <span className="lk-side-num">{pad2(active + 1)}</span>
         <span className="lk-side-track" aria-hidden="true">
           <span className="lk-side-beacon" />
         </span>
+        <span className="lk-side-num lk-side-num-muted">{pad2(count)}</span>
+      </div>
+      <button type="button" onClick={() => go(last ? 0 : active + 1)} className="lk-side-word" aria-label={tCalc(SIDE_COPY.downAria, locale)}>
+        {tCalc(SIDE_COPY.down, locale)}
       </button>
-    </>
+    </div>
   )
+}
+
+/**
+ * Phones: scroll position that shows the form down to its red button, above the cookie bar.
+ * Scrolls no further than needed (the end of the intro stays in view where it fits) and never past the form title.
+ * Other widths: 0.
+ */
+function formScrollTop(): number {
+  const card = document.getElementById(WINDOW_ID)
+  if (!card || !window.matchMedia('(max-width: 639px)').matches) return 0
+  const css = getComputedStyle(document.documentElement)
+  const head = parseFloat(css.getPropertyValue('--lk-head')) || 104
+  const bar = parseFloat(css.getPropertyValue('--cookie-consent-h')) || 0
+  const titleTop = (card.querySelector('h2, h3') ?? card).getBoundingClientRect().top
+  const buttonBottom = (card.querySelector('.lk-btn-red') ?? card).getBoundingClientRect().bottom
+  const delta = Math.min(titleTop - head - 12, buttonBottom + 16 - (window.innerHeight - bar))
+  return Math.max(0, Math.round(window.scrollY + delta))
 }
 
 const LANG_NAME: Record<AuditLpLocale, string> = { en: 'English', ru: 'Русский', he: 'עברית' }
@@ -242,7 +282,7 @@ function LeakLangSwitch({ locale }: { locale: AuditLpLocale }) {
     <nav aria-label={LANG_SWITCH_LABEL[locale]} data-lang-switch="" dir="ltr" className="flex shrink-0 items-center gap-0.5 rounded-[6px] border border-[var(--lk-line)] bg-white/60 p-0.5">
       {AUDIT_LP_LOCALES.map((l) =>
         l === locale ? (
-          <span key={l} aria-current="page" lang={l} title={LANG_NAME[l]} className={`${seg} bg-[var(--lk-stone-100)] text-[var(--lk-ink)]`}>
+          <span key={l} aria-current="page" lang={l} title={LANG_NAME[l]} className={`${seg} bg-[var(--lk-ink)] text-white`}>
             {l}
           </span>
         ) : (
@@ -277,10 +317,19 @@ function SectionHead({ kicker, title, sub, center = false }: { kicker: string; t
   )
 }
 
-function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageContent }) {
+function LeakLpInner({
+  locale,
+  page,
+  phone,
+  adHero,
+}: {
+  locale: AuditLpLocale
+  page: AuditFormPageContent
+  phone: string
+  adHero: LeakLpAdHero | null
+}) {
   const t = (f: Localized) => tCalc(f, locale)
   const flow = useLeakCalcFlow(locale)
-  const phone = useSiteContent().siteSettings.phone || ''
   const [waText, setWaText] = useState('')
   // LinkedIn visits get "Ref: LI" at the end of the prefilled WhatsApp text. Read after mount: SSR has no URL/UTM.
   const [fromLinkedIn, setFromLinkedIn] = useState(false)
@@ -296,6 +345,8 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
   const [openFaq, setOpenFaq] = useState<number | null>(0)
 
   const { stage, report, pillars } = flow
+  // Ad wording only while the form is open; the waiting and failed screens keep the default headline.
+  const hero = stage.name === 'form' ? adHero : null
   const stripDomain =
     stage.name !== 'form' && 'submitted' in stage && stage.submitted.website
       ? displayDomain(stage.submitted.website)
@@ -317,7 +368,7 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
         html.style.removeProperty('--lk-head')
       }
     }
-    // From 640px sections are stacked (sticky under the header, the next slides over — see .lk-stack in leakLp.css).
+    // From 640px sections are stacked (sticky under the header, the next peeks out below and slides over — see .lk-stack in leakLp.css).
     // A section taller than the room under the header is marked data-tall and scrolls normally; proximity snapping
     // docks sections under the header. Phones keep normal flow without snapping.
     const els = Array.from(document.querySelectorAll<HTMLElement>('main [data-stack]'))
@@ -339,7 +390,33 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
       })
     }
     fit()
-    const ro = new ResizeObserver(fit)
+    // Section heights depend on the cookie bar (leakLp.css). When it closes mid-page, keep the reader on the same spot.
+    const barHeight = () => parseFloat(getComputedStyle(html).getPropertyValue('--cookie-consent-h')) || 0
+    let bar = barHeight()
+    let heights = els.map((el) => el.offsetHeight)
+    let lastY = window.scrollY
+    const onScroll = () => {
+      lastY = window.scrollY
+    }
+    const keepPlace = () => {
+      const next = els.map((el) => el.offsetHeight)
+      if (stackMq.matches && bar !== barHeight()) {
+        let before = 0
+        let after = 0
+        for (let i = 0; i < els.length - 1 && before + heights[i] <= lastY + 1; i++) {
+          before += heights[i]
+          after += next[i]
+        }
+        if (after !== before) window.scrollTo({ top: lastY + after - before, behavior: 'instant' })
+      }
+      bar = barHeight()
+      heights = next
+    }
+    const ro = new ResizeObserver(() => {
+      fit()
+      keepPlace()
+    })
+    window.addEventListener('scroll', onScroll, { passive: true })
     els.forEach((el) => ro.observe(el))
     if (headRef.current) ro.observe(headRef.current)
     window.addEventListener('resize', fit)
@@ -354,6 +431,7 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
     }
     return () => {
       ro.disconnect()
+      window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', fit)
       html.style.scrollSnapType = ''
       html.style.scrollPaddingTop = ''
@@ -390,10 +468,52 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
     }
   }, [sampleHref])
 
+  // Phones: a reload starts from the first screen (then glides to the form) instead of the old scroll position.
+  // The browser keeps this setting with the history entry, so it already applies when the page reloads.
+  useEffect(() => {
+    if (stage.name !== 'form') return
+    const phone = window.matchMedia('(max-width: 639px)')
+    const apply = () => {
+      history.scrollRestoration = phone.matches ? 'manual' : 'auto'
+    }
+    apply()
+    phone.addEventListener('change', apply)
+    return () => {
+      phone.removeEventListener('change', apply)
+      history.scrollRestoration = 'auto'
+    }
+  }, [stage.name])
+
+  // Phones: the form starts below the first screen, so the page glides to it once after load.
+  // Any touch, key or scroll before that cancels it; #anchors, the demo and report links keep their own position.
+  const glided = useRef(false)
+  useEffect(() => {
+    if (glided.current || stage.name !== 'form' || flow.formStep !== 1 || window.location.hash.length > 1) return
+    const cancelOn = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const
+    const stop = () => {
+      window.clearTimeout(timer)
+      cancelOn.forEach((e) => window.removeEventListener(e, cancel))
+    }
+    const cancel = () => {
+      glided.current = true
+      stop()
+    }
+    const timer = window.setTimeout(() => {
+      stop()
+      glided.current = true
+      const top = formScrollTop()
+      if (window.scrollY > 10 || top === 0) return
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' })
+    }, 900)
+    cancelOn.forEach((e) => window.addEventListener(e, cancel, { passive: true }))
+    return stop
+  }, [stage.name, flow.formStep])
+
   // Final CTA: smooth scroll back up to the form, then put the cursor in the first field.
   const toForm = () => {
     trackLeakLp('lp_cta_click', { cta: 'to_form' })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: formScrollTop(), behavior: 'smooth' })
     // First visible field (skips the hidden anti-spam trap input).
     window.setTimeout(() => {
       const field = Array.from(document.querySelectorAll<HTMLInputElement>(`#${WINDOW_ID} input`)).find((i) => i.offsetParent !== null && i.type !== 'hidden' && !i.name.startsWith('hp_'))
@@ -436,17 +556,14 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
         </div>
       ) : null}
       <div className="relative mx-auto flex h-[72px] max-w-none items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        <div className="flex min-w-0 shrink-0 items-center gap-2.5 sm:gap-4">
-          <a href={mainSiteUrlWithLang('/', locale)} aria-label="Erythro.ai" dir="ltr" className="flex shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/logo/Logo_digital-on-light.svg" alt="Erythro.ai" width={235} height={74} className="h-11 w-auto sm:h-14" />
-          </a>
-          <LeakLangSwitch locale={locale} />
-        </div>
+        <a href={mainSiteUrlWithLang('/', locale)} aria-label="Erythro.ai" dir="ltr" className="flex shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/logo/Logo_digital-on-light.svg" alt="Erythro.ai" width={235} height={74} className="h-11 w-auto sm:h-14" />
+        </a>
         {stage.name === 'form' ? (
-          // Logo + language switch take the room on the left: below 1280px the RU section links no longer fit
-          // between the header groups (they wrapped at 1024), so the section links show from 1280 only.
-          <nav aria-label="Sections" className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-6 whitespace-nowrap xl:flex 2xl:gap-8">
+          // WhatsApp + language switch take the room on the end side: below 1280px the RU section links no longer fit
+          // between the header groups, so the section links show from 1280 only, packed tight up to 1440.
+          <nav aria-label="Sections" className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap xl:flex min-[1440px]:gap-6 2xl:gap-8">
             {[
               { h: '#checks', l: c.navChecks },
               { h: '#how', l: c.navHow },
@@ -475,6 +592,8 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
               <span className="truncate">{t(c.headerWaCta)}</span>
             </a>
           ) : null}
+          {/* Last in the header (end side); on phones WhatsApp is the floating button, so the switch stands alone. */}
+          <LeakLangSwitch locale={locale} />
         </div>
       </div>
     </header>
@@ -566,21 +685,25 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
         {/* ================= HERO + PRODUCT WINDOW ================= */}
         {/* Hero stays put while the next block slides over it (as on the main site). Sticks once its bottom reaches the viewport bottom, so a hero taller than the screen is fully seen first. */}
         <section data-stack="" className="lk-stack overflow-clip">
-          <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-start gap-10 px-4 pb-12 pt-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:gap-14 lg:pb-10 lg:pt-16 max-sm:pt-9">
-            <div className="flex flex-col items-start gap-6 text-start">
+          {/* Form step on desktop: the text column is centred on the (taller) form card, so short copy does not hug the top.
+              Other steps keep the top alignment: the result column is far taller than the text. */}
+          <div className={`mx-auto grid max-w-[1200px] grid-cols-1 items-start gap-10 px-4 pb-12 pt-14 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:gap-14 lg:pb-10 lg:pt-16 max-sm:pt-9 ${stage.name === 'form' ? 'lg:items-center' : ''}`}>
+            <div className="lk-hero-copy flex flex-col items-start gap-6 text-start">
               <span className="lk-rise lk-badge-dark" style={{ animationDelay: '0ms' }}>
                 <span className="size-1.5 rounded-full bg-[var(--lk-red)]" />
-                {t(c.heroKicker)}
+                {hero ? hero.kicker : t(c.heroKicker)}
               </span>
               <h1
-                className={`lk-display lk-rise m-0 leading-[1.05] ${
+                className={`lk-display lk-rise-lcp m-0 leading-[1.05] ${
                   stage.name === 'waiting' || stage.name === 'opening'
                     ? 'text-[30px] sm:text-[36px] lg:text-[40px]'
                     : 'text-[38px] sm:text-[52px] lg:text-[60px]'
                 }`}
                 style={{ animationDelay: '80ms' }}
               >
-                {t(c.heroL1)} <span className="text-[var(--lk-faint)]">{t(c.heroL2)}</span>
+                {hero ? hero.l1 : t(c.heroL1)}{' '}
+                {/* Ad headline = two sentences: the second starts on its own line, as on the banner. */}
+                <span className={`text-[var(--lk-faint)] ${hero ? 'block text-balance' : ''}`}>{hero ? hero.l2 : t(c.heroL2)}</span>
               </h1>
               {stage.name === 'waiting' || stage.name === 'opening' ? (
                 // While the audit runs: promo videos (16:9) instead of the sub-heading and proof line.
@@ -589,9 +712,16 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
                 </div>
               ) : (
                 <>
-                  <p className="lk-rise m-0 max-w-[540px] text-[17px] leading-[1.5] text-[var(--lk-muted)]" style={{ animationDelay: '160ms' }}>
-                    {t(c.heroSub)} <EngineSwap /> {t(c.heroSubTail)}
+                  <p className={`lk-rise-lcp m-0 max-w-[540px] text-[17px] leading-[1.5] text-[var(--lk-muted)] ${hero ? 'text-pretty' : ''}`} style={{ animationDelay: '160ms' }}>
+                    {hero ? (
+                      hero.sub
+                    ) : (
+                      <>
+                        {t(c.heroSub)} <EngineSwap /> {t(c.heroSubTail)}
+                      </>
+                    )}
                   </p>
+                  <HeroStats locale={locale} />
                   <p className="lk-rise m-0 text-[13px] leading-[1.5] text-[var(--lk-faint)]" style={{ animationDelay: '320ms' }}>
                     {t(c.heroProof)}
                   </p>
@@ -602,7 +732,7 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
             {/* Product window */}
             <div id={WINDOW_ID} className="lk-rise w-full scroll-mt-24" style={{ animationDelay: '200ms' }}>
               <div className="overflow-hidden rounded-[10px] border border-[var(--lk-line-2)] border-t-[3px] border-t-[var(--lk-red)] bg-white shadow-[0_24px_48px_-36px_rgba(0,0,0,0.22)]">
-                <LeakCalcPanel locale={locale} page={page} flow={flow} waHref={waHref} sampleHref={sampleHref} />
+                <LeakCalcPanel locale={locale} page={page} flow={flow} waHref={waHref} sampleHref={sampleHref} adHero={hero} />
 
                 <div className="flex items-center justify-center gap-1.5 border-t border-[var(--lk-line)] bg-[var(--lk-stone-50)] px-4 py-2 text-xs text-[var(--lk-faint)]">
                   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3.5">
@@ -629,7 +759,7 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
             </section>
 
             {/* ================= BENTO ================= */}
-            <section id="checks" data-stack="" className="lk-stack scroll-mt-20 bg-[var(--lk-bg)]">
+            <section id="checks" data-stack="" className="lk-stack bg-[var(--lk-bg)]">
               <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-4 pb-12 pt-14 sm:px-6 lg:gap-6 lg:pb-4 lg:pt-16">
                 <Reveal>
                   <SectionHead kicker={t(c.bentoKicker)} title={t(c.bentoTitle)} sub={t(c.bentoSub)} />
@@ -667,8 +797,8 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
             </section>
 
             {/* ================= HOW (DARK) ================= */}
-            <section id="how" data-stack="" className="lk-stack lk-grad-dark scroll-mt-20 text-white">
-              <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-4 pb-12 pt-14 sm:px-6 lg:gap-10 lg:pb-10 lg:pt-16">
+            <section id="how" data-stack="" className="lk-stack lk-grad-dark text-white">
+              <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-4 pb-12 pt-14 sm:px-6 lg:gap-6 lg:pb-10 lg:pt-16">
                 <Reveal>
                   <div className="flex flex-col items-start gap-3 text-start">
                     <span className="lk-label !text-white/60">{t(c.howKicker)}</span>
@@ -711,19 +841,12 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
                     )
                   })}
                 </ol>
-                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-white/10 bg-white/10 lg:grid-cols-4">
-                  {c.stats.map((s) => (
-                    <div key={s.v} className="flex flex-col items-center gap-1 bg-[var(--lk-dark)] px-5 py-8 text-center sm:py-10">
-                      <span className="text-[36px] font-medium leading-none tracking-[-0.03em]" dir="ltr">{s.v}</span>
-                      <span className="text-sm leading-[1.5] text-white/60">{t(s.l)}</span>
-                    </div>
-                  ))}
-                </div>
+                <LeakHowReport locale={locale} sampleHref={sampleHref} />
               </div>
             </section>
 
             {/* ================= FAQ ================= */}
-            <section id="faq" data-stack="" className="lk-stack scroll-mt-20 bg-[var(--lk-bg)]">
+            <section id="faq" data-stack="" className="lk-stack bg-[var(--lk-bg)]">
               <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-8 px-4 pb-12 pt-14 sm:px-6 lg:pb-10 lg:pt-16">
                 <Reveal>
                   <SectionHead kicker={t(c.faqKicker)} title={t(c.faqTitle)} sub={t(c.faqSub)} />
@@ -775,9 +898,6 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
                 />
               </Reveal>
             </section>
-            {/* From 640px: room after the last section. A sticky section cannot outlast its container (main), so without it
-                the FAQ would leave while the final block slides over, and the final block would get no hold before the footer. */}
-            <div aria-hidden="true" className="hidden h-[40svh] sm:block" />
           </>
         ) : null}
       <footer className="relative z-10 bg-[var(--lk-dark)]">
@@ -796,13 +916,19 @@ function LeakLpInner({ locale, page }: { locale: AuditLpLocale; page: AuditPageC
 
 export default function LeakLpClient({
   locale,
-  content,
-  auditPageContent,
+  phone,
+  cookieConsent,
+  page,
+  adHero = null,
 }: {
   locale: AuditLpLocale
-  content: SiteContent
-  auditPageContent: AuditPageContent
+  phone?: string
+  cookieConsent: SiteContent['cookieConsent']
+  page: AuditFormPageContent
+  adHero?: LeakLpAdHero | null
 }) {
+  // No cookie banner on this landing (PIT-202); cookieConsent stays in the context for shared components.
+  const content = useMemo<SiteContent>(() => ({ ...defaultSiteContent, cookieConsent }), [cookieConsent])
   const isHebrew = locale === 'he'
   useEffect(() => {
     document.documentElement.lang = locale
@@ -817,7 +943,7 @@ export default function LeakLpClient({
 
   const font = isHebrew
     ? 'var(--font-heebo), "Heebo", system-ui, sans-serif'
-    : 'var(--font-inter), var(--font-inter-cyrillic), "Inter", system-ui, sans-serif'
+    : '"Inter Shekel", var(--font-inter), "Inter", system-ui, sans-serif'
 
   return (
     <SiteContentProvider value={content}>
@@ -831,11 +957,10 @@ export default function LeakLpClient({
         <CalcCopyProvider value={leakResultCopy}>
           <CalcPaletteProvider value={LK_REPORT_PALETTE}>
             <CalcCtaVisualProvider value={{ visual: <LeakFixVisual locale={locale} />, title: leakFixTitle(locale) }}>
-              <LeakLpInner locale={locale} page={auditPageContent} />
+              <LeakLpInner locale={locale} page={page} phone={phone || ''} adHero={adHero} />
             </CalcCtaVisualProvider>
           </CalcPaletteProvider>
         </CalcCopyProvider>
-        <CookieConsent locale={locale} theme="light" privacyHref={mainSiteUrlWithLang('/privacy', locale)} />
       </div>
     </SiteContentProvider>
   )

@@ -217,7 +217,7 @@ export default function HomeClient({
                 rtl={locale === 'he'}
                 showPoweredBy
               />
-              <CookieConsent locale={locale} theme={theme} />
+              <CookieConsent locale={locale} />
             </>
           ) : null}
         </div>

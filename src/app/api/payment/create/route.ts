@@ -21,6 +21,7 @@ import { verifyProOfferCheckoutAccess } from '@/lib/proOfferCheckoutAccess'
 import { getRequestIp, consumeContactRateLimit } from '@/lib/contactRateLimit'
 import { isContactHoneypotTriggered } from '@/lib/contactHoneypot'
 import { AUDIT_LP_TURNSTILE_ENABLED, isAuditLpHost } from '@/lib/auditLp'
+import { sanitizeLeadAttribution } from '@/lib/leadAttribution'
 import { readTurnstileToken, verifyTurnstileToken } from '@/lib/turnstile'
 import { requestHost } from '@/lib/vercelHost'
 import { routeHref } from '@/lib/localeRoutes'
@@ -198,6 +199,7 @@ export async function POST(request: NextRequest) {
         locale,
         source: 'audit',
         ip,
+        ...sanitizeLeadAttribution(body.attribution),
         ...(website ? { website } : {}),
         ...(auditLanguage ? { auditLanguage } : {}),
         planSlug,

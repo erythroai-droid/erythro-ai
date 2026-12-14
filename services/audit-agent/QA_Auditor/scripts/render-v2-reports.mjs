@@ -2327,10 +2327,14 @@ function leadPathFromData(auditData, tier) {
   const pages = tier === 'free' ? (home ? [home] : []) : tier === 'diagnostic' ? allPages.slice(0, 5) : allPages;
 
   const links = [...leads.flatMap((l) => l.messengerLinks || []), ...pages.flatMap((p) => p.messengerLinks || [])];
-  const whatsapp = links.some((h) => /wa\.me|whatsapp\.com/i.test(h));
+  // wa.link/… short links and whatsapp:// count as WhatsApp (craft-and-cast.com, report 286)
+  const whatsapp = links.some((h) => /wa\.me|wa\.link\/|whatsapp\.com|whatsapp:\/\//i.test(h));
   const telegram = links.some((h) => /t\.me\/|tg:\/\//i.test(h));
   const otherMessenger = links.some((h) => /viber:|m\.me\//i.test(h));
   const chat = leads.some((l) => l.hasChatWidget) || pages.some((p) => p.hasChatWidget);
+  // Phone and e-mail links: lead channels, but not instant (no reply within seconds)
+  const phone = leads.some((l) => l.hasPhoneLink) || pages.some((p) => p.hasPhoneLink);
+  const email = leads.some((l) => l.hasEmailLink) || pages.some((p) => p.hasEmailLink);
   const instant = whatsapp || telegram || otherMessenger || chat
     || leads.some((l) => l.hasInstantContactChannel) || pages.some((p) => p.hasInstantContactChannel);
   const formViaCta = leads.some((l) => l.openedFromTrigger && l.formsCount > 0) || pages.some((p) => p.formViaCta);
@@ -2373,7 +2377,7 @@ function leadPathFromData(auditData, tier) {
     known: leads.length > 0 || pages.length > 0,
     pages: pageCount, httpOk, pagesWithPath,
     inlineForm, formViaCta, hasForm, isProtected, startForm, entryForm, entryStep,
-    whatsapp, telegram, otherMessenger, chat, instant,
+    whatsapp, telegram, otherMessenger, chat, instant, phone, email,
   };
 }
 
@@ -3866,6 +3870,8 @@ ${P.stats.map(([b, t]) => `      <div class="stat"><b>${b}</b><span>${t}</span><
     if (lp.telegram) pills.push(pill(true, 'Telegram'));
     if (lp.otherMessenger) pills.push(pill(true, T('Мессенджер', 'Messenger', 'מסנג׳ר')));
     if (lp.chat) pills.push(pill(true, T('Онлайн-чат', 'Live chat', 'צ׳אט חי')));
+    if (lp.phone) pills.push(pill(true, T('Телефон', 'Phone', 'טלפון')));
+    if (lp.email) pills.push(pill(true, 'E-mail'));
     if (!pills.length) pills.push(pill(false, T('Каналы заявки не найдены', 'No lead channels found', 'לא נמצאו ערוצי פנייה')));
 
     const mark = (txt, st) => `<span${st === 'ok' ? '' : ` style="color:var(--${st === 'bad' ? 'bad' : 'warn'})"`}${lang === 'he' ? ' dir="ltr"' : ''}>${esc(txt)}</span>`;
@@ -3944,6 +3950,14 @@ ${P.stats.map(([b, t]) => `      <div class="stat"><b>${b}</b><span>${t}</span><
         : T(`Вердикт: ${scopeTxt} есть форма запуска (поле адреса сайта), контакт запрашивается на следующем шаге — регистрации или входе. Аудит не отправляет форму, поэтому защита этого шага от ботов не проверена.`,
           `Verdict: ${scopeTxt} there is a start form (site address field); the contact is asked on the next step — sign-up or sign-in. The audit does not submit the form, so that step's bot protection is not checked.`,
           `פסק דין: ${scopeTxt} יש טופס הפעלה (שדה כתובת אתר); פרטי הקשר נדרשים בשלב הבא — הרשמה או התחברות. הביקורת לא שולחת את הטופס, ולכן ההגנה של השלב הזה מבוטים לא נבדקה.`);
+    } else if (!lp.hasForm && !lp.instant && (lp.phone || lp.email)) {
+      // Phone / e-mail only: a lead is possible, but with no form or messenger it is still critical
+      badge = `<span class="badge crit">${T('Критично', 'Critical', 'קריטי')}</span>`;
+      const ch = lp.phone && lp.email ? T('по телефону или e-mail', 'by phone or e-mail', 'בטלפון או במייל')
+        : lp.phone ? T('по телефону', 'by phone', 'בטלפון') : T('по e-mail', 'by e-mail', 'במייל');
+      flowVerdict = T(`Вердикт: ${scopeTxt} нет ни формы, ни мессенджера, ни чата — связаться можно только ${ch}.`,
+        `Verdict: ${scopeTxt} there is no form, messenger or chat — visitors can only reach you ${ch}.`,
+        `פסק דין: ${scopeTxt} אין טופס, מסנג׳ר או צ׳אט — אפשר ליצור קשר רק ${ch}.`);
     } else if (!lp.hasForm && !lp.instant) {
       badge = `<span class="badge crit">${T('Критично', 'Critical', 'קריטי')}</span>`;
       flowVerdict = T(`Вердикт: ${scopeTxt} заявку оставить нельзя — нет ни формы, ни мессенджера, ни чата.`,

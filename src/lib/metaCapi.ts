@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { NextRequest } from 'next/server'
 import { ANALYTICS_META_PIXEL_ID } from '@/lib/analyticsEager'
-import { CONSENT_COOKIE, CONSENT_DECLINED } from '@/lib/privacyConsent'
+import { CONSENT_ACCEPTED, CONSENT_COOKIE, CONSENT_DECLINED } from '@/lib/privacyConsent'
 
 const GRAPH_API_VERSION = 'v24.0'
 const SEND_TIMEOUT_MS = 5_000
@@ -31,9 +31,17 @@ export function isMetaCapiConfigured(): boolean {
   return Boolean(accessToken())
 }
 
-/** Visitor explicitly declined cookies in the banner. */
-export function hasDeclinedConsent(request: NextRequest): boolean {
-  return request.cookies.get(CONSENT_COOKIE)?.value === CONSENT_DECLINED
+export type CookieBannerChoice = 'accepted' | 'declined' | 'none'
+
+/**
+ * Cookie banner choice at submit time — written to the CAPI log only. The server `Lead` goes out
+ * whatever the choice (owner decision 2026-12-14, PIT-202); browser tags still wait for Accept.
+ */
+export function cookieBannerChoice(request: NextRequest): CookieBannerChoice {
+  const value = request.cookies.get(CONSENT_COOKIE)?.value
+  if (value === CONSENT_ACCEPTED) return 'accepted'
+  if (value === CONSENT_DECLINED) return 'declined'
+  return 'none'
 }
 
 function sha256(value: string): string {

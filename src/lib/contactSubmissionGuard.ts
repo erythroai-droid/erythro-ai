@@ -13,6 +13,7 @@ import {
   sanitizePlainText,
   sanitizeWebsiteInput,
 } from '@/lib/contactSanitize'
+import { sanitizeLeadAttribution, type LeadAttribution } from '@/lib/leadAttribution'
 import { isFreeAuditPlanSlug } from '@/lib/orderPlans'
 import { toE164Phone } from '@/lib/phoneE164'
 
@@ -48,6 +49,8 @@ export type ContactSubmissionInput = {
   /** Free audit form: «Don’t email me tips and offers» (+ the notice version shown). */
   mailOptOut?: boolean
   mailNoticeVersion?: string
+  /** utm_* and referrer host of the visit (all forms). */
+  attribution: LeadAttribution
 }
 
 export type ContactGuardFailure = {
@@ -124,6 +127,7 @@ export function guardContactSubmission(body: unknown): ContactGuardResult {
     locale,
     source,
     privacyConsent: true,
+    attribution: sanitizeLeadAttribution(raw.attribution),
   }
 
   if (source === 'audit') {

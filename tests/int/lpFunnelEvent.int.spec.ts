@@ -32,6 +32,11 @@ describe('parseLpFunnelEvent', () => {
     })
   })
 
+  it('keeps the cookie banner choice', () => {
+    const row = parseLpFunnelEvent(body({ e: 'cookie_banner', d: { action: 'declined' } }), ctx)
+    expect(row).toMatchObject({ event: 'cookie_banner', data: { action: 'declined' } })
+  })
+
   it('rejects unknown events, bad visit codes, foreign hosts and junk', () => {
     expect(parseLpFunnelEvent(body({ e: 'purchase' }), ctx)).toBeNull()
     expect(parseLpFunnelEvent(body({ v: 'short' }), ctx)).toBeNull()

@@ -13,6 +13,8 @@ export const LP_FUNNEL_EVENTS = [
   'promo_video',
   'lang_switch',
   'audit_submit',
+  // action: shown | accepted | declined (CookieConsent)
+  'cookie_banner',
 ] as const
 
 export type LpFunnelEventName = (typeof LP_FUNNEL_EVENTS)[number]
