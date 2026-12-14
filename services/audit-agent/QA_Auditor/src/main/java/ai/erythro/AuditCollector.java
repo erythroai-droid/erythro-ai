@@ -603,8 +603,10 @@ public class AuditCollector {
                 ['Tailwind CSS', () => stylesheets.includes('tailwind') || has('tailwindcss')],
                 ['Bootstrap', () => win('bootstrap') || stylesheets.includes('bootstrap')
                     || has('bootstrap.min')],
+                // gtag.js (GA4 / Google Ads) also creates window.google_tag_manager, keyed by G-/AW- ids,
+                // so the object alone is not a GTM container: only a GTM-... key is (MI-004, PIT-204).
                 ['Google Tag Manager', () => has('googletagmanager.com/gtm.js') || /GTM-[A-Z0-9]+/.test(html)
-                    || win('google_tag_manager')],
+                    || Object.keys(window.google_tag_manager || {}).some(k => k.startsWith('GTM-'))],
                 ['Google Analytics 4', () => /G-[A-Z0-9]{6,}/.test(html + allJs)
                     || has('googletagmanager.com/gtag/js') || (win('gtag') && has('G-'))],
                 ['Meta Pixel', () => has('fbevents.js') || has('connect.facebook.net') || win('fbq')],
