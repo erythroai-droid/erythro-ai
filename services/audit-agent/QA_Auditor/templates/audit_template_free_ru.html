@@ -1996,6 +1996,9 @@ body[dir="rtl"] .logo {
   :root:root:root .filters, :root:root:root #empty { display: none !important; }
   /* keep the one-line footer on the last content page instead of a page of its own */
   :root:root:root .foot { padding-top: 0 !important; margin-top: -24px !important; font-size: 11px !important; break-before: avoid !important; page-break-before: avoid !important; }
+  /* advisory disclaimer sits right above the footer: its bottom margin absorbs the footer's -24px */
+  /* compact: with the footer it must fit the last content page, not open a page of its own */
+  :root:root:root .report-disclaimer { margin: 4px 0 26px !important; padding: 0 !important; font-size: 9px !important; line-height: 1.4 !important; break-inside: avoid; page-break-inside: avoid; break-before: avoid; page-break-before: avoid; }
   :root:root:root .check, :root:root:root .check::before, :root:root:root .check .chev, :root:root:root .check::details-content, :root:root:root .action, :root:root:root .chip { transition: none !important; animation: none !important; }
   * { transition: none !important; animation: none !important; }
 }
