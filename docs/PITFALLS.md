@@ -226,6 +226,19 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-203 — Soft-save from an admin tab opened before a CMS script reverts the script's write
+
+**Tags:** `payload`, `cms`, `scripts`, `admin`
+**Seen:** 2026-12-14 — `scripts/patch-privacy-meta-capi.ts` wrote the privacy policy (EN/RU/HE + `statementDate`); the owner then soft-saved Legal — Privacy Policy from a tab opened earlier. RU §4/§5 went back to the old text and the shared `statementDate` to 2026-12-07; EN/HE stayed new.
+
+**Cause:** The admin form holds the document as loaded. Save sends that whole state for the open locale plus non-localized fields, so it overwrites what a script wrote in between. The script itself cannot bust the cache (`revalidateTag` outside a request), so a soft-save is always needed after it.
+
+**Fix:** Re-ran the script (idempotent: `--dry` showed only RU and the date), checked the tables in the DB, soft-saved again from a freshly loaded tab.
+
+**Prevent:** After a CMS script: reload the admin page (F5), then Save without changes. Verify in the DB or on the live page for every locale, not only the one open in the admin.
+
+---
+
 ## PIT-202 — Meta campaign `OUTCOME_LEADS` saw 0 leads: server CAPI waited for cookie Accept
 
 **Tags:** `meta`, `capi`, `consent`, `ads`, `attribution`
