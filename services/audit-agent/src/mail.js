@@ -7,8 +7,8 @@ import { buildAuditPdfFilename, formatAuditOrderId } from './pdfFilename.js'
 
 const MAILBOX = 'order@erythro.ai'
 const SUPPORT_EMAIL = 'order@erythro.ai'
-/** Every client letter is also copied here, marked as a copy. `AUDIT_CLIENT_COPY_TO=off` disables. */
-const CLIENT_COPY_TO_DEFAULT = 'order@erythro.ai'
+/** Every client letter is also copied here, marked «Копия. Письмо №0». `AUDIT_CLIENT_COPY_TO=off` disables. */
+const CLIENT_COPY_TO_DEFAULT = 'erythro.ai@gmail.com'
 
 function clientCopyRecipient() {
   const raw = process.env.AUDIT_CLIENT_COPY_TO
@@ -334,12 +334,12 @@ export async function sendClientAuditEmail(input) {
   let copied = false
   if (copyTo && copyTo.toLowerCase() !== to.toLowerCase()) {
     const kind = input.waitingAccess ? 'ждёт доступа' : input.blocked ? 'сайт закрыт' : 'отчёт'
-    const note = `КОПИЯ письма клиенту (${kind}) · кому: ${to} · заказ ${orderId} · ${input.targetUrl}`
+    const note = `КОПИЯ · письмо №0 (${kind}) · кому: ${to} · заказ ${orderId} · ${input.targetUrl}`
     try {
       await transporter.sendMail({
         from,
         to: copyTo,
-        subject: `[Копия] ${subject}`,
+        subject: `Копия. Письмо №0 (${kind}): ${subject}`,
         text: `${note}\n${'-'.repeat(40)}\n\n${text}`,
         html: html.replace(
           /<body([^>]*)>/,

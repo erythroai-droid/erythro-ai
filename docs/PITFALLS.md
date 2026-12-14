@@ -297,6 +297,20 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-198 — Cloudflare returns 403 to AI crawlers that robots.txt allows
+
+**Status:** Fixed 2026-12-08 (Cloudflare setting, no code).
+
+**Symptom:** Requests with user agents GPTBot, ClaudeBot, PerplexityBot, CCBot, Amazonbot, Bytespider get `403 "Your request was blocked."` on pages, `llms.txt`, `sitemap.xml` and `ai-audit-*` hosts; `robots.txt` itself is 200 and says `Allow: /`. OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, Perplexity-User, bingbot get 200.
+
+**Cause (confirmed in the dashboard 2026-12-08):** Managed rule «Block AI training crawlers for Bot Preference Sync disallow». Security → Settings → Bot traffic → AI Crawler and Agent access policies: Training was Disallow, Agents was Block on pages with ads, Search = Allow. The Bot Preference Sync switch shows off, the rule blocks anyway. PerplexityBot is caught by the same rule. 7 days before the fix: 2.43k responses 403; 4xx by bot: Meta-ExternalAgent 2.07k (its real IPs are in the log), GPTBot 307; PerplexityBot 7 of 7 requests 403 (5 of them our test).
+
+**Fix (owner approved):** Training → Allow (do not block), Agents → Allow (do not block). All checked bot user agents now get 200. `Content-Signal: ai-train=no` in robots.txt stays as a request. Meta-ExternalAgent crawls `/_next/image` a lot; it can be blocked separately in AI Crawl Control → Security.
+
+**Prevent:** A correct `robots.txt` does not prove access. After any Cloudflare change, request `/` and `/llms.txt` with each bot user agent and expect 200.
+
+---
+
 ## PIT-197 — Google gets cookieless pings before cookie Accept (Consent Mode «denied» is not «off»)
 
 **Tags:** `consent`, `privacy`, `gtag`, `meta-pixel`, `google-ads`

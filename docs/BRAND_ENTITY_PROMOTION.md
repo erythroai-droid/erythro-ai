@@ -13,7 +13,7 @@
 | 🇺🇸 **Crunchbase** | Профиль компании | ⏳ В процессе | [crunchbase.com/add-company](https://www.crunchbase.com) |
 | 🇺🇸 **LinkedIn** | Company Page | ⏳ В процессе | [linkedin.com/company/setup/new](https://www.linkedin.com/company/setup/new/) |
 | 🇺🇸 **Product Hunt** | Профиль / Launch | ⏳ В процессе | [producthunt.com](https://www.producthunt.com) |
-| 🇺🇸 **Clutch.co** | Листинг агентства | ⏳ В процессе | [clutch.co/get-listed](https://clutch.co/get-listed) |
+| 🇺🇸 **Clutch.co** | Листинг агентства | ⏳ На проверке с 2026-12-09 | [clutch.co/get-listed](https://clutch.co/get-listed) |
 | 🇺🇸 **GoodFirms** | Листинг агентства | ⏳ В процессе | [goodfirms.co](https://www.goodfirms.co) |
 | 🇷🇺 **VC.ru** | Блог компании / Статья | ⏳ В процессе | [vc.ru](https://vc.ru) |
 | 🇷🇺 **Habr** | Профиль / Хаб | ⏳ В процессе | [habr.com](https://habr.com) |
@@ -108,7 +108,7 @@
 - **Категория:** `סוכנות שיווק דיגיטלי (Digital marketing agency)` / `פיתוח תוכנה ואתרים (Software/Web Development)`
 - **Адрес / Локация:** Eilat, Israel (אילת, ישראל).
 - **Сайт:** `https://erythro.ai`
-- **Телефон:** `+972 50 931 27 46`
+- **Телефон:** `+972 50 530 83 05`
 - **Языки обслуживания:** עברית, English, Русский.
 
 ### 3.2. Easy.co.il (Крупнейший справочник Израиля)

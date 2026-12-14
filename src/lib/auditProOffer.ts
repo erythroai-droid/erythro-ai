@@ -1148,6 +1148,10 @@ export type TeamSmtpOptions = {
   /** Display name in From (default `Erythro.ai`). */
   fromName?: string
   mailer?: string
+  /** Copy into team@ IMAP Sent after sending (default true). Off for internal copies. */
+  appendToSent?: boolean
+  /** File attachments (the IMAP Sent copy is stored without them). */
+  attachments?: Array<{ filename: string; content: Buffer; contentType?: string }>
 }
 
 export async function sendViaTeamSmtp(
@@ -1193,6 +1197,7 @@ export async function sendViaTeamSmtp(
       subject: content.subject,
       text: content.text,
       html: content.html,
+      ...(options.attachments?.length ? { attachments: options.attachments } : {}),
       envelope: { from: TEAM_MAILBOX, to: [to] },
       headers: {
         'Auto-Submitted': 'auto-generated',
@@ -1219,6 +1224,8 @@ export async function sendViaTeamSmtp(
       throw firstErr
     }
   }
+
+  if (options.appendToSent === false) return
 
   // SMTP does not populate Hostinger Sent — copy via IMAP APPEND (best-effort).
   // Await so Vercel does not freeze the isolate before APPEND finishes.
