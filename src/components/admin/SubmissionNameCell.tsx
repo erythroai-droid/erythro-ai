@@ -2,6 +2,8 @@
 
 import React from 'react'
 import Link from 'next/link'
+import { useConfig } from '@payloadcms/ui'
+import { withAdminRoute } from '@/lib/adminRoute'
 
 type Props = {
   cellData?: unknown
@@ -15,6 +17,7 @@ type Props = {
  * Custom cells replace Payload's DefaultCell link wrapper — restore the link here.
  */
 export const SubmissionNameCell: React.FC<Props> = ({ cellData, rowData, collectionSlug }) => {
+  const { config } = useConfig()
   const id = rowData?.id
   const label = cellData == null || cellData === '' ? '—' : String(cellData)
   const slug = collectionSlug || 'contact-submissions'
@@ -29,7 +32,10 @@ export const SubmissionNameCell: React.FC<Props> = ({ cellData, rowData, collect
 
   return (
     <Link
-      href={`/admin/collections/${slug}/${encodeURIComponent(String(id))}`}
+      href={withAdminRoute(
+        `/admin/collections/${slug}/${encodeURIComponent(String(id))}`,
+        config.routes.admin,
+      )}
       prefetch={false}
       title={`Open ${label}`}
       style={{

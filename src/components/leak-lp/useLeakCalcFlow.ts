@@ -103,6 +103,11 @@ export function useLeakCalcFlow(locale: AuditLpLocale) {
     } else if (preview === 'step2') {
       setFormStep(2)
     } else if (preview === 'ready') {
+      // Dev only: `&score=&speed=&leads=&seo=&security=&ai=` show a local QA_Auditor run (audit_data.json).
+      const num = (key: string, fallback: number) => {
+        const v = Number(q.get(key))
+        return q.has(key) && Number.isFinite(v) ? v : fallback
+      }
       setStage({
         name: 'ready',
         submitted,
@@ -110,8 +115,14 @@ export function useLeakCalcFlow(locale: AuditLpLocale) {
           id: 0,
           orderId: 'AUD-0',
           status: 'report_sent',
-          auditScore: 48,
-          pillars: { speed: 35, leads: 72, seo: 62, security: 45, ai: 85 },
+          auditScore: num('score', 48),
+          pillars: {
+            speed: num('speed', 35),
+            leads: num('leads', 72),
+            seo: num('seo', 62),
+            security: num('security', 45),
+            ai: num('ai', 85),
+          },
           pagespeed: null,
           reportUrl: null,
           htmlPreview: null,

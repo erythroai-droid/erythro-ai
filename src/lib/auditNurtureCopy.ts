@@ -299,9 +299,12 @@ type Copy = {
     cta: (wa: MailLink) => MailPara
     ps: (date: string, pro: MailLink) => MailPara
   }
+  /** Last letter: gift set of ad banners (attached; sent only once they are uploaded). */
   s5: {
-    subject: (orderId: string) => string
+    subject: (site: string) => string
     lines: (site: string) => string[]
+    contact: (wa: MailLink) => MailPara
+    thanks: string
   }
   waText: (site: string, orderId: string) => string
 }
@@ -427,12 +430,18 @@ const RU: Copy = {
     ps: (date, pro) => [`P.S. Цена ₪390 на полный аудит Pro действует до ${date}: `, pro],
   },
   s5: {
-    subject: (orderId) => `Закрываю заявку ${orderId}?`,
+    subject: (site) => `Подарок для ${site}: набор рекламных баннеров`,
     lines: (site) => [
-      'Не хочу засыпать вас письмами — это последнее.',
-      `Если разбор отчёта по ${site} ещё актуален, ответьте «да» — свяжусь в течение дня. Если нет — ответьте «нет», и я закрою заявку.`,
-      'Спасибо, что проверили сайт у нас.',
+      'Это последнее письмо нашей рассылки.',
+      `Жаль, что мы так и не пообщались. На прощание хотим сделать вам небольшой подарок от Erythro.ai — набор рекламных баннеров для ${site}, совершенно бесплатно.`,
+      'Баннеры во вложении, в трёх форматах: 16:9, 1:1 и 9:16 — для рекламы в соцсетях, сторис и на сайтах.',
     ],
+    contact: (wa) => [
+      'Если захотите связаться с нами — мы всегда на связи: ответьте на это письмо или напишите в WhatsApp ',
+      wa,
+      '.',
+    ],
+    thanks: 'Спасибо, что проверили сайт у нас.',
   },
   waText: (site, orderId) => `Здравствуйте! Хочу разбор аудита ${site} (${orderId})`,
 }
@@ -555,12 +564,18 @@ const EN: Copy = {
     ps: (date, pro) => [`P.S. The ₪390 price for the full Pro audit holds until ${date}: `, pro],
   },
   s5: {
-    subject: (orderId) => `Closing request ${orderId}?`,
+    subject: (site) => `A gift for ${site}: a set of ad banners`,
     lines: (site) => [
-      'I don’t want to flood your inbox — this is my last email.',
-      `If a review of the ${site} report is still relevant, reply “yes” and I’ll get back to you within a day. If not, reply “no” and I’ll close the request.`,
-      'Thank you for checking your site with us.',
+      'This is the last email in our series.',
+      `We’re sorry we never got to talk. As a parting gift, we’d like to give you something from Erythro.ai: a set of ad banners for ${site}, completely free.`,
+      'The banners are attached in three formats — 16:9, 1:1 and 9:16 — for social media ads, stories and websites.',
     ],
+    contact: (wa) => [
+      'If you’d like to get in touch, we’re always here: just reply to this email or message us on WhatsApp ',
+      wa,
+      '.',
+    ],
+    thanks: 'Thank you for checking your site with us.',
   },
   waText: (site, orderId) => `Hi! I’d like a review of my audit for ${site} (${orderId})`,
 }
@@ -683,12 +698,18 @@ const HE: Copy = {
     ps: (date, pro) => [`נ.ב. המחיר ₪390 לביקורת Pro המלאה בתוקף עד ${date}: `, pro],
   },
   s5: {
-    subject: (orderId) => `לסגור את הפנייה ${orderId}?`,
+    subject: (site) => `מתנה עבור ${site}: סט באנרים לפרסום`,
     lines: (site) => [
-      'לא רוצה להציף אתכם במיילים — זה המייל האחרון.',
-      `אם סקירת הדוח של ${site} עדיין רלוונטית, השיבו "כן" ואחזור אליכם תוך יום. אם לא — השיבו "לא" ואסגור את הפנייה.`,
-      'תודה שבדקתם את האתר אצלנו.',
+      'זה המייל האחרון בסדרה שלנו.',
+      `חבל שלא יצא לנו לדבר. לפרידה נשמח להעניק לכם מתנה קטנה מ-Erythro.ai — סט באנרים לפרסום עבור ${site}, בחינם לגמרי.`,
+      `הבאנרים מצורפים בשלושה פורמטים — ${ltr('16:9')}, ${ltr('1:1')} ו-${ltr('9:16')} — לפרסום ברשתות החברתיות, בסטוריז ובאתרים.`,
     ],
+    contact: (wa) => [
+      'אם תרצו ליצור קשר — אנחנו תמיד זמינים: פשוט השיבו למייל הזה או כתבו לנו בוואטסאפ ',
+      wa,
+      '.',
+    ],
+    thanks: 'תודה שבדקתם את האתר אצלנו.',
   },
   waText: (site, orderId) => `שלום! אשמח לסקירה של הביקורת ל-${site} (${orderId})`,
 }
@@ -767,6 +788,9 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
     case 5:
     default: {
       const paras: MailPara[] = [[c.hello], ...c.s5.lines(site).map((l) => [l])]
+      const phone = locale === 'he' ? ltr(NURTURE_WHATSAPP_DISPLAY) : NURTURE_WHATSAPP_DISPLAY
+      paras.push(c.s5.contact({ href: links.wa, label: phone }))
+      paras.push([c.s5.thanks])
       paras.push([c.signature])
       return paras
     }
@@ -786,7 +810,7 @@ function subjectOf(input: NurtureLetterInput, c: Copy): string {
       return c.s4.subject
     case 5:
     default:
-      return c.s5.subject(input.orderId)
+      return c.s5.subject(site)
   }
 }
 

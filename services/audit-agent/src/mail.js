@@ -7,6 +7,15 @@ import { buildAuditPdfFilename, formatAuditOrderId } from './pdfFilename.js'
 
 const MAILBOX = 'order@erythro.ai'
 const SUPPORT_EMAIL = 'order@erythro.ai'
+/** Every client letter is also copied here, marked «Копия. Письмо №0». `AUDIT_CLIENT_COPY_TO=off` disables. */
+const CLIENT_COPY_TO_DEFAULT = 'erythro.ai@gmail.com'
+
+function clientCopyRecipient() {
+  const raw = process.env.AUDIT_CLIENT_COPY_TO
+  if (raw == null || raw.trim() === '') return CLIENT_COPY_TO_DEFAULT
+  const value = raw.trim()
+  return value.toLowerCase() === 'off' || !value.includes('@') ? null : value
+}
 
 function escapeHtml(value) {
   return String(value)
@@ -285,14 +294,7 @@ export async function sendClientAuditEmail(input) {
     auth: { user, pass },
   })
 
-  await transporter.sendMail({
-    from,
-    to,
-    subject,
-    text,
-    html,
-    envelope: { from: MAILBOX, to: [to] },
-    attachments: withPdf
+  const attachments = withPdf
       ? [
           {
             filename:
@@ -306,15 +308,52 @@ export async function sendClientAuditEmail(input) {
             contentType: 'application/pdf',
           },
         ]
-      : [],
-    headers: {
-      'Auto-Submitted': 'auto-generated',
-      'X-Auto-Response-Suppress': 'All',
-      'X-Mailer': 'Erythro.ai audit agent',
-      'X-Erythro-Audit-Order-Id': orderId,
-      ...(isRtl ? { 'Content-Language': 'he' } : {}),
-    },
+      : []
+  const headers = {
+    'Auto-Submitted': 'auto-generated',
+    'X-Auto-Response-Suppress': 'All',
+    'X-Mailer': 'Erythro.ai audit agent',
+    'X-Erythro-Audit-Order-Id': orderId,
+    ...(isRtl ? { 'Content-Language': 'he' } : {}),
+  }
+
+  await transporter.sendMail({
+    from,
+    to,
+    subject,
+    text,
+    html,
+    envelope: { from: MAILBOX, to: [to] },
+    attachments,
+    headers,
   })
 
-  return { sent: true, orderId }
+  // Copy for the team: same letter and attachment, marked in the subject and on top.
+  // Best-effort — a failed copy never fails the client delivery.
+  const copyTo = clientCopyRecipient()
+  let copied = false
+  if (copyTo && copyTo.toLowerCase() !== to.toLowerCase()) {
+    const kind = input.waitingAccess ? 'ждёт доступа' : input.blocked ? 'сайт закрыт' : 'отчёт'
+    const note = `КОПИЯ · письмо №0 (${kind}) · кому: ${to} · заказ ${orderId} · ${input.targetUrl}`
+    try {
+      await transporter.sendMail({
+        from,
+        to: copyTo,
+        subject: `Копия. Письмо №0 (${kind}): ${subject}`,
+        text: `${note}\n${'-'.repeat(40)}\n\n${text}`,
+        html: html.replace(
+          /<body([^>]*)>/,
+          `<body$1>\n  <div dir="ltr" style="margin:0;padding:10px 16px;background:#f3f4f6;border-bottom:1px solid #d1d5db;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#374151;direction:ltr;text-align:left;">${escapeHtml(note)}</div>`,
+        ),
+        envelope: { from: MAILBOX, to: [copyTo] },
+        attachments,
+        headers: { ...headers, 'X-Erythro-Client-Copy': to },
+      })
+      copied = true
+    } catch (err) {
+      console.warn('[mail] client copy failed:', err instanceof Error ? err.message.slice(0, 200) : err)
+    }
+  }
+
+  return { sent: true, orderId, copied }
 }

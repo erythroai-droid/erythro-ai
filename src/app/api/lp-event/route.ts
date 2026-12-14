@@ -37,7 +37,8 @@ export async function POST(request: NextRequest) {
   const row = parseLpFunnelEvent(raw, {
     host,
     userAgent,
-    country: request.headers.get('x-vercel-ip-country'),
+    // Behind the Cloudflare proxy Vercel geolocates the Cloudflare edge (IL visitor -> GB/DE), so its header is only a fallback.
+    country: request.headers.get('cf-ipcountry') || request.headers.get('x-vercel-ip-country'),
     allowDevHosts: process.env.NODE_ENV !== 'production',
   })
   if (!row) return new NextResponse(null, { status: 400 })

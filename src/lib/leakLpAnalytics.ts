@@ -17,11 +17,13 @@ import { logLpFunnel, lpLocale } from '@/lib/lpFunnelLog'
  * - `whatsapp_click` placement: header | faq | result | other
  * - `lp_cta_click`   cta: sample_report | open_report | to_form | nav | report_cta | …
  * - `promo_video`    action: sound_on | sound_off | next | prev | dot | complete; video label
+ * - `lang_switch`    lang: en | ru | he — the language picked in the header switch (`lp_locale` = the one left)
  * The lead itself stays `qualify_lead` (lead_source = ai_audit) from trackFreeAuditLead.
  * LinkedIn: `whatsapp_click` also fires the LinkedIn `wa_click` conversion (only after cookie consent).
+ * Meta Pixel: `lang_switch` also fires the custom event `LangSwitch` (fbq sends it only after cookie consent).
  */
 
-export type LeakLpEventName = 'lp_step' | 'form_start' | 'whatsapp_click' | 'lp_cta_click' | 'promo_video'
+export type LeakLpEventName = 'lp_step' | 'form_start' | 'whatsapp_click' | 'lp_cta_click' | 'promo_video' | 'lang_switch'
 
 const LP_TAG = 'ai_audit'
 
@@ -48,12 +50,26 @@ export function trackLeakLp(name: LeakLpEventName, params: Record<string, string
   }
 }
 
+/** Header language switch: GA4 + cookieless log (`lang_switch`) and the Meta Pixel custom event `LangSwitch`. */
+export function trackLeakLpLangSwitch(lang: string) {
+  const from = lpLocale()
+  if (!lang || lang === from) return
+  trackLeakLp('lang_switch', { lang, placement: 'header' })
+  if (typeof window === 'undefined' || typeof window.fbq !== 'function') return
+  try {
+    window.fbq('trackCustom', 'LangSwitch', { lang, from, lp: LP_TAG })
+  } catch {
+    // fbq blocked / not loaded
+  }
+}
+
 /** Delegated click tracking for links / buttons inside the landing (`root`). Returns a cleanup. */
 export function bindLeakLpClickTracking(root: HTMLElement, sampleHref = ''): () => void {
   const onClick = (e: MouseEvent) => {
     const el = (e.target as Element | null)?.closest?.('a, button')
     if (!el || !root.contains(el)) return
     if (el.closest('.lk-promo')) return // the video slider reports its own events
+    if (el.closest('[data-lang-switch]')) return // the language switch reports `lang_switch` itself
     const explicit = el.getAttribute('data-ga')
     const href = el instanceof HTMLAnchorElement ? el.href : ''
     const label = (el.textContent || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 80)

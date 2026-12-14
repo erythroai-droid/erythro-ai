@@ -5,6 +5,7 @@ import {
   AUDITS_FAILED_HREF,
   AUDITS_LIST_HREF,
 } from './submissionAdminLinks'
+import { withAdminRoute } from '@/lib/adminRoute'
 
 type StatusKey = 'new' | 'in_progress' | 'failed' | 'report_sent'
 
@@ -21,6 +22,7 @@ const LABELS: Record<StatusKey, string> = {
  */
 export const AuditsDashboard: React.FC<ServerProps> = async ({ payload, user }) => {
   if (!user) return null
+  const adminRoute = payload.config.routes.admin
 
   let total = 0
   let counts: Record<StatusKey, number> = {
@@ -110,9 +112,11 @@ export const AuditsDashboard: React.FC<ServerProps> = async ({ payload, user }) 
           </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 13 }}>
-          <a href={AUDITS_LIST_HREF}>All audits</a>
-          <a href={AUDITS_FAILED_HREF}>Failed ({counts.failed})</a>
-          <a href={AUDITS_ACTIVE_HREF}>Active ({counts.new + counts.in_progress})</a>
+          <a href={withAdminRoute(AUDITS_LIST_HREF, adminRoute)}>All audits</a>
+          <a href={withAdminRoute(AUDITS_FAILED_HREF, adminRoute)}>Failed ({counts.failed})</a>
+          <a href={withAdminRoute(AUDITS_ACTIVE_HREF, adminRoute)}>
+            Active ({counts.new + counts.in_progress})
+          </a>
         </div>
       </div>
 

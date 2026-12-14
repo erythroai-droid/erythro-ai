@@ -43,6 +43,13 @@ import {
 import { pagespeedFromAuditSummary } from '@/lib/pagespeedSnapshot'
 import { pillarsFromAuditSummary } from '@/lib/revenueLeak'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
+import { serverAdminRoute } from '@/lib/adminRoute'
+import {
+  findNurtureBanners,
+  nurtureBannerBucket,
+  nurtureBannerFolder,
+  type NurtureBanner,
+} from '@/lib/nurtureBanners'
 
 export type NurtureStopReason =
   | 'manual'
@@ -255,7 +262,7 @@ export async function notifyTeamHotLead(input: {
     input.reason === 'clicked'
       ? `нажал «Разбор в WhatsApp» в письме ${input.step ?? '?'} — проверьте WhatsApp`
       : `ответил на письмо цепочки — ответ в INBOX team@`
-  const admin = `${resolveSiteUrl()}/admin/collections/contact-submissions/${input.id}`
+  const admin = `${resolveSiteUrl()}${serverAdminRoute()}/collections/contact-submissions/${input.id}`
   const subject = `🔥 Горячий лид ${orderId}: ${input.site} — ${input.reason === 'clicked' ? 'клик «разбор»' : 'ответ'}`
   const text = [
     `Заявка ${orderId} (${input.site}, ${input.email}, язык ${input.locale}) ${what}.`,
@@ -340,7 +347,12 @@ export async function enrollNurtureCandidates(limit = 25): Promise<{
 /* ------------------------------------------------------------------ send */
 
 export type SendNurtureResult =
-  | { ok: true; status: 'sent' | 'stopped' | 'not_due' | 'already_sent' | 'disabled'; step?: number; reason?: string }
+  | {
+      ok: true
+      status: 'sent' | 'stopped' | 'not_due' | 'already_sent' | 'disabled' | 'waiting_banners'
+      step?: number
+      reason?: string
+    }
   | { ok: false; reason: string }
 
 async function claimNurtureSend(payload: Payload, id: number, expectedStep: number): Promise<boolean> {
@@ -420,6 +432,28 @@ export async function trySendNurtureStep(
 
   const locale = rowLocale(row)
   const audit = auditDataOf(row)
+  const orderId = formatSubmissionTicketId('audit', id) || `#${id}`
+
+  // Letter 5 is a gift of hand-made banners: never sent without them (even with `force`).
+  let attachments: NurtureBanner[] = []
+  if (step === 5) {
+    const found = await findNurtureBanners(orderId)
+    if (found.status !== 'ready') {
+      const retryAt = nextFullHourMs(Date.now())
+      await payload.db.drizzle.execute(sql`
+        update contact_submissions
+        set nurture_next_at = ${new Date(retryAt).toISOString()}::timestamptz, updated_at = now()
+        where id = ${id} and nurture_step = ${current} and nurture_stop_reason is null
+      `)
+      const reason = found.status === 'missing' ? `missing ${found.missing.join(', ')}` : found.reason
+      if (isBannerReminderHour(Date.now())) {
+        await notifyTeamBanners({ id, email, site: audit.site, locale, orderId, dueMs: null, reason })
+      }
+      return { ok: true, status: 'waiting_banners', step, reason }
+    }
+    attachments = found.banners
+  }
+
   const startedMs = toMs(row.nurture_started_at) ?? Date.now()
   const replied = await clientRepliedSince(email, new Date(startedMs))
   if (replied) {
@@ -434,27 +468,21 @@ export async function trySendNurtureStep(
   const existingProExp = toMs(row.pro_offer_expires_at)
   const proExpiresAtMs =
     step === 3 ? nowMs + NURTURE_PRO_PROMO_MS : existingProExp != null && existingProExp > nowMs + 2 * 3600_000 ? existingProExp : null
-  const orderId = formatSubmissionTicketId('audit', id) || `#${id}`
   const site = resolveSiteUrl()
   const token = row.report_access_token?.trim() || ''
-  const letter = buildNurtureLetter({
-    step,
-    locale,
-    orderId,
-    audit,
-    links: {
-      wa: buildMailClickUrl(id, step, 'wa'),
-      report: token ? `${site}${buildAuditReportPath(id, token, locale)}` : null,
-      unsubscribe: buildMailUnsubscribeUrl(email, locale),
-      pro:
-        (step === 3 || step === 4) && proExpiresAtMs != null
-          ? buildProOfferCheckoutUrl(locale, id, proExpiresAtMs)
-          : null,
-      proExpiresAtMs,
-      caseUrl: (slug) => siteUrlInLocale(site, `/portfolio/${slug}`, locale),
-      pixel: buildMailOpenPixelUrl(id, `nurture_${step}` as MailOpenKind),
-    },
-  })
+  const links = {
+    wa: buildMailClickUrl(id, step, 'wa'),
+    report: token ? `${site}${buildAuditReportPath(id, token, locale)}` : null,
+    unsubscribe: buildMailUnsubscribeUrl(email, locale),
+    pro:
+      (step === 3 || step === 4) && proExpiresAtMs != null
+        ? buildProOfferCheckoutUrl(locale, id, proExpiresAtMs)
+        : null,
+    proExpiresAtMs,
+    caseUrl: (slug: string) => siteUrlInLocale(site, `/portfolio/${slug}`, locale),
+    pixel: buildMailOpenPixelUrl(id, `nurture_${step}` as MailOpenKind),
+  }
+  const letter = buildNurtureLetter({ step, locale, orderId, audit, links })
 
   if (!(await claimNurtureSend(payload, id, current))) {
     return { ok: true, status: 'already_sent', reason: 'send_in_progress_or_done' }
@@ -468,6 +496,7 @@ export async function trySendNurtureStep(
         mailer: 'Erythro.ai audit nurture',
         listUnsubscribeUrl: buildMailUnsubscribeOneClickUrl(email, 'nurture'),
         listUnsubscribeOneClick: true,
+        attachments: bannerAttachments(attachments),
       },
     )
   } catch (err) {
@@ -476,6 +505,23 @@ export async function trySendNurtureStep(
     await releaseNurtureClaim(payload, id)
     return { ok: false, reason: message.slice(0, 300) }
   }
+
+  // Team copy: no open pixel, direct WhatsApp, no unsubscribe link — opening or clicking
+  // the copy must not count as the client's open/click or unsubscribe the client.
+  await sendNurtureTeamCopy({
+    clientEmail: email,
+    step,
+    orderId,
+    site: audit.site,
+    letter: buildNurtureLetter({
+      step,
+      locale,
+      orderId,
+      audit,
+      links: { ...links, wa: nurtureWhatsAppUrl(locale, audit.site, orderId), unsubscribe: site, pixel: null },
+    }),
+    attachments: bannerAttachments(attachments),
+  })
 
   const sentAt = Date.now()
   const finished = step >= NURTURE_LAST_STEP
@@ -501,7 +547,150 @@ export async function trySendNurtureStep(
         updated_at = now()
     where id = ${id}
   `)
+
+  // Letter 4 sent → the team has until letter 5 to make and upload the gift banners.
+  if (step === 4 && nextDue) {
+    await notifyTeamBanners({
+      id,
+      email,
+      site: audit.site,
+      locale,
+      orderId,
+      dueMs: Date.parse(nextDue),
+      reason: null,
+    })
+  }
   return { ok: true, status: 'sent', step }
+}
+
+/* ------------------------------------------------------------------ letter 5 banners */
+
+function bannerAttachments(banners: NurtureBanner[]) {
+  return banners.map((b) => ({ filename: b.filename, content: b.content, contentType: b.contentType }))
+}
+
+/** Start of the next hour + 1 min: a waiting letter 5 is re-checked once an hour. */
+function nextFullHourMs(nowMs: number): number {
+  const hour = 3600_000
+  return Math.floor(nowMs / hour) * hour + hour + 60_000
+}
+
+/** Daily reminder slot for missing banners: 09:00–09:59 Israel time (hourly checks hit it once). */
+function isBannerReminderHour(nowMs: number): boolean {
+  const hour = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jerusalem',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(nowMs))
+  return Number(hour) === 9
+}
+
+/** Task / reminder to the team: make the gift banners and upload them to R2. */
+async function notifyTeamBanners(input: {
+  id: number
+  email: string
+  site: string
+  locale: NurtureLocale
+  orderId: string
+  /** Letter 5 planned time (task after letter 4); null = already due (daily reminder). */
+  dueMs: number | null
+  /** Why letter 5 is waiting (reminder only). */
+  reason: string | null
+}): Promise<void> {
+  const folder = nurtureBannerFolder(input.orderId)
+  const bucket = nurtureBannerBucket() ?? 'R2 не настроен'
+  const admin = `${resolveSiteUrl()}${serverAdminRoute()}/collections/contact-submissions/${input.id}`
+  const when =
+    input.dueMs != null
+      ? new Date(input.dueMs).toLocaleString('ru-RU', {
+          timeZone: 'Asia/Jerusalem',
+          day: 'numeric',
+          month: 'long',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : null
+  const subject =
+    input.dueMs != null
+      ? `🎨 Баннеры для ${input.orderId}: ${input.site} — письмо 5 ${when}`
+      : `⏰ Письмо 5 ждёт баннеры: ${input.orderId}, ${input.site}`
+  const text = [
+    `Заявка ${input.orderId} (${input.site}, ${input.email}, язык ${input.locale}).`,
+    input.dueMs != null
+      ? `Письмо 4 ушло. Письмо 5 — подарок: набор рекламных баннеров по тематике сайта. По графику ${when} (Израиль). Без баннеров письмо не уйдёт.`
+      : `Письмо 5 пора отправлять, но баннеров нет (${input.reason ?? 'нет файлов'}). Письмо ждёт; напоминание раз в день. Если подарок не нужен — остановите серию в админке.`,
+    `Нужно 3 картинки (JPG, PNG или WebP), формат в имени файла: 16x9, 1x1, 9x16 — например 16x9.jpg, 1x1.jpg, 9x16.jpg.`,
+    `Загрузить: Cloudflare R2 → бакет ${bucket} → папка ${folder}`,
+    'Когда все три файла на месте, письмо уйдёт клиенту вложением в течение часа (не раньше даты по графику).',
+    `Админка: ${admin}`,
+  ].join('\n\n')
+  const html = text
+    .split('\n\n')
+    .map((p) => `<p style="margin:0 0 12px;font-family:Arial,sans-serif;">${escapeNoteHtml(p)}</p>`)
+    .join('')
+  try {
+    await sendViaTeamSmtp(TEAM_MAILBOX, { subject, text, html }, {
+      fromName: 'Erythro.ai funnel',
+      mailer: 'Erythro.ai audit nurture',
+    })
+  } catch (err) {
+    console.error(
+      '[auditNurture] banners notify failed id=',
+      input.id,
+      err instanceof Error ? err.message.slice(0, 200) : err,
+    )
+  }
+}
+
+/** Every series letter is copied here as «Копия. Письмо №N». `AUDIT_NURTURE_COPY_TO=off` disables. */
+const NURTURE_COPY_TO_DEFAULT = 'erythro.ai@gmail.com'
+
+function nurtureCopyRecipient(): string | null {
+  const raw = process.env.AUDIT_NURTURE_COPY_TO?.trim()
+  if (!raw) return NURTURE_COPY_TO_DEFAULT
+  return raw.toLowerCase() === 'off' || !raw.includes('@') ? null : raw
+}
+
+function escapeNoteHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+/** Best-effort copy of a sent series letter for the team; a failure is only logged. */
+async function sendNurtureTeamCopy(input: {
+  clientEmail: string
+  step: NurtureStep
+  orderId: string
+  site: string
+  letter: ReturnType<typeof buildNurtureLetter>
+  attachments?: Array<{ filename: string; content: Buffer; contentType?: string }>
+}): Promise<void> {
+  const copyTo = nurtureCopyRecipient()
+  if (!copyTo || copyTo.toLowerCase() === input.clientEmail.toLowerCase()) return
+  const note = `КОПИЯ · письмо №${input.step} из ${NURTURE_LAST_STEP} · кому: ${input.clientEmail} · заказ ${input.orderId} · ${input.site}`
+  try {
+    await sendViaTeamSmtp(
+      copyTo,
+      {
+        subject: `Копия. Письмо №${input.step}: ${input.letter.subject}`,
+        text: `${note}\n${'-'.repeat(40)}\n\n${input.letter.text}`,
+        html: input.letter.html.replace(
+          /<body([^>]*)>/,
+          `<body$1>\n<div dir="ltr" style="margin:0;padding:10px 16px;background:#f3f4f6;border-bottom:1px solid #d1d5db;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#374151;direction:ltr;text-align:left;">${escapeNoteHtml(note)}</div>`,
+        ),
+      },
+      {
+        fromName: input.letter.fromName,
+        mailer: 'Erythro.ai audit nurture (copy)',
+        appendToSent: false,
+        attachments: input.attachments,
+      },
+    )
+  } catch (err) {
+    console.warn(
+      `[auditNurture] copy of step ${input.step} failed:`,
+      err instanceof Error ? err.message.slice(0, 200) : err,
+    )
+  }
 }
 
 /** Cron: enroll fresh audits, then send every due letter (bounded per run). */

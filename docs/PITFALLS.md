@@ -226,6 +226,46 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-199 — Cloudflare Access on `/admin*` throws editors out of Payload
+
+**Status:** Fixed in code 2026-12-10 (branch `feat/audit-nurture`); Access app removal and WAF rule are done in the Cloudflare dashboard.
+**Tags:** `cloudflare`, `access`, `zero-trust`, `payload`, `admin`, `security`
+
+**Symptom:** While working in the admin the editor is sent to the `*.cloudflareaccess.com` login again and again. After signing in, the return to the page often fails (lands on a technical URL or on the dashboard).
+
+**Cause:** Payload admin is a single-page app: navigation loads data with background RSC requests (`/admin/…?_rsc=`). Cloudflare Access answers those with `302` to `*.cloudflareaccess.com` once its session expires (about 24 h). The browser blocks a cross-origin redirect for a fetch, Next.js falls back to a full page load, and Access then returns to the URL of the background request, not the page. Access also never protected the data: `/api/users/login` and `/api/*` were outside `/admin*`.
+
+**Fix:** Access app for `erythro.ai/admin*` removed. The admin public path comes from server env `PAYLOAD_ADMIN_ROUTE` (`src/lib/adminRoute.ts`, never in code: the repo is public). `src/proxy.ts` rewrites `<route>/…` → the fixed `(payload)/admin` folder and answers plain `/admin` with the site 404 (matcher also covers `/admin/:path*` with dots). In-code admin links go through `withAdminRoute()`. `next.config.ts` admin CSP header follows the same segment (headers match the requested path, before the rewrite). `Users.ts`: 5 attempts → 15 min lock, server sessions, secure `Lax` cookie. Cloudflare WAF rate limit on `POST /api/users/login` and `/api/users/forgot-password`.
+
+**Prevent:** Never put Cloudflare Access (or any auth that answers with a cross-origin redirect) in front of a Next.js app-router UI: background requests cannot follow it. Protect the app's own login and API instead. Never hardcode `/admin/…` links: use `withAdminRoute()`.
+
+---
+
+## PIT-198 — Cloudflare returns 403 to AI crawlers that robots.txt allows
+
+**Status:** Fixed 2026-12-08 (Cloudflare setting, no code).
+
+**Symptom:** Requests with user agents GPTBot, ClaudeBot, PerplexityBot, CCBot, Amazonbot, Bytespider get `403 "Your request was blocked."` on pages, `llms.txt`, `sitemap.xml` and `ai-audit-*` hosts; `robots.txt` itself is 200 and says `Allow: /`. OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, Perplexity-User, bingbot get 200.
+
+**Cause (confirmed in the dashboard 2026-12-08):** Managed rule «Block AI training crawlers for Bot Preference Sync disallow». Security → Settings → Bot traffic → AI Crawler and Agent access policies: Training was Disallow, Agents was Block on pages with ads, Search = Allow. The Bot Preference Sync switch shows off, the rule blocks anyway. PerplexityBot is caught by the same rule. 7 days before the fix: 2.43k responses 403; 4xx by bot: Meta-ExternalAgent 2.07k (its real IPs are in the log), GPTBot 307; PerplexityBot 7 of 7 requests 403 (5 of them our test).
+
+**Fix (owner approved):** Training → Allow (do not block), Agents → Allow (do not block). All checked bot user agents now get 200. `Content-Signal: ai-train=no` in robots.txt stays as a request. Meta-ExternalAgent crawls `/_next/image` a lot; it can be blocked separately in AI Crawl Control → Security.
+
+**Prevent:** A correct `robots.txt` does not prove access. After any Cloudflare change, request `/` and `/llms.txt` with each bot user agent and expect 200.
+
+## PIT-194 — Visitor country is the Cloudflare edge, not the visitor
+
+**Tags:** `cloudflare`, `vercel`, `geo`, `analytics`, `landing`
+**Seen:** 2026-12-07 — `lp_events.country` showed GB / US / DE for visits from Israel (no VPN). `/cdn-cgi/trace` from the same computer: `loc=IL`, `colo=LHR`.
+
+**Cause:** `*.erythro.ai` is proxied by Cloudflare. Vercel computes `x-vercel-ip-country` from the connecting IP, which is the Cloudflare edge (London, Frankfurt), not the visitor.
+
+**Fix:** `src/app/api/lp-event/route.ts` reads `cf-ipcountry` first, `x-vercel-ip-country` only as a fallback. Rows written before the deploy keep the wrong country (no IP is stored, so they cannot be repaired).
+
+**Prevent:** Behind the Cloudflare proxy take visitor IP and country from `cf-connecting-ip` / `cf-ipcountry`, never from `x-vercel-ip-*`.
+
+---
+
 ## PIT-193 — Paid landing visits are invisible when analytics waits for cookie consent
 
 **Tags:** `analytics`, `ga4`, `linkedin`, `consent`, `landing`, `ads`

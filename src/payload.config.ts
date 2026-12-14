@@ -11,6 +11,7 @@ import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
 import { getR2MediaConfig, isR2MediaEnabled } from './lib/r2Media'
+import { serverAdminRoute } from './lib/adminRoute'
 
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
@@ -48,6 +49,11 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 export default buildConfig({
+  // Public admin path from PAYLOAD_ADMIN_ROUTE (the repo is public). The proxy rewrites it to
+  // the fixed `(payload)/admin` folder and 404s the plain `/admin`. See src/lib/adminRoute.ts.
+  routes: {
+    admin: serverAdminRoute(),
+  },
   admin: {
     user: Users.slug,
     // Allow users to pick light/dark (default). Toggle also in the header via ThemeToggle.

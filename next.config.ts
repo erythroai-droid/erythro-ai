@@ -2,6 +2,12 @@ import { withPayload } from '@payloadcms/next/withPayload'
 import type { NextConfig } from 'next'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { normalizeAdminRoute } from './src/lib/adminRoute'
+
+// First path segment of the Payload admin (`admin` or the private PAYLOAD_ADMIN_ROUTE).
+// Header rules match the address the browser asked for (before the proxy rewrite),
+// so the admin CSP must follow the private path. Read at build time: changing it needs a redeploy.
+const ADMIN_SEGMENT = normalizeAdminRoute(process.env.PAYLOAD_ADMIN_ROUTE).slice(1)
 
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
@@ -154,7 +160,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: '/admin/:path*',
+        source: `/${ADMIN_SEGMENT}/:path*`,
         headers: [
           ...SECURITY_HEADERS,
           { key: 'Content-Security-Policy', value: ADMIN_CONTENT_SECURITY_POLICY },
@@ -175,7 +181,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: '/((?!admin|samples/audit|api/audit/report/[^/]+/html).*)',
+        source: `/((?!${ADMIN_SEGMENT}|samples/audit|api/audit/report/[^/]+/html).*)`,
         headers: [
           ...SECURITY_HEADERS,
           { key: 'Content-Security-Policy', value: PUBLIC_CONTENT_SECURITY_POLICY },
