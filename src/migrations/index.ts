@@ -63,6 +63,7 @@ import * as migration_20261203_120000_audit_page_seo_title from './20261203_1200
 import * as migration_20261206_120000_lp_events from './20261206_120000_lp_events'
 import * as migration_20261206_180000_audit_nurture from './20261206_180000_audit_nurture'
 import * as migration_20261207_120000_contact_submissions_attribution from './20261207_120000_contact_submissions_attribution'
+import * as migration_20261215_120000_lead_status from './20261215_120000_lead_status'
 
 export const migrations = [
   {
@@ -389,5 +390,10 @@ export const migrations = [
     up: migration_20261207_120000_contact_submissions_attribution.up,
     down: migration_20261207_120000_contact_submissions_attribution.down,
     name: '20261207_120000_contact_submissions_attribution',
+  },
+  {
+    up: migration_20261215_120000_lead_status.up,
+    down: migration_20261215_120000_lead_status.down,
+    name: '20261215_120000_lead_status',
   },
 ]

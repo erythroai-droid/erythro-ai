@@ -11,7 +11,7 @@ import { getPayload, type Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import config from '@payload-config'
 import { ImapFlow } from 'imapflow'
-import { buildAuditReportPath } from '@/lib/auditReport'
+import { resolveClientReportHref, withAuditReportLang } from '@/lib/auditReport'
 import {
   buildProOfferCheckoutUrl,
   emailHasPaidAuditFunnelOrder,
@@ -24,12 +24,14 @@ import {
   computeNurtureDueAt,
   isAuditNurtureEnabled,
   NURTURE_LAST_STEP,
+  nurtureLetterPlainBody,
   nurtureNotBefore,
   nurtureWhatsAppUrl,
   type NurtureAuditData,
   type NurtureLocale,
   type NurtureStep,
 } from '@/lib/auditNurtureCopy'
+import { isLeadStatus, leadStatusStopsSeries, type LeadStatus } from '@/lib/leadStatus'
 import { displayDomain } from '@/lib/displayDomain'
 import { siteUrlInLocale } from '@/lib/localeRoutes'
 import { buildMailClickUrl } from '@/lib/mailClickTrack'
@@ -109,13 +111,21 @@ type NurtureRow = {
   nurture_last_sent_at: string | null
   nurture_stop_reason: string | null
   pro_offer_expires_at: string | null
+  phone: string | null
+  report_url: string | null
+  lead_status: string | null
+  lead_status_at: string | null
+  partner_fit: boolean | null
+  final_letter_due_at: string | null
+  final_letter_at: string | null
 }
 
 async function loadRow(payload: Payload, id: number): Promise<NurtureRow | null> {
   const res = await payload.db.drizzle.execute(sql`
     select id, email, website, locale, audit_language, audit_summary, audit_score,
            report_access_token, mail_opt_out, nurture_step, nurture_next_at,
-           nurture_started_at, nurture_last_sent_at, nurture_stop_reason, pro_offer_expires_at
+           nurture_started_at, nurture_last_sent_at, nurture_stop_reason, pro_offer_expires_at,
+           phone, report_url, lead_status, lead_status_at, partner_fit, final_letter_due_at, final_letter_at
     from contact_submissions
     where id = ${id} and source = 'audit'
     limit 1
@@ -140,6 +150,17 @@ function rowLocale(row: NurtureRow): NurtureLocale {
   })
 }
 
+/**
+ * «Your report» link in the letters: what the client was sent — the result screen on
+ * `ai-audit-*` (`report_url`, «Client view» in the admin) for landing leads, the
+ * `/audit/report/[id]` status page otherwise. Never the technical HTML report.
+ */
+function clientReportUrl(row: NurtureRow, locale: NurtureLocale): string | null {
+  const href = resolveClientReportHref(row.id, row.report_access_token, row.report_url)
+  if (!href) return null
+  return href.startsWith('/') ? `${resolveSiteUrl()}${withAuditReportLang(href, locale)}` : href
+}
+
 function auditDataOf(row: NurtureRow): NurtureAuditData {
   const summary = row.audit_summary
   const score = row.audit_score == null ? null : Math.round(Number(row.audit_score))
@@ -155,8 +176,24 @@ function auditDataOf(row: NurtureRow): NurtureAuditData {
 
 /* ------------------------------------------------------------------ stop */
 
+/** Lead status a stop reason moves a «new» lead to (null = keep the status). */
+function leadStatusForStop(reason: NurtureStopReason): LeadStatus | null {
+  switch (reason) {
+    case 'replied':
+    case 'clicked':
+      return 'replied'
+    case 'ordered':
+      return 'client'
+    case 'unsubscribed':
+      return 'do_not_contact'
+    default:
+      return null
+  }
+}
+
 /**
  * Stop the series for good (idempotent: the first reason wins).
+ * A «new» lead also moves to the matching status (reply → «Replied», order → «Client» …).
  * Returns true when this call stopped it.
  */
 export async function stopNurture(
@@ -164,17 +201,40 @@ export async function stopNurture(
   id: number,
   reason: NurtureStopReason,
 ): Promise<boolean> {
+  const status = leadStatusForStop(reason)
   const res = await payload.db.drizzle.execute(sql`
     update contact_submissions
     set nurture_stop_reason = ${reason},
         nurture_stopped_at = now(),
         nurture_next_at = null,
         nurture_lock_at = null,
+        lead_status = case when ${status}::varchar is not null and coalesce(lead_status, 'new') = 'new'
+                           then ${status}::varchar else lead_status end,
+        lead_status_at = case when ${status}::varchar is not null and coalesce(lead_status, 'new') = 'new'
+                              then now() else lead_status_at end,
         updated_at = now()
     where id = ${id} and nurture_stop_reason is null
     returning id
   `)
   return rowsOf(res).length > 0
+}
+
+/** Move a lead to another status from the server (SQL: no collection hooks run). */
+async function setLeadStatus(
+  payload: Payload,
+  id: number,
+  status: LeadStatus,
+  extra: { cancelFinal?: boolean } = {},
+): Promise<void> {
+  await payload.db.drizzle.execute(sql`
+    update contact_submissions
+    set lead_status = ${status},
+        lead_status_at = now(),
+        final_letter_due_at = case when ${extra.cancelFinal ? 1 : 0} = 1 then null else final_letter_due_at end,
+        nurture_lock_at = null,
+        updated_at = now()
+    where id = ${id}
+  `)
 }
 
 /** Stop every running series of this mailbox (unsubscribe page / one-click). */
@@ -193,6 +253,17 @@ export async function stopNurtureForEmail(email: string, reason: NurtureStopReas
       and nurture_stop_reason is null
     returning id
   `)
+  if (reason === 'unsubscribed') {
+    // No more emails at all. «Offer sent» keeps its status: letter 5 then goes to the team
+    // for WhatsApp instead of the client's mailbox.
+    await payload.db.drizzle.execute(sql`
+      update contact_submissions
+      set lead_status = 'do_not_contact', lead_status_at = now(), updated_at = now()
+      where lower(email) = ${normalized}
+        and source = 'audit'
+        and coalesce(lead_status, 'new') in ('new', 'replied')
+    `)
+  }
   return rowsOf(res).length
 }
 
@@ -207,8 +278,10 @@ async function hasNewerSubmission(payload: Payload, id: number, email: string): 
 }
 
 /**
- * Did the client write to team@ since the series started? (IMAP INBOX, `FROM` + `SINCE`,
- * day granularity). Null when IMAP is unavailable — the caller then sends anyway.
+ * Did the client write to team@ after `since`? (IMAP INBOX: `FROM` + `SINCE` narrows to the
+ * day, then the exact arrival time is compared — a message from earlier that day, e.g. the
+ * one we answered before setting «Offer sent», does not count.)
+ * Null when IMAP is unavailable — the caller then sends anyway.
  */
 export async function clientRepliedSince(email: string, since: Date): Promise<boolean | null> {
   const pass = process.env.TEAM_SMTP_PASS?.trim()
@@ -229,7 +302,16 @@ export async function clientRepliedSince(email: string, since: Date): Promise<bo
     const lock = await client.getMailboxLock('INBOX')
     try {
       const found = await client.search({ from: email, since }, { uid: true })
-      return Array.isArray(found) && found.length > 0
+      if (!Array.isArray(found) || found.length === 0) return false
+      const sinceMs = since.getTime()
+      let newer = false
+      // Read the whole fetch stream (leaving it early would leave the IMAP command running).
+      for await (const msg of client.fetch(found, { internalDate: true }, { uid: true })) {
+        const at = msg.internalDate ? new Date(msg.internalDate).getTime() : NaN
+        // Unknown arrival time: count it (better a missed letter than a letter after a reply).
+        if (!Number.isFinite(at) || at > sinceMs) newer = true
+      }
+      return newer
     } finally {
       lock.release()
     }
@@ -329,6 +411,8 @@ export async function enrollNurtureCandidates(limit = 25): Promise<{
       seed: id,
       notBeforeMs: nurtureNotBefore(now, null),
     })
+    const enrollStatus: LeadStatus | null =
+      stop === 'unsubscribed' ? 'do_not_contact' : stop ? null : 'new'
     await payload.db.drizzle.execute(sql`
       update contact_submissions
       set nurture_step = 0,
@@ -336,6 +420,9 @@ export async function enrollNurtureCandidates(limit = 25): Promise<{
           nurture_next_at = ${stop ? null : new Date(due).toISOString()}::timestamptz,
           nurture_stop_reason = ${stop},
           nurture_stopped_at = ${stop ? new Date(now).toISOString() : null}::timestamptz,
+          lead_status = coalesce(lead_status, ${enrollStatus}::varchar),
+          lead_status_at = case when lead_status is null and ${enrollStatus}::varchar is not null
+                                then now() else lead_status_at end,
           updated_at = now()
       where id = ${id} and nurture_step is null
     `)
@@ -399,6 +486,16 @@ export async function trySendNurtureStep(
   if (!row) return { ok: false, reason: 'not_found' }
   if (row.nurture_stop_reason) return { ok: true, status: 'stopped', reason: row.nurture_stop_reason }
   if (row.nurture_step == null) return { ok: false, reason: 'not_enrolled' }
+  // The team took the lead over (status set by hand without stopping the series).
+  const leadStatus = isLeadStatus(row.lead_status) ? row.lead_status : null
+  if (leadStatusStopsSeries(leadStatus)) {
+    await stopNurture(payload, id, 'manual')
+    return { ok: true, status: 'stopped', reason: `lead_status_${leadStatus}` }
+  }
+  if (row.final_letter_at) {
+    await stopNurture(payload, id, 'finished')
+    return { ok: true, status: 'stopped', reason: 'final_letter_sent' }
+  }
 
   const current = Number(row.nurture_step)
   if (current >= NURTURE_LAST_STEP) {
@@ -469,10 +566,9 @@ export async function trySendNurtureStep(
   const proExpiresAtMs =
     step === 3 ? nowMs + NURTURE_PRO_PROMO_MS : existingProExp != null && existingProExp > nowMs + 2 * 3600_000 ? existingProExp : null
   const site = resolveSiteUrl()
-  const token = row.report_access_token?.trim() || ''
   const links = {
     wa: buildMailClickUrl(id, step, 'wa'),
-    report: token ? `${site}${buildAuditReportPath(id, token, locale)}` : null,
+    report: clientReportUrl(row, locale),
     unsubscribe: buildMailUnsubscribeUrl(email, locale),
     pro:
       (step === 3 || step === 4) && proExpiresAtMs != null
@@ -482,7 +578,8 @@ export async function trySendNurtureStep(
     caseUrl: (slug: string) => siteUrlInLocale(site, `/portfolio/${slug}`, locale),
     pixel: buildMailOpenPixelUrl(id, `nurture_${step}` as MailOpenKind),
   }
-  const letter = buildNurtureLetter({ step, locale, orderId, audit, links })
+  const partner = Boolean(row.partner_fit)
+  const letter = buildNurtureLetter({ step, locale, orderId, audit, links, partner })
 
   if (!(await claimNurtureSend(payload, id, current))) {
     return { ok: true, status: 'already_sent', reason: 'send_in_progress_or_done' }
@@ -518,6 +615,7 @@ export async function trySendNurtureStep(
       locale,
       orderId,
       audit,
+      partner,
       links: { ...links, wa: nurtureWhatsAppUrl(locale, audit.site, orderId), unsubscribe: site, pixel: null },
     }),
     attachments: bannerAttachments(attachments),
@@ -543,6 +641,12 @@ export async function trySendNurtureStep(
         nurture_stop_reason = ${finished ? 'finished' : null},
         nurture_stopped_at = ${finished ? new Date(sentAt).toISOString() : null}::timestamptz,
         nurture_lock_at = null,
+        final_letter_at = case when ${finished ? 1 : 0} = 1 then now() else final_letter_at end,
+        final_letter_channel = case when ${finished ? 1 : 0} = 1 then 'email' else final_letter_channel end,
+        lead_status = case when ${finished ? 1 : 0} = 1 and coalesce(lead_status, 'new') = 'new'
+                           then 'silent' else lead_status end,
+        lead_status_at = case when ${finished ? 1 : 0} = 1 and coalesce(lead_status, 'new') = 'new'
+                              then now() else lead_status_at end,
         pro_offer_expires_at = coalesce(${step === 3 && proExpiresAtMs != null ? new Date(proExpiresAtMs).toISOString() : null}::timestamptz, pro_offer_expires_at),
         updated_at = now()
     where id = ${id}
@@ -596,6 +700,8 @@ async function notifyTeamBanners(input: {
   dueMs: number | null
   /** Why letter 5 is waiting (reminder only). */
   reason: string | null
+  /** «after_talk» = letter 5 after «Offer sent» + 7 silent days (task text differs). */
+  context?: 'series' | 'after_talk'
 }): Promise<void> {
   const folder = nurtureBannerFolder(input.orderId)
   const bucket = nurtureBannerBucket() ?? 'R2 не настроен'
@@ -617,8 +723,10 @@ async function notifyTeamBanners(input: {
   const text = [
     `Заявка ${input.orderId} (${input.site}, ${input.email}, язык ${input.locale}).`,
     input.dueMs != null
-      ? `Письмо 4 ушло. Письмо 5 — подарок: набор рекламных баннеров по тематике сайта. По графику ${when} (Израиль). Без баннеров письмо не уйдёт.`
-      : `Письмо 5 пора отправлять, но баннеров нет (${input.reason ?? 'нет файлов'}). Письмо ждёт; напоминание раз в день. Если подарок не нужен — остановите серию в админке.`,
+      ? input.context === 'after_talk'
+        ? `Статус «Offer sent»: если клиент промолчит 7 дней, ${when} (Израиль) уйдёт письмо 5 — подарок: набор рекламных баннеров по тематике сайта. Если клиент напишет раньше, письмо отменится само. Без баннеров письмо не уйдёт.`
+        : `Письмо 4 ушло. Письмо 5 — подарок: набор рекламных баннеров по тематике сайта. По графику ${when} (Израиль). Без баннеров письмо не уйдёт.`
+      : `Письмо 5 пора отправлять, но баннеров нет (${input.reason ?? 'нет файлов'}). Письмо ждёт; напоминание раз в день. Если подарок не нужен — смените статус лида или остановите серию в админке.`,
     `Нужно 3 картинки (JPG, PNG или WebP), формат в имени файла: 16x9, 1x1, 9x16 — например 16x9.jpg, 1x1.jpg, 9x16.jpg.`,
     `Загрузить: Cloudflare R2 → бакет ${bucket} → папка ${folder}`,
     'Когда все три файла на месте, письмо уйдёт клиенту вложением в течение часа (не раньше даты по графику).',
@@ -693,6 +801,268 @@ async function sendNurtureTeamCopy(input: {
   }
 }
 
+/* ------------------------------------------------------------------ final letter 5 after «offer sent» */
+
+/** WhatsApp chat link to the client with the gift text prefilled (Israeli 05… → 9725…). */
+function clientWhatsAppLink(phone: string | null, text: string): string | null {
+  let digits = (phone || '').replace(/\D/g, '')
+  if (digits.startsWith('00')) digits = digits.slice(2)
+  if (digits.startsWith('0')) digits = `972${digits.slice(1)}`
+  if (digits.length < 9) return null
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+}
+
+function noteHtml(text: string): string {
+  return text
+    .split('\n\n')
+    .map(
+      (p) =>
+        `<p style="margin:0 0 12px;font-family:Arial,sans-serif;white-space:pre-wrap;">${escapeNoteHtml(p)}</p>`,
+    )
+    .join('')
+}
+
+/**
+ * Admin set «Offer sent» (collection afterChange): task for the team to make the gift banners
+ * before the planned letter 5. Best-effort.
+ */
+export async function notifyFinalLetterScheduled(doc: Record<string, unknown>): Promise<void> {
+  const id = Number(doc.id)
+  const dueMs = toMs(doc.finalLetterDueAt)
+  if (!Number.isFinite(id) || dueMs == null) return
+  const summary =
+    doc.auditSummary && typeof doc.auditSummary === 'object'
+      ? (doc.auditSummary as { reportLang?: unknown; locale?: unknown })
+      : null
+  const locale = resolveProOfferLocale({
+    reportLang:
+      typeof summary?.reportLang === 'string'
+        ? summary.reportLang
+        : typeof summary?.locale === 'string'
+          ? summary.locale
+          : null,
+    auditLanguage: typeof doc.auditLanguage === 'string' ? doc.auditLanguage : null,
+    locale: typeof doc.locale === 'string' ? doc.locale : null,
+  })
+  const website = typeof doc.website === 'string' ? doc.website : ''
+  await notifyTeamBanners({
+    id,
+    email: typeof doc.email === 'string' ? doc.email : '',
+    site: displayDomain(website) || website.trim(),
+    locale,
+    orderId: formatSubmissionTicketId('audit', id) || `#${id}`,
+    dueMs,
+    reason: null,
+    context: 'after_talk',
+  })
+}
+
+/** «The client wrote again after our offer»: letter 5 is cancelled. Best-effort. */
+async function notifyTeamWroteAgain(input: { id: number; email: string; site: string }): Promise<void> {
+  const orderId = formatSubmissionTicketId('audit', input.id) || `#${input.id}`
+  const admin = `${resolveSiteUrl()}${serverAdminRoute()}/collections/contact-submissions/${input.id}`
+  const text = [
+    `Заявка ${orderId} (${input.site}, ${input.email}): клиент снова написал после нашего предложения — ответ в INBOX team@.`,
+    'Статус лида → «In dialogue», письмо 5 отменено.',
+    `Админка: ${admin}`,
+  ].join('\n\n')
+  try {
+    await sendViaTeamSmtp(
+      TEAM_MAILBOX,
+      { subject: `💬 ${orderId}: ${input.site} — клиент снова написал`, text, html: noteHtml(text) },
+      { fromName: 'Erythro.ai funnel', mailer: 'Erythro.ai audit nurture' },
+    )
+  } catch (err) {
+    console.error('[auditNurture] wrote-again notify failed id=', input.id, err instanceof Error ? err.message.slice(0, 200) : err)
+  }
+}
+
+/**
+ * The client cannot be emailed (no address, opted out or unsubscribed): letter 5 goes to the
+ * team with the banners attached and a ready WhatsApp text. Throws on failure (send is retried).
+ */
+async function sendTeamWhatsAppGift(input: {
+  id: number
+  email: string
+  phone: string | null
+  site: string
+  locale: NurtureLocale
+  orderId: string
+  text: string
+  attachments: NurtureBanner[]
+}): Promise<void> {
+  const admin = `${resolveSiteUrl()}${serverAdminRoute()}/collections/contact-submissions/${input.id}`
+  const chat = clientWhatsAppLink(input.phone, input.text)
+  const body = [
+    `Заявка ${input.orderId} (${input.site}, язык ${input.locale}). Клиент 7 дней молчит после нашего предложения. Письмом подарок отправить нельзя (${input.email ? 'клиент отказался от писем' : 'нет e-mail'}), поэтому отправьте его в WhatsApp.`,
+    chat
+      ? `1. Откройте чат с клиентом (текст уже вставлен): ${chat}`
+      : '1. Откройте чат с клиентом в WhatsApp (телефона в заявке нет — найдите переписку).',
+    '2. Прикрепите три баннера из вложений этого письма.',
+    `3. Текст сообщения:\n\n${input.text}`,
+    'Статус лида уже «Silent — letter 5 sent». Если клиент ответит — смените статус в админке.',
+    `Админка: ${admin}`,
+  ].join('\n\n')
+  await sendViaTeamSmtp(
+    TEAM_MAILBOX,
+    { subject: `📲 Подарок в WhatsApp: ${input.orderId}, ${input.site}`, text: body, html: noteHtml(body) },
+    {
+      fromName: 'Erythro.ai funnel',
+      mailer: 'Erythro.ai audit nurture',
+      attachments: bannerAttachments(input.attachments),
+    },
+  )
+}
+
+async function claimFinalSend(payload: Payload, id: number): Promise<boolean> {
+  const res = await payload.db.drizzle.execute(sql`
+    update contact_submissions
+    set nurture_lock_at = now()
+    where id = ${id}
+      and lead_status = 'offer_sent'
+      and final_letter_at is null
+      and (
+        nurture_lock_at is null
+        or nurture_lock_at < now() - make_interval(secs => ${NURTURE_LOCK_TTL_SEC})
+      )
+    returning id
+  `)
+  return rowsOf(res).length > 0
+}
+
+/**
+ * Letter 5 after «Offer sent» + 7 silent days: gift banners, «our offer still stands», and the
+ * partnership paragraph for colleagues. Email when allowed, otherwise handed to the team for
+ * WhatsApp. Cancelled if the client wrote again or ordered.
+ */
+export async function trySendFinalLetter(submissionId: number | string): Promise<SendNurtureResult> {
+  if (!isAuditNurtureEnabled()) return { ok: true, status: 'disabled' }
+  if (!process.env.TEAM_SMTP_PASS?.trim()) return { ok: false, reason: 'TEAM_SMTP_PASS not set' }
+
+  const id = Number(submissionId)
+  if (!Number.isFinite(id)) return { ok: false, reason: 'bad_id' }
+  const payload = await getPayload({ config })
+  const row = await loadRow(payload, id)
+  if (!row) return { ok: false, reason: 'not_found' }
+  if (row.lead_status !== 'offer_sent' || row.final_letter_at) {
+    await payload.db.drizzle.execute(
+      sql`update contact_submissions set final_letter_due_at = null where id = ${id}`,
+    )
+    return { ok: true, status: 'stopped', reason: 'not_offer_sent' }
+  }
+  const dueMs = toMs(row.final_letter_due_at)
+  if (dueMs == null || dueMs > Date.now()) return { ok: true, status: 'not_due' }
+
+  const email = row.email?.trim() || ''
+  const hasEmail = isUsableEmail(email)
+  const locale = rowLocale(row)
+  const audit = auditDataOf(row)
+  const orderId = formatSubmissionTicketId('audit', id) || `#${id}`
+
+  if (hasEmail && (await emailHasPaidAuditFunnelOrder(email, id))) {
+    await setLeadStatus(payload, id, 'client', { cancelFinal: true })
+    return { ok: true, status: 'stopped', reason: 'ordered' }
+  }
+  const statusAtMs = toMs(row.lead_status_at)
+  if (hasEmail && statusAtMs != null && (await clientRepliedSince(email, new Date(statusAtMs)))) {
+    await setLeadStatus(payload, id, 'in_dialog', { cancelFinal: true })
+    await notifyTeamWroteAgain({ id, email, site: audit.site })
+    return { ok: true, status: 'stopped', reason: 'wrote_again' }
+  }
+
+  const found = await findNurtureBanners(orderId)
+  if (found.status !== 'ready') {
+    await payload.db.drizzle.execute(sql`
+      update contact_submissions
+      set final_letter_due_at = ${new Date(nextFullHourMs(Date.now())).toISOString()}::timestamptz, updated_at = now()
+      where id = ${id} and lead_status = 'offer_sent' and final_letter_at is null
+    `)
+    const reason = found.status === 'missing' ? `missing ${found.missing.join(', ')}` : found.reason
+    if (isBannerReminderHour(Date.now())) {
+      await notifyTeamBanners({ id, email, site: audit.site, locale, orderId, dueMs: null, reason, context: 'after_talk' })
+    }
+    return { ok: true, status: 'waiting_banners', step: 5, reason }
+  }
+  const attachments = found.banners
+
+  const canEmail = hasEmail && !row.mail_opt_out && !(await isMailUnsubscribed(email))
+  if (!(await claimFinalSend(payload, id))) {
+    return { ok: true, status: 'already_sent', reason: 'send_in_progress_or_done' }
+  }
+
+  const site = resolveSiteUrl()
+  const partner = Boolean(row.partner_fit)
+  const links = {
+    wa: buildMailClickUrl(id, 5, 'wa'),
+    report: clientReportUrl(row, locale),
+    unsubscribe: hasEmail ? buildMailUnsubscribeUrl(email, locale) : site,
+    pro: null,
+    proExpiresAtMs: null,
+    caseUrl: (slug: string) => siteUrlInLocale(site, `/portfolio/${slug}`, locale),
+    pixel: buildMailOpenPixelUrl(id, 'nurture_5' as MailOpenKind),
+  }
+  const base = { step: 5 as NurtureStep, locale, orderId, audit, partner, variant: 'after_talk' as const }
+  const channel = canEmail ? 'email' : 'whatsapp'
+  try {
+    if (canEmail) {
+      const letter = buildNurtureLetter({ ...base, links })
+      await sendViaTeamSmtp(
+        email,
+        { subject: letter.subject, text: letter.text, html: letter.html },
+        {
+          fromName: letter.fromName,
+          mailer: 'Erythro.ai audit nurture',
+          listUnsubscribeUrl: buildMailUnsubscribeOneClickUrl(email, 'nurture'),
+          listUnsubscribeOneClick: true,
+          attachments: bannerAttachments(attachments),
+        },
+      )
+      await sendNurtureTeamCopy({
+        clientEmail: email,
+        step: 5,
+        orderId,
+        site: audit.site,
+        letter: buildNurtureLetter({
+          ...base,
+          links: { ...links, wa: nurtureWhatsAppUrl(locale, audit.site, orderId), unsubscribe: site, pixel: null },
+        }),
+        attachments: bannerAttachments(attachments),
+      })
+    } else {
+      const waLetter = buildNurtureLetter({ ...base, channel: 'whatsapp', links: { ...links, pixel: null } })
+      await sendTeamWhatsAppGift({
+        id,
+        email: hasEmail ? email : '',
+        phone: row.phone,
+        site: audit.site,
+        locale,
+        orderId,
+        text: nurtureLetterPlainBody(waLetter),
+        attachments,
+      })
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error('[auditNurture] final letter failed id=', id, message)
+    await releaseNurtureClaim(payload, id)
+    return { ok: false, reason: message.slice(0, 300) }
+  }
+
+  await payload.db.drizzle.execute(sql`
+    update contact_submissions
+    set final_letter_at = now(),
+        final_letter_channel = ${channel},
+        final_letter_due_at = null,
+        nurture_last_sent_at = case when ${channel} = 'email' then now() else nurture_last_sent_at end,
+        nurture_lock_at = null,
+        lead_status = 'silent',
+        lead_status_at = now(),
+        updated_at = now()
+    where id = ${id}
+  `)
+  return { ok: true, status: 'sent', step: 5, reason: channel }
+}
+
 /** Cron: enroll fresh audits, then send every due letter (bounded per run). */
 export async function runAuditNurture(limit = 20): Promise<{
   enabled: boolean
@@ -722,7 +1092,27 @@ export async function runAuditNurture(limit = 20): Promise<{
       ...(result.ok ? { status: result.status, step: result.step, reason: result.reason } : { reason: result.reason }),
     })
   }
-  return { enabled: true, scanned: enrolled.scanned + due.length, results }
+
+  // Letter 5 after «Offer sent» + 7 silent days.
+  const finalRes = await payload.db.drizzle.execute(sql`
+    select id from contact_submissions
+    where final_letter_due_at is not null
+      and final_letter_due_at <= now()
+      and final_letter_at is null
+    order by final_letter_due_at
+    limit ${limit}
+  `)
+  const finalDue = rowsOf<{ id: number }>(finalRes)
+  for (const row of finalDue) {
+    const result = await trySendFinalLetter(row.id)
+    results.push({
+      id: row.id,
+      action: 'final_letter',
+      ok: result.ok,
+      ...(result.ok ? { status: result.status, reason: result.reason } : { reason: result.reason }),
+    })
+  }
+  return { enabled: true, scanned: enrolled.scanned + due.length + finalDue.length, results }
 }
 
 /* ------------------------------------------------------------------ click */
@@ -752,15 +1142,20 @@ export async function handleNurtureClick(input: {
   `)
   if (scanner) return target
 
+  const hot = {
+    id: input.submissionId,
+    email: row.email?.trim() || '',
+    site,
+    locale,
+    reason: 'clicked' as const,
+    step: input.step,
+  }
   if (await stopNurture(payload, input.submissionId, 'clicked')) {
-    await notifyTeamHotLead({
-      id: input.submissionId,
-      email: row.email?.trim() || '',
-      site,
-      locale,
-      reason: 'clicked',
-      step: input.step,
-    })
+    await notifyTeamHotLead(hot)
+  } else if (input.step === 5 && row.final_letter_at && row.lead_status === 'silent') {
+    // Click in the final letter after «Offer sent»: the series is long stopped — still a hot lead.
+    await setLeadStatus(payload, input.submissionId, 'replied')
+    await notifyTeamHotLead(hot)
   }
   return target
 }

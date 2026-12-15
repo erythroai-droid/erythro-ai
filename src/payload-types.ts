@@ -1153,6 +1153,29 @@ export interface ContactSubmission {
    */
   mailNoticeVersion?: string | null;
   /**
+   * Set by hand. «Offer sent» after you answered the client: if they stay silent 7 days, letter 5 (gift banners) goes out; if they write again, it becomes «In dialogue». Any status but «New» stops the series.
+   */
+  leadStatus?:
+    | ('new' | 'replied' | 'offer_sent' | 'in_dialog' | 'silent' | 'client' | 'lost' | 'do_not_contact')
+    | null;
+  /**
+   * When the status last changed
+   */
+  leadStatusAt?: string | null;
+  /**
+   * Colleague / possible partner (marketer, web studio, AI trainer). Letter 5 adds the partnership offer: reports under their brand.
+   */
+  partnerFit?: boolean | null;
+  /**
+   * Letter 5 planned after «Offer sent» (empty = not planned)
+   */
+  finalLetterDueAt?: string | null;
+  /**
+   * Letter 5 sent (by email or handed to the team for WhatsApp)
+   */
+  finalLetterAt?: string | null;
+  finalLetterChannel?: ('email' | 'whatsapp') | null;
+  /**
    * Free audit follow-up series: last email sent (0 = scheduled, nothing sent yet; 5 = finished). docs/architecture/audit-nurture-funnel.md
    */
   nurtureStep?: number | null;
@@ -1883,6 +1906,12 @@ export interface ContactSubmissionsSelect<T extends boolean = true> {
   proOfferLockAt?: T;
   mailOptOut?: T;
   mailNoticeVersion?: T;
+  leadStatus?: T;
+  leadStatusAt?: T;
+  partnerFit?: T;
+  finalLetterDueAt?: T;
+  finalLetterAt?: T;
+  finalLetterChannel?: T;
   nurtureStep?: T;
   nurtureNextAt?: T;
   nurtureStartedAt?: T;
