@@ -22,6 +22,12 @@ export function isAuditNurtureEnabled(): boolean {
 /** Days after the series start (≈ report email) for steps 1…5. */
 export const NURTURE_STEP_DAYS: Record<NurtureStep, number> = { 1: 1, 2: 3, 3: 5, 4: 7, 5: 12 }
 export const NURTURE_LAST_STEP: NurtureStep = 5
+/** Lead status «offer sent»: this many days of silence → the final letter 5 (gift). */
+export const NURTURE_SILENCE_DAYS = 7
+/** How letter 5 reaches the client: email, or the team sends it by hand in WhatsApp. */
+export type NurtureChannel = 'email' | 'whatsapp'
+/** Letter 5 opening: the series ran out (never talked) or the client went quiet after our answer. */
+export type NurtureFinalVariant = 'series' | 'after_talk'
 
 /** All scales at or above this → «site is in good shape» angle in letter 1. */
 export const NURTURE_GOOD_SCORE = 85
@@ -84,8 +90,22 @@ export function computeNurtureDueAt(input: {
   seed: number
   notBeforeMs: number
 }): number {
+  return computeDueAfterDays({ ...input, days: NURTURE_STEP_DAYS[input.step] })
+}
+
+/** Final letter 5 after «offer sent»: start + 7 days, same send window as the series. */
+export function computeFinalLetterDueAt(input: { statusAtMs: number; seed: number; nowMs: number }): number {
+  return computeDueAfterDays({
+    startMs: input.statusAtMs,
+    days: NURTURE_SILENCE_DAYS,
+    seed: input.seed,
+    notBeforeMs: nurtureNotBefore(input.nowMs, null),
+  })
+}
+
+function computeDueAfterDays(input: { startMs: number; days: number; seed: number; notBeforeMs: number }): number {
   const minuteInWindow = Math.abs(Math.trunc(input.seed)) % WINDOW_MINUTES
-  const base = zonedParts(input.startMs + NURTURE_STEP_DAYS[input.step] * DAY_MS)
+  const base = zonedParts(input.startMs + input.days * DAY_MS)
   let day = Date.UTC(base.y, base.mo - 1, base.d)
   for (let i = 0; i < 21; i++) {
     const cal = new Date(day)
@@ -246,6 +266,12 @@ export type NurtureLetterInput = {
   orderId: string
   audit: NurtureAuditData
   links: NurtureLinks
+  /** Letter 5 only: opening variant (default «series»). */
+  variant?: NurtureFinalVariant
+  /** Letter 5 only: add the white-label partnership paragraph. */
+  partner?: boolean
+  /** Letter 5 only: «whatsapp» = text for the team to send by hand (no email links). */
+  channel?: NurtureChannel
 }
 
 export type NurtureLetter = {
@@ -302,8 +328,17 @@ type Copy = {
   /** Last letter: gift set of ad banners (attached; sent only once they are uploaded). */
   s5: {
     subject: (site: string) => string
-    lines: (site: string) => string[]
+    /** Opening of the series letter (we never talked). */
+    last: string
+    neverTalked: (site: string) => string
+    /** Opening after a conversation: they replied, got our answer and went quiet (7 days). */
+    afterTalk: (site: string) => string
+    formats: Record<NurtureChannel, string>
+    /** «Colleague / partner» lead: white-label reports under their brand. */
+    partner: string
     contact: (wa: MailLink) => MailPara
+    /** WhatsApp version: the client is already in the chat. */
+    contactWa: string
     thanks: string
   }
   waText: (site: string, orderId: string) => string
@@ -381,7 +416,7 @@ const RU: Copy = {
     goodGrowth: (weak, weakScore, step) =>
       `Самый заметный резерв для роста — ${weak} (${weakScore}/100). ${step}`,
     cta: (wa) => [
-      'Если хотите, за 15 минут покажу на вашем отчёте, что исправить первым и сколько это займёт времени. Бесплатно и без обязательств — просто ответьте «разбор» на это письмо или ',
+      'Если хотите, напишу короткий разбор вашего отчёта: что исправить первым и сколько это займёт времени. Бесплатно и без обязательств — просто ответьте «разбор» на это письмо или ',
       wa,
       '.',
     ],
@@ -395,7 +430,7 @@ const RU: Copy = {
         : 'Для сравнения с вашим отчётом — наши сайты 2026 года (замеры Google PageSpeed / Lighthouse):',
     after: 'Все они — с полноэкранной анимацией и всё равно в зелёной зоне.',
     cta: (site, wa) => [
-      `Можно ли довести ${site} до таких цифр и что для этого нужно — покажу за 15 минут на разборе. Ответьте «разбор» или `,
+      `Можно ли довести ${site} до таких цифр и что для этого нужно — напишу в коротком разборе. Ответьте «разбор» или `,
       wa,
       '.',
     ],
@@ -408,7 +443,7 @@ const RU: Copy = {
       'Два варианта:',
     ],
     optFree: (wa) => [
-      '1. Бесплатно: 15 минут разбора — покажу, где вы теряете заявки, и скажу честно, нужен ли вам Pro. Ответьте «разбор» или ',
+      '1. Бесплатно: короткий письменный разбор — покажу, где вы теряете заявки, и скажу честно, нужен ли вам Pro. Ответьте «разбор» или ',
       wa,
       '.',
     ],
@@ -423,7 +458,7 @@ const RU: Copy = {
       'Можем взять на себя: правки по вашему отчёту (скорость, формы, SEO, безопасность, AI-видимость) — или, если сайт устарел, новый сайт под ключ.',
     ],
     cta: (wa) => [
-      'Ответьте одним словом — «правки» или «новый сайт» — и договоримся о коротком созвоне. Сроки и стоимость назову после него, когда пойму задачу. Или ',
+      'Ответьте одним словом — «правки» или «новый сайт» — и я пришлю план по шагам со сроками и стоимостью. Или ',
       wa,
       '.',
     ],
@@ -431,16 +466,23 @@ const RU: Copy = {
   },
   s5: {
     subject: (site) => `Подарок для ${site}: набор рекламных баннеров`,
-    lines: (site) => [
-      'Это последнее письмо нашей рассылки.',
+    last: 'Это последнее письмо нашей рассылки.',
+    neverTalked: (site) =>
       `Жаль, что мы так и не пообщались. На прощание хотим сделать вам небольшой подарок от Erythro.ai — набор рекламных баннеров для ${site}, совершенно бесплатно.`,
-      'Баннеры во вложении, в трёх форматах: 16:9, 1:1 и 9:16 — для рекламы в соцсетях, сторис и на сайтах.',
-    ],
+    afterTalk: (site) =>
+      `Спасибо, что ответили нам по аудиту ${site}. Наше предложение остаётся в силе: если решите к нему вернуться, просто напишите. А пока хотим сделать вам небольшой подарок от Erythro.ai — набор рекламных баннеров для ${site}, совершенно бесплатно.`,
+    formats: {
+      email: 'Баннеры во вложении, в трёх форматах: 16:9, 1:1 и 9:16 — для рекламы в соцсетях, сторис и на сайтах.',
+      whatsapp: 'Баннеры прикрепляю ниже, в трёх форматах: 16:9, 1:1 и 9:16 — для рекламы в соцсетях, сторис и на сайтах.',
+    },
+    partner:
+      'И ещё одно. Если вы работаете с сайтами клиентов — маркетинг, разработка, обучение, — предлагаем партнёрство: наш AI-агент проверяет сайты ваших клиентов, а отчёты выходят под вашим брендом, с вашим логотипом и контактами. Интересно — ответьте «партнёрство».',
     contact: (wa) => [
       'Если захотите связаться с нами — мы всегда на связи: ответьте на это письмо или напишите в WhatsApp ',
       wa,
       '.',
     ],
+    contactWa: 'Если захотите связаться — просто напишите здесь.',
     thanks: 'Спасибо, что проверили сайт у нас.',
   },
   waText: (site, orderId) => `Здравствуйте! Хочу разбор аудита ${site} (${orderId})`,
@@ -515,7 +557,7 @@ const EN: Copy = {
     goodGrowth: (weak, weakScore, step) =>
       `The biggest room for growth is ${weak} (${weakScore}/100). ${step}`,
     cta: (wa) => [
-      'If you like, I can spend 15 minutes walking you through your report: what to fix first and how long it takes. Free, no strings attached — just reply “review” to this email or ',
+      'If you like, I’ll write you a short review of your report: what to fix first and how long it takes. Free, no strings attached — just reply “review” to this email or ',
       wa,
       '.',
     ],
@@ -529,7 +571,7 @@ const EN: Copy = {
         : 'To compare with your report, here are our 2026 sites (Google PageSpeed / Lighthouse):',
     after: 'All of them run full-screen animation and still stay in the green.',
     cta: (site, wa) => [
-      `Whether ${site} can reach numbers like these, and what it would take — I’ll show you in a 15-minute review. Reply “review” or `,
+      `Whether ${site} can reach numbers like these, and what it would take — I’ll put it in a short written review. Reply “review” or `,
       wa,
       '.',
     ],
@@ -542,7 +584,7 @@ const EN: Copy = {
       'Two options:',
     ],
     optFree: (wa) => [
-      '1. Free: a 15-minute review — I’ll show you where you lose inquiries and tell you honestly whether you need Pro. Reply “review” or ',
+      '1. Free: a short written review — I’ll show you where you lose inquiries and tell you honestly whether you need Pro. Reply “review” or ',
       wa,
       '.',
     ],
@@ -557,7 +599,7 @@ const EN: Copy = {
       'We can take it on: fixes from your report (speed, forms, SEO, security, AI visibility) — or, if the site is outdated, a new turnkey site.',
     ],
     cta: (wa) => [
-      'Reply with one word — “fixes” or “new site” — and we’ll set up a short call. I’ll give you timing and cost after it, once I understand the task. Or ',
+      'Reply with one word — “fixes” or “new site” — and I’ll send you a step-by-step plan with timing and cost. Or ',
       wa,
       '.',
     ],
@@ -565,16 +607,23 @@ const EN: Copy = {
   },
   s5: {
     subject: (site) => `A gift for ${site}: a set of ad banners`,
-    lines: (site) => [
-      'This is the last email in our series.',
+    last: 'This is the last email in our series.',
+    neverTalked: (site) =>
       `We’re sorry we never got to talk. As a parting gift, we’d like to give you something from Erythro.ai: a set of ad banners for ${site}, completely free.`,
-      'The banners are attached in three formats — 16:9, 1:1 and 9:16 — for social media ads, stories and websites.',
-    ],
+    afterTalk: (site) =>
+      `Thank you for getting back to us about the audit of ${site}. Our offer still stands: if you decide to come back to it, just write to us. In the meantime, we’d like to give you a small gift from Erythro.ai: a set of ad banners for ${site}, completely free.`,
+    formats: {
+      email: 'The banners are attached in three formats — 16:9, 1:1 and 9:16 — for social media ads, stories and websites.',
+      whatsapp: 'I’m attaching the banners below in three formats — 16:9, 1:1 and 9:16 — for social media ads, stories and websites.',
+    },
+    partner:
+      'One more thing. If you work on your clients’ websites — marketing, development or training — we offer a partnership: our AI agent audits your clients’ sites, and the reports go out under your brand, with your logo and contact details. Interested? Just reply “partnership”.',
     contact: (wa) => [
       'If you’d like to get in touch, we’re always here: just reply to this email or message us on WhatsApp ',
       wa,
       '.',
     ],
+    contactWa: 'If you’d like to get in touch, just reply here.',
     thanks: 'Thank you for checking your site with us.',
   },
   waText: (site, orderId) => `Hi! I’d like a review of my audit for ${site} (${orderId})`,
@@ -649,7 +698,7 @@ const HE: Copy = {
     goodGrowth: (weak, weakScore, step) =>
       `המקום הגדול ביותר לצמיחה הוא ${weak} ${ltr(`(${weakScore}/100)`)}. ${step}`,
     cta: (wa) => [
-      'אם תרצו, ב-15 דקות אראה לכם על הדוח מה לתקן קודם וכמה זמן זה ייקח. בחינם וללא התחייבות — פשוט השיבו "סקירה" למייל הזה או ',
+      'אם תרצו, אכתוב לכם סקירה קצרה של הדוח: מה לתקן קודם וכמה זמן זה ייקח. בחינם וללא התחייבות — פשוט השיבו "סקירה" למייל הזה או ',
       wa,
       '.',
     ],
@@ -663,7 +712,7 @@ const HE: Copy = {
         : 'להשוואה עם הדוח שלכם — האתרים שלנו מ-2026 (מדידות Google PageSpeed / Lighthouse):',
     after: 'כולם עם אנימציה במסך מלא, ועדיין באזור הירוק.',
     cta: (site, wa) => [
-      `האם אפשר להביא את ${site} למספרים כאלה ומה צריך בשביל זה — אראה לכם ב-15 דקות של סקירה. השיבו "סקירה" או `,
+      `האם אפשר להביא את ${site} למספרים כאלה ומה צריך בשביל זה — אכתוב לכם בסקירה קצרה. השיבו "סקירה" או `,
       wa,
       '.',
     ],
@@ -676,7 +725,7 @@ const HE: Copy = {
       'שתי אפשרויות:',
     ],
     optFree: (wa) => [
-      '1. בחינם: סקירה של 15 דקות — אראה איפה אתם מפסידים פניות ואגיד בכנות אם אתם צריכים Pro. השיבו "סקירה" או ',
+      '1. בחינם: סקירה קצרה בכתב — אראה איפה אתם מפסידים פניות ואגיד בכנות אם אתם צריכים Pro. השיבו "סקירה" או ',
       wa,
       '.',
     ],
@@ -691,7 +740,7 @@ const HE: Copy = {
       'אנחנו יכולים לקחת את זה על עצמנו: תיקונים לפי הדוח (מהירות, טפסים, SEO, אבטחה, נראות ב-AI) — או, אם האתר מיושן, אתר חדש מקצה לקצה.',
     ],
     cta: (wa) => [
-      'השיבו במילה אחת — "תיקונים" או "אתר חדש" — ונקבע שיחה קצרה. את לוחות הזמנים והמחיר אמסור אחריה, כשאבין את המשימה. או ',
+      'השיבו במילה אחת — "תיקונים" או "אתר חדש" — ואשלח לכם תוכנית שלב אחר שלב, עם לוחות זמנים ומחיר. או ',
       wa,
       '.',
     ],
@@ -699,16 +748,23 @@ const HE: Copy = {
   },
   s5: {
     subject: (site) => `מתנה עבור ${site}: סט באנרים לפרסום`,
-    lines: (site) => [
-      'זה המייל האחרון בסדרה שלנו.',
+    last: 'זה המייל האחרון בסדרה שלנו.',
+    neverTalked: (site) =>
       `חבל שלא יצא לנו לדבר. לפרידה נשמח להעניק לכם מתנה קטנה מ-Erythro.ai — סט באנרים לפרסום עבור ${site}, בחינם לגמרי.`,
-      `הבאנרים מצורפים בשלושה פורמטים — ${ltr('16:9')}, ${ltr('1:1')} ו-${ltr('9:16')} — לפרסום ברשתות החברתיות, בסטוריז ובאתרים.`,
-    ],
+    afterTalk: (site) =>
+      `תודה שחזרתם אלינו לגבי הביקורת של ${site}. ההצעה שלנו עדיין בתוקף: אם תחליטו לחזור אליה, פשוט כתבו לנו. בינתיים נשמח להעניק לכם מתנה קטנה מ-Erythro.ai — סט באנרים לפרסום עבור ${site}, בחינם לגמרי.`,
+    formats: {
+      email: `הבאנרים מצורפים בשלושה פורמטים — ${ltr('16:9')}, ${ltr('1:1')} ו-${ltr('9:16')} — לפרסום ברשתות החברתיות, בסטוריז ובאתרים.`,
+      whatsapp: `מצרף כאן את הבאנרים בשלושה פורמטים — ${ltr('16:9')}, ${ltr('1:1')} ו-${ltr('9:16')} — לפרסום ברשתות החברתיות, בסטוריז ובאתרים.`,
+    },
+    partner:
+      'ועוד דבר אחד. אם אתם עובדים עם אתרים של לקוחות — שיווק, פיתוח או הדרכה — אנחנו מציעים שותפות: סוכן ה-AI שלנו בודק את האתרים של הלקוחות שלכם, והדוחות יוצאים תחת המותג שלכם, עם הלוגו ופרטי הקשר שלכם. מעניין אתכם? השיבו "שותפות".',
     contact: (wa) => [
       'אם תרצו ליצור קשר — אנחנו תמיד זמינים: פשוט השיבו למייל הזה או כתבו לנו בוואטסאפ ',
       wa,
       '.',
     ],
+    contactWa: 'אם תרצו ליצור קשר — פשוט כתבו כאן.',
     thanks: 'תודה שבדקתם את האתר אצלנו.',
   },
   waText: (site, orderId) => `שלום! אשמח לסקירה של הביקורת ל-${site} (${orderId})`,
@@ -787,11 +843,24 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
     }
     case 5:
     default: {
-      const paras: MailPara[] = [[c.hello], ...c.s5.lines(site).map((l) => [l])]
-      const phone = locale === 'he' ? ltr(NURTURE_WHATSAPP_DISPLAY) : NURTURE_WHATSAPP_DISPLAY
-      paras.push(c.s5.contact({ href: links.wa, label: phone }))
+      const channel = input.channel ?? 'email'
+      const paras: MailPara[] = [[c.hello]]
+      if (input.variant === 'after_talk') {
+        paras.push([c.s5.afterTalk(site)])
+      } else {
+        if (channel === 'email') paras.push([c.s5.last])
+        paras.push([c.s5.neverTalked(site)])
+      }
+      paras.push([c.s5.formats[channel]])
+      if (input.partner) paras.push([c.s5.partner])
+      if (channel === 'email') {
+        const phone = locale === 'he' ? ltr(NURTURE_WHATSAPP_DISPLAY) : NURTURE_WHATSAPP_DISPLAY
+        paras.push(c.s5.contact({ href: links.wa, label: phone }))
+      } else {
+        paras.push([c.s5.contactWa])
+      }
       paras.push([c.s5.thanks])
-      paras.push([c.signature])
+      paras.push([channel === 'email' ? c.signature : c.signer])
       return paras
     }
   }
@@ -824,6 +893,11 @@ function escapeHtml(value: string): string {
 
 function paraText(para: MailPara): string {
   return para.map((part) => (typeof part === 'string' ? part : `${part.label} (${part.href})`)).join('')
+}
+
+/** Letter body as plain text without the footer (WhatsApp hand-off to the team). */
+export function nurtureLetterPlainBody(letter: Pick<NurtureLetter, 'paras'>): string {
+  return letter.paras.map(paraText).join('\n\n')
 }
 
 function paraHtml(para: MailPara, linkStyle: string): string {

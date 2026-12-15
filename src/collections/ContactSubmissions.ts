@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { generateReportAccessToken } from '@/lib/auditReportAccess'
 import { CONTACT_SUBMISSION_SOURCES } from '@/lib/contactSubmissionSources'
+import { applyLeadStatusChange, finalLetterJustScheduled, LEAD_STATUS_OPTIONS } from '@/lib/leadStatus'
 
 const auditOnly = (_: unknown, siblingData: { source?: string | null }) =>
   siblingData?.source === 'audit'
@@ -26,6 +27,7 @@ export const ContactSubmissions: CollectionConfig = {
       'planSlug',
       'website',
       'auditStatus',
+      'leadStatus',
       'proOfferStatus',
       'createdAt',
     ],
@@ -73,6 +75,21 @@ export const ContactSubmissions: CollectionConfig = {
           return { ...data, reportAccessToken: generateReportAccessToken() }
         }
         return data
+      },
+      // Lead status picked by hand: stamp the time, schedule / cancel the final letter 5,
+      // stop a running series (src/lib/leadStatus.ts).
+      ({ data, originalDoc }) => applyLeadStatusChange(data, originalDoc),
+    ],
+    afterChange: [
+      ({ doc, previousDoc }) => {
+        if (!finalLetterJustScheduled(doc, previousDoc)) return doc
+        // Fire-and-forget: the «make banners» task must not hold the admin save.
+        void import('@/lib/auditNurture')
+          .then((m) => m.notifyFinalLetterScheduled(doc))
+          .catch((err) =>
+            console.error('[ContactSubmissions] final letter task failed:', err instanceof Error ? err.message : err),
+          )
+        return doc
       },
     ],
   },
@@ -525,6 +542,73 @@ export const ContactSubmissions: CollectionConfig = {
               type: 'text',
               admin: {
                 description: 'Version of the opt-out text shown in the form (consent record).',
+                condition: auditOnly,
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'leadStatus',
+              type: 'select',
+              options: LEAD_STATUS_OPTIONS,
+              admin: {
+                description:
+                  'Set by hand. «Offer sent» after you answered the client: if they stay silent 7 days, letter 5 (gift banners) goes out; if they write again, it becomes «In dialogue». Any status but «New» stops the series.',
+                condition: auditOnly,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'leadStatusAt',
+              type: 'date',
+              admin: {
+                description: 'When the status last changed',
+                condition: auditOnly,
+                date: { pickerAppearance: 'dayAndTime' },
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'partnerFit',
+              type: 'checkbox',
+              admin: {
+                description:
+                  'Colleague / possible partner (marketer, web studio, AI trainer). Letter 5 adds the partnership offer: reports under their brand.',
+                condition: auditOnly,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'finalLetterDueAt',
+              type: 'date',
+              admin: {
+                description: 'Letter 5 planned after «Offer sent» (empty = not planned)',
+                condition: auditOnly,
+                date: { pickerAppearance: 'dayAndTime' },
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'finalLetterAt',
+              type: 'date',
+              admin: {
+                description: 'Letter 5 sent (by email or handed to the team for WhatsApp)',
+                condition: auditOnly,
+                date: { pickerAppearance: 'dayAndTime' },
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'finalLetterChannel',
+              type: 'select',
+              options: [
+                { label: 'Email', value: 'email' },
+                { label: 'WhatsApp (sent by the team)', value: 'whatsapp' },
+              ],
+              admin: {
                 condition: auditOnly,
                 readOnly: true,
                 position: 'sidebar',
