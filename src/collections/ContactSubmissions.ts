@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { generateReportAccessToken } from '@/lib/auditReportAccess'
 import { CONTACT_SUBMISSION_SOURCES } from '@/lib/contactSubmissionSources'
+import { after } from 'next/server'
 import { applyLeadStatusChange, finalLetterJustScheduled, LEAD_STATUS_OPTIONS } from '@/lib/leadStatus'
 
 const auditOnly = (_: unknown, siblingData: { source?: string | null }) =>
@@ -83,12 +84,21 @@ export const ContactSubmissions: CollectionConfig = {
     afterChange: [
       ({ doc, previousDoc }) => {
         if (!finalLetterJustScheduled(doc, previousDoc)) return doc
-        // Fire-and-forget: the «make banners» task must not hold the admin save.
-        void import('@/lib/auditNurture')
-          .then((m) => m.notifyFinalLetterScheduled(doc))
-          .catch((err) =>
-            console.error('[ContactSubmissions] final letter task failed:', err instanceof Error ? err.message : err),
-          )
+        // The «make banners» task must not hold the admin save, but a bare fire-and-forget
+        // gets frozen by Vercel after the response: the SMTP socket times out on thaw and the
+        // 465→587 fallback sends a second copy. `after()` keeps the function alive until sent.
+        const task = () =>
+          import('@/lib/auditNurture')
+            .then((m) => m.notifyFinalLetterScheduled(doc))
+            .catch((err) =>
+              console.error('[ContactSubmissions] final letter task failed:', err instanceof Error ? err.message : err),
+            )
+        try {
+          after(task)
+        } catch {
+          // Outside a request (scripts / local API): no `after` scope.
+          void task()
+        }
         return doc
       },
     ],
