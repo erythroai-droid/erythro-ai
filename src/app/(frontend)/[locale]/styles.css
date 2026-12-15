@@ -1018,6 +1018,15 @@ html:not(.dark) .audit-pill-shell input:-webkit-autofill:active {
     }
   }
 
+  /* Landing dark surface: gold light at the top-left, faint red at the bottom-right. */
+  .landing-grad-dark {
+    background-color: #1e1e1e;
+    background-image:
+      radial-gradient(70% 90% at 0% 0%, rgba(255, 233, 199, 0.16), transparent 60%),
+      radial-gradient(60% 80% at 100% 100%, rgba(229, 36, 33, 0.14), transparent 65%),
+      linear-gradient(160deg, #262626 0%, #161616 100%);
+  }
+
   /* Light sections: flat landing gray. Cream washes are not part of this theme. */
   .premium-light-bg,
   .solution-light-bg {

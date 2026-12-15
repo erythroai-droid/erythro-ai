@@ -82,10 +82,12 @@ function LabProtocolCarousel({
   locale,
   label,
   slides,
+  light = false,
 }: {
   locale: string
   label: string
   slides: ProofSlide[]
+  light?: boolean
 }) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -102,26 +104,14 @@ function LabProtocolCarousel({
     return () => window.clearInterval(id)
   }, [paused, safeSlides.length])
 
-  return (
-    <div
-      className="audit-beam-hue overflow-visible p-4 -m-4"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false)
-      }}
-    >
-      <BorderBeam
-        size="pulse-outside"
-        colorVariant="colorful"
-        strength={0.7}
-        duration={2.2}
-        theme="dark"
-        className="w-full overflow-visible"
-        style={AUDIT_BEAM_STYLE}
-      >
-        <div className="relative flex h-[380px] w-full flex-col rounded-[20px] border border-white/10 bg-coal-500 px-7 py-8 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:h-[400px] sm:px-8 sm:py-9">
+  const plate = (
+        <div
+          className={
+            light
+              ? 'relative flex h-[380px] w-full flex-col overflow-hidden rounded-[10px] border border-[#d6d6d6] border-t-[3px] border-t-[#e52421] bg-white px-7 py-8 shadow-[0_24px_48px_-36px_rgba(0,0,0,0.22)] sm:h-[400px] sm:px-8 sm:py-9'
+              : 'relative flex h-[380px] w-full flex-col rounded-[20px] border border-white/10 bg-coal-500 px-7 py-8 shadow-[0_24px_60px_rgba(0,0,0,0.45)] sm:h-[400px] sm:px-8 sm:py-9'
+          }
+        >
           <p className="m-0 shrink-0 text-[11px] font-medium uppercase tracking-[3.2px] text-erythro-500">
             {label}
           </p>
@@ -139,25 +129,25 @@ function LabProtocolCarousel({
                 >
                   <p
                     dir="ltr"
-                    className="relative m-0 flex h-[88px] w-full items-start justify-center font-bold leading-none tracking-[-2px] text-gold-500"
+                    className={`relative m-0 flex h-[88px] w-full items-start justify-center font-bold leading-none tracking-[-2px] ${light ? 'text-[#1e1e1e]' : 'text-gold-500'}`}
                   >
                     <span className="relative inline-block text-[72px] tabular-nums md:text-[88px]">
                       {active ? <CountUpDigit target={item.value} /> : item.value}
                       {t(item.suffix) ? (
-                        <span className="absolute bottom-[0.55em] start-full ms-0.5 text-[28px] font-bold leading-none text-gold-500 md:text-[34px]">
+                        <span className={`absolute bottom-[0.55em] start-full ms-0.5 text-[28px] font-bold leading-none md:text-[34px] ${light ? 'text-[#1e1e1e]' : 'text-gold-500'}`}>
                           {t(item.suffix)}
                         </span>
                       ) : null}
                     </span>
                   </p>
 
-                  <p className="m-0 min-h-[2.5rem] max-w-[16rem] text-[15px] font-light leading-snug text-[#989898]">
+                  <p className={`m-0 min-h-[2.5rem] max-w-[16rem] text-[15px] font-light leading-snug ${light ? 'text-[#554f42]' : 'text-[#989898]'}`}>
                     {t(item.support)}
                   </p>
-                  <p className="m-0 min-h-[2.75rem] max-w-[18rem] text-[18px] font-medium leading-snug text-white md:text-[20px]">
+                  <p className={`m-0 min-h-[2.75rem] max-w-[18rem] text-[18px] font-medium leading-snug md:text-[20px] ${light ? 'text-[#1e1e1e]' : 'text-white'}`}>
                     {t(item.impact)}
                   </p>
-                  <p className="m-0 flex min-h-[1.5rem] items-center justify-center gap-2 text-[15px] font-medium text-white">
+                  <p className={`m-0 flex min-h-[1.5rem] items-center justify-center gap-2 text-[15px] font-medium ${light ? 'text-[#1e1e1e]' : 'text-white'}`}>
                     <span className="inline-block size-2 shrink-0 rounded-full bg-erythro-500" aria-hidden />
                     {t(item.ask)}
                   </p>
@@ -184,14 +174,42 @@ function LabProtocolCarousel({
                   className={`h-1.5 rounded-full transition-all duration-300 ${
                     selected
                       ? 'w-6 bg-erythro-500'
-                      : 'w-1.5 bg-white/25 hover:bg-white/45'
+                      : light
+                        ? 'w-1.5 bg-[#e0e0e0] hover:bg-[#d6d6d6]'
+                        : 'w-1.5 bg-white/25 hover:bg-white/45'
                   }`}
                 />
               )
             })}
           </div>
         </div>
-      </BorderBeam>
+  )
+
+  return (
+    <div
+      className={`${light ? '' : 'audit-beam-hue '}overflow-visible p-4 -m-4`}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false)
+      }}
+    >
+      {light ? (
+        <div className="w-full">{plate}</div>
+      ) : (
+        <BorderBeam
+          size="pulse-outside"
+          colorVariant="colorful"
+          strength={0.7}
+          duration={2.2}
+          theme="dark"
+          className="w-full overflow-visible"
+          style={AUDIT_BEAM_STYLE}
+        >
+          {plate}
+        </BorderBeam>
+      )}
     </div>
   )
 }
@@ -373,6 +391,7 @@ export default function AiAuditHomeSection({ locale, theme = 'dark' }: AiAuditHo
               locale={locale}
               label={t(translations.proofLabel)}
               slides={slides}
+              light={isLight}
             />
           </aside>
         </div>

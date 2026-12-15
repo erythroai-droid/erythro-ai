@@ -305,7 +305,7 @@ export default function SolutionSection({ locale, theme = 'dark' }: SolutionSect
         data-glow-y="14"
         data-menu-contrast="dark"
         data-theme={theme}
-        className="dark-gradient-bg relative z-10 w-full overflow-hidden border-b border-white/5 pt-20 pb-[100px] shadow-[0_-12px_30px_rgba(0,0,0,0.28)] lg:border-t lg:py-0 lg:pt-20 lg:h-screen lg:flex lg:flex-col lg:justify-start select-none pointer-events-auto"
+        className="landing-grad-dark relative z-10 w-full overflow-hidden border-b border-white/5 pt-20 pb-[100px] shadow-[0_-12px_30px_rgba(0,0,0,0.28)] lg:border-t lg:py-0 lg:pt-20 lg:h-screen lg:flex lg:flex-col lg:justify-start select-none pointer-events-auto"
       >
         <div
           className="solution-section-noise absolute inset-0 z-[1] pointer-events-none"
