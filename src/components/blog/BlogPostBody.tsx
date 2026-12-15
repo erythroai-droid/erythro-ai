@@ -42,7 +42,7 @@ export default function BlogPostBody({ locale, theme, post }: Props) {
         id="blog-post"
         data-menu-contrast={isLight ? 'light' : 'dark'}
         className={`relative z-20 w-full shadow-[0_-12px_30px_rgba(0,0,0,0.28)] ${
-          isLight ? 'bg-gold-100 text-coal-900' : 'dark-gradient-bg text-white'
+          isLight ? 'bg-[#f3f3f3] text-[#1e1e1e]' : 'dark-gradient-bg text-white'
         }`}
       >
         {!isLight && (

@@ -17,6 +17,7 @@ import { freeAuditCtaHref, freeAuditLpUrl } from '@/lib/auditLp'
 
 interface AiAuditHomeSectionProps {
   locale: string
+  theme?: 'light' | 'dark'
 }
 
 type ProofSlide = (typeof homeAiAuditFallback.proofSlides)[number]
@@ -26,13 +27,21 @@ const AUDIT_BEAM_STYLE = {
   '--beam-glow-brightness': 1.15,
 } as React.CSSProperties
 
-function BodyWithAccent({ body, accent }: { body: string; accent: string }) {
+function BodyWithAccent({
+  body,
+  accent,
+  accentClassName,
+}: {
+  body: string
+  accent: string
+  accentClassName: string
+}) {
   const i = body.indexOf(accent)
   if (i < 0) return <>{body}</>
   return (
     <>
       {body.slice(0, i)}
-      <strong className="font-normal text-gold-200">{accent}</strong>
+      <strong className={`font-normal ${accentClassName}`}>{accent}</strong>
       {body.slice(i + accent.length)}
     </>
   )
@@ -192,7 +201,7 @@ function CountUpDigit({ target }: { target: number }) {
   return <>{value}</>
 }
 
-export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) {
+export default function AiAuditHomeSection({ locale, theme = 'dark' }: AiAuditHomeSectionProps) {
   const siteContent = useSiteContent()
   const fromCms = siteContent.homeAiAudit
   const disabledAuditPlanIds = siteContent.disabledAuditPlanIds ?? []
@@ -205,6 +214,7 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
   const { open: openContact } = useContactModal()
   const t = (field?: Record<string, string> | null) =>
     (field && (field[locale] || field.en)) || ''
+  const isLight = theme === 'light'
 
   const wrapperRef = useRef<HTMLDivElement | null>(null)
   const headingRef = useRef<HTMLDivElement | null>(null)
@@ -296,20 +306,27 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
     <section
       id="ai-audit"
       ref={wrapperRef}
-      data-menu-contrast="dark"
-      className="relative z-[15] flex min-h-[100svh] w-full flex-col overflow-hidden dark-gradient-bg pt-14 pb-28 shadow-[0_-12px_30px_rgba(0,0,0,0.28)] max-lg:rounded-t-[28px] max-lg:pb-36 lg:h-screen lg:justify-center lg:overflow-y-auto lg:py-12"
+      data-menu-contrast={isLight ? 'light' : 'dark'}
+      className={`relative z-[15] flex min-h-[100svh] w-full flex-col overflow-hidden pt-14 pb-28 shadow-[0_-12px_30px_rgba(0,0,0,0.28)] max-lg:rounded-t-[28px] max-lg:pb-36 lg:h-screen lg:justify-center lg:overflow-y-auto lg:py-12 ${
+        isLight ? 'bg-[#f3f3f3] text-[#1e1e1e]' : 'dark-gradient-bg'
+      }`}
     >
-      <div className="solution-section-noise absolute inset-0 z-[1] pointer-events-none" aria-hidden />
+      {isLight ? null : (
+        <div className="solution-section-noise absolute inset-0 z-[1] pointer-events-none" aria-hidden />
+      )}
 
       <div className="relative z-10 mx-auto flex w-full max-w-[1170px] flex-1 flex-col justify-center gap-7 px-[30px] lg:gap-8">
         <div
           ref={headingRef}
           className="flex flex-col items-center gap-[5px] text-center"
         >
-          <h2 className="m-0 font-sans text-[32px] font-extralight uppercase leading-tight tracking-[9.6px] text-white lg:text-[48px] lg:leading-[60px]">
-            <StylizedSectionTitle text={t(translations.sectionTitle)} restClassName="text-white" />
+          <h2 className={`m-0 font-sans text-[32px] font-extralight uppercase leading-tight tracking-[9.6px] lg:text-[48px] lg:leading-[60px] ${isLight ? 'text-[#1e1e1e]' : 'text-white'}`}>
+            <StylizedSectionTitle
+              text={t(translations.sectionTitle)}
+              restClassName={isLight ? 'text-[#1e1e1e]' : 'text-white'}
+            />
           </h2>
-          <p className="m-0 font-sans text-base font-light leading-8 tracking-[3.2px] text-gold-800">
+          <p className={`m-0 font-sans text-base font-light leading-8 tracking-[3.2px] ${isLight ? 'text-[#6b6254]' : 'text-gold-800'}`}>
             {t(translations.sectionSubtitle)}
           </p>
         </div>
@@ -320,28 +337,32 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
         >
           <div className="flex w-full max-w-[560px] flex-col items-start gap-5 lg:flex-1">
             <div className="flex flex-col gap-1">
-              <p className="m-0 text-[26px] font-extralight leading-tight tracking-[-0.5px] text-[#686868] md:text-[36px] lg:text-[40px]">
+              <p className={`m-0 text-[26px] font-extralight leading-tight tracking-[-0.5px] md:text-[36px] lg:text-[40px] ${isLight ? 'text-[#6b6254]' : 'text-[#686868]'}`}>
                 {t(translations.headlineMuted)}
               </p>
-              <p className="m-0 pe-1 text-[32px] font-light leading-tight tracking-[-0.5px] text-white md:text-[48px] lg:text-[52px]">
+              <p className={`m-0 pe-1 text-[32px] font-light leading-tight tracking-[-0.5px] md:text-[48px] lg:text-[52px] ${isLight ? 'text-[#1e1e1e]' : 'text-white'}`}>
                 {t(translations.headlineEmph)}
               </p>
             </div>
 
-            <p className="m-0 max-w-[34rem] text-[16px] font-light leading-[1.7] tracking-[0.2px] text-[#b9b9b9]">
-              <BodyWithAccent body={t(translations.body)} accent={t(translations.bodyAccent)} />
+            <p className={`m-0 max-w-[34rem] text-[16px] font-light leading-[1.7] tracking-[0.2px] ${isLight ? 'text-[#554f42]' : 'text-[#b9b9b9]'}`}>
+              <BodyWithAccent
+                body={t(translations.body)}
+                accent={t(translations.bodyAccent)}
+                accentClassName={isLight ? 'text-[#1e1e1e]' : 'text-gold-200'}
+              />
             </p>
 
             <div className="flex flex-col items-start gap-3">
               <Button
-                variant="dark-outline"
+                variant={isLight ? 'light-accent' : 'dark-outline'}
                 showArrow
                 type="button"
                 onClick={() => window.location.assign(freeAuditLpUrl(locale))}
               >
                 {t(translations.ctaLabel)}
               </Button>
-              <p className="m-0 text-[12px] font-light tracking-[1.2px] text-gold-800">
+              <p className={`m-0 text-[12px] font-light tracking-[1.2px] ${isLight ? 'text-[#6b6254]' : 'text-gold-800'}`}>
                 {t(translations.ctaMicro)}
               </p>
             </div>
@@ -374,28 +395,32 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
               const opensContact = isContactModalHref(href)
 
               const cardClass = featured
-                ? 'border-erythro-500/70 bg-erythro-600/90 text-white'
-                : 'border-gold-200/20 bg-white/[0.04] text-white hover:border-gold-200/40'
+                ? isLight
+                  ? 'border-[#1e1e1e] bg-[#1e1e1e] text-white'
+                  : 'border-erythro-500/70 bg-erythro-600/90 text-white'
+                : isLight
+                  ? 'border-[#e0e0e0] bg-white text-[#1e1e1e] hover:border-[#1e1e1e]'
+                  : 'border-gold-200/20 bg-white/[0.04] text-white hover:border-gold-200/40'
 
               const inner = (
                 <>
-                  <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-gold-200">
+                  <span className={`text-[11px] font-medium uppercase tracking-[0.14em] ${featured ? 'text-[#ffe9c7]' : isLight ? 'text-[#6b6254]' : 'text-gold-200'}`}>
                     {tAudit(plan.name, locale)}
                   </span>
                   <span dir="ltr" className="flex items-baseline gap-1.5 font-light">
                     {compare ? (
-                      <span className="text-[13px] text-white/45 line-through">
+                      <span className={`text-[13px] line-through ${isLight && !featured ? 'text-[#6b6254]' : 'text-white/45'}`}>
                         {shekel}
                         {compare}
                       </span>
                     ) : null}
-                    <span className={`text-[22px] leading-none ${featured ? 'text-white' : 'text-gold-200'}`}>
+                    <span className={`text-[22px] leading-none ${featured ? 'text-white' : isLight ? 'text-[#1e1e1e]' : 'text-gold-200'}`}>
                       <span className="text-[14px]">{shekel}</span>
                       {priceText}
                     </span>
                   </span>
                   {note ? (
-                    <span className="text-[11px] font-light leading-snug text-white/55">{note}</span>
+                    <span className={`text-[11px] font-light leading-snug ${isLight && !featured ? 'text-[#554f42]' : 'text-white/55'}`}>{note}</span>
                   ) : null}
                 </>
               )
@@ -428,7 +453,9 @@ export default function AiAuditHomeSection({ locale }: AiAuditHomeSectionProps) 
           </ul>
           <Link
             href="/audit"
-            className="text-[12px] font-light tracking-[1.2px] text-gold-800 underline-offset-4 transition-colors hover:text-gold-200 hover:underline"
+            className={`text-[12px] font-light tracking-[1.2px] underline-offset-4 transition-colors hover:underline ${
+              isLight ? 'text-[#6b6254] hover:text-[#1e1e1e]' : 'text-gold-800 hover:text-gold-200'
+            }`}
           >
             {t(translations.pricingAll)}
           </Link>

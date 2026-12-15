@@ -65,7 +65,7 @@ export default function UnsubscribeClient({ locale, token, emailMasked }: Props)
     <div
       dir={dir}
       lang={locale}
-      className="flex min-h-screen items-center justify-center bg-[#F4F1EC] px-6 text-coal-900"
+      className="flex min-h-screen items-center justify-center bg-[#f3f3f3] px-6 text-coal-900"
     >
       <div className="w-full max-w-lg text-center">
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-erythro-500">

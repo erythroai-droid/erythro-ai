@@ -98,7 +98,7 @@ export default function FAQSection({ locale, theme = 'light' }: FAQSectionProps)
         id="faq"
         ref={sectionRef}
         className={`relative z-10 w-full border-t border-b border-coal-400/5 select-none pointer-events-auto pt-20 pb-24 shadow-[0_-12px_30px_rgba(0,0,0,0.28)] max-lg:rounded-t-[28px] lg:flex lg:h-screen lg:flex-col lg:justify-start lg:overflow-hidden lg:border-t lg:py-0 lg:pt-20 lg:pb-16 ${
-          isLight ? 'bg-gold-100' : 'bg-[#1a1816]'
+          isLight ? 'bg-[#f3f3f3]' : 'bg-[#1a1816]'
         }`}
       >
         {!isLight && (

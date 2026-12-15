@@ -160,7 +160,7 @@ export default function OrderClient({
         <div
           dir={locale === 'he' ? 'rtl' : 'ltr'}
           className={`relative min-h-screen font-sans transition-colors duration-500 ${
-            theme === 'light' ? 'bg-[#F4F1EC]' : 'bg-coal-900'
+            theme === 'light' ? 'bg-[#f3f3f3]' : 'bg-coal-900'
           }`}
         >
           <div className="relative z-10 lg:contents">
@@ -179,7 +179,7 @@ export default function OrderClient({
           <div className="relative z-20 -mt-8 max-lg:overflow-hidden max-lg:rounded-t-[28px] lg:mt-0">
             <div
               className={`relative ${
-                theme === 'light' ? 'bg-[#F4F1EC] text-coal-900' : 'dark-gradient-bg text-main'
+                theme === 'light' ? 'bg-[#f3f3f3] text-coal-900' : 'dark-gradient-bg text-main'
               }`}
             >
               <OrderCheckout

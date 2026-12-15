@@ -521,10 +521,12 @@ export default function ServicesSection({ locale, theme = 'dark' }: ServicesSect
           }`}
           aria-hidden
         />
-        <div
-          className="solution-section-noise absolute inset-0 z-[1] pointer-events-none max-lg:rounded-t-[28px]"
-          aria-hidden
-        />
+        {isLight ? null : (
+          <div
+            className="solution-section-noise absolute inset-0 z-[1] pointer-events-none max-lg:rounded-t-[28px]"
+            aria-hidden
+          />
+        )}
 
         <div className="w-full flex flex-col justify-center pt-0 pb-6 lg:pt-0 lg:pb-12 relative z-10">
           {/* Headings */}
@@ -579,7 +581,7 @@ export default function ServicesSection({ locale, theme = 'dark' }: ServicesSect
                     className="shrink-0 w-full lg:w-[1170px] px-1 py-2 lg:px-2 lg:py-3"
                   >
                     <div
-                      className={`relative w-full lg:h-[480px] rounded-[20px] border border-white/5 shadow-card-services-dark overflow-hidden group transition-all duration-500 flex flex-col lg:flex-row gap-6 lg:gap-0 items-stretch ${theme === 'dark' ? 'hover:border-erythro-500/30 hover:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)]' : 'hover:border-white/70 hover:shadow-[0_0_30px_0_rgba(255,255,255,0.35)]'}`}
+                      className={`relative w-full lg:h-[480px] rounded-[20px] border shadow-card-services-dark overflow-hidden group transition-all duration-500 flex flex-col lg:flex-row gap-6 lg:gap-0 items-stretch ${theme === 'dark' ? 'border-white/5 hover:border-erythro-500/30 hover:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)]' : 'border-[#e0e0e0] hover:border-[#1e1e1e] hover:shadow-[0_8px_26px_0_rgba(13,13,13,0.12)]'}`}
                       style={{ background: 'var(--service-card-bg)' }}
                     >
                     {/* Background noise & hover spot */}

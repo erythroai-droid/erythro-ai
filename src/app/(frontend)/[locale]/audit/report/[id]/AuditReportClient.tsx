@@ -142,7 +142,7 @@ export default function AuditReportClient({
         <div
           dir={locale === 'he' ? 'rtl' : 'ltr'}
           className={`relative min-h-screen font-sans transition-colors duration-500 ${
-            isLight ? 'bg-gold-100' : 'bg-coal-900'
+            isLight ? 'bg-[#f3f3f3]' : 'bg-coal-900'
           }`}
         >
           <div className="relative z-10 lg:contents">

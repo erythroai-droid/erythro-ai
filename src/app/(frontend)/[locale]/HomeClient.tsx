@@ -181,11 +181,11 @@ export default function HomeClient({
           />
 
           <div className="relative z-10 -mt-8 rounded-t-[28px] shadow-[0_-12px_30px_rgba(0,0,0,0.28)] lg:contents">
-            <CaseStudiesSection locale={locale} />
+            <CaseStudiesSection locale={locale} theme={theme} />
           </div>
 
           <div className="relative z-[15] -mt-8 shadow-[0_-12px_30px_rgba(0,0,0,0.28)] lg:contents">
-            <AiAuditHomeSection locale={locale} />
+            <AiAuditHomeSection locale={locale} theme={theme} />
           </div>
 
           <div className="relative z-20 -mt-8 rounded-t-[28px] shadow-[0_-12px_30px_rgba(0,0,0,0.28)] max-lg:pointer-events-none lg:contents">

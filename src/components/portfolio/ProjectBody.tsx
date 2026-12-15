@@ -131,7 +131,7 @@ export default function ProjectBody({
       id="project-body"
       data-menu-contrast={isLight ? 'light' : 'dark'}
       className={`relative z-20 w-full shadow-[0_-12px_30px_rgba(0,0,0,0.28)] ${
-        isLight ? 'bg-gold-100 text-coal-900' : 'dark-gradient-bg text-white'
+        isLight ? 'bg-[#f3f3f3] text-[#1e1e1e]' : 'dark-gradient-bg text-white'
       }`}
     >
       <div className="mx-auto flex w-full min-w-0 max-w-[1170px] flex-col gap-16 px-[30px] py-16 md:gap-20 md:py-24 lg:gap-24 lg:py-[120px]">
