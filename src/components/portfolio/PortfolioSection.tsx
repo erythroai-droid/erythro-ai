@@ -173,7 +173,7 @@ export default function PortfolioSection({
       id="portfolio"
       data-menu-contrast={isLight ? 'light' : 'dark'}
       className={`relative z-10 min-h-screen w-full overflow-hidden ${
-        isLight ? 'bg-gold-100' : 'dark-gradient-bg'
+        isLight ? 'bg-[#f3f3f3]' : 'dark-gradient-bg'
       }`}
     >
       {!isLight && (

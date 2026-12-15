@@ -41,7 +41,7 @@ export default function BlogIndexBody({
       id="blog"
       data-menu-contrast={isLight ? 'light' : 'dark'}
       className={`relative z-20 min-h-screen w-full overflow-hidden ${
-        isLight ? 'bg-gold-100 text-coal-900' : 'dark-gradient-bg text-white'
+        isLight ? 'bg-[#f3f3f3] text-[#1e1e1e]' : 'dark-gradient-bg text-white'
       }`}
     >
       {!isLight && (
@@ -107,10 +107,10 @@ export default function BlogIndexBody({
                   <Link
                     href={`/blog/${post.slug}`}
                     locale={itemLinkLocale(urlLocale, blogPostLocales(post))}
-                    className={`group relative block w-full overflow-hidden rounded-[5px] sm:rounded-[20px] border border-white/5 p-6 shadow-card-services-dark transition-all duration-500 lg:p-8 ${
+                    className={`group relative block w-full overflow-hidden rounded-[5px] sm:rounded-[20px] border p-6 shadow-card-services-dark transition-all duration-500 lg:p-8 ${
                       isLight
-                        ? 'hover:border-white/70 hover:shadow-[0_0_30px_0_rgba(255,255,255,0.35)]'
-                        : 'hover:border-erythro-500/30 hover:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)]'
+                        ? 'border-[#e0e0e0] hover:border-[#1e1e1e] hover:shadow-[0_8px_26px_0_rgba(13,13,13,0.12)]'
+                        : 'border-white/5 hover:border-erythro-500/30 hover:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)]'
                     }`}
                     style={{ background: 'var(--service-card-bg)' }}
                   >

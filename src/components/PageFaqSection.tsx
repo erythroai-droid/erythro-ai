@@ -21,7 +21,7 @@ export default function PageFaqSection({ block, locale, theme = 'dark' }: PageFa
       aria-labelledby="page-faq-title"
       data-menu-contrast={isLight ? 'light' : 'dark'}
       className={`relative z-[28] w-full shadow-[0_-12px_30px_rgba(0,0,0,0.28)] ${
-        isLight ? 'bg-gold-100 text-coal-900' : 'dark-gradient-bg text-white'
+        isLight ? 'bg-[#f3f3f3] text-[#1e1e1e]' : 'dark-gradient-bg text-white'
       }`}
     >
       <div className="mx-auto flex w-full max-w-[1170px] flex-col gap-8 px-[30px] pt-12 pb-24 md:gap-10 md:pt-16 md:pb-28 lg:pt-20 lg:pb-32">

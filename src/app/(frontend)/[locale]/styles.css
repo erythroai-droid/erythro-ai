@@ -311,9 +311,9 @@
   animation: audit-beam-hue 2.2s linear infinite;
 }
 
-/* Light audit card sets overflow:hidden (.solution-light-bg). That scrollport
-   clips the title and tabs on one swipe and restores them on the next.
-   clip keeps the rounded card without becoming a scroll container. */
+/* The light audit page used to set overflow:hidden on .solution-light-bg.
+   That scrollport clipped the title and tabs on one swipe and restored them
+   on the next. clip keeps the rounded page without becoming a scroll container. */
 @media (max-width: 1023px) {
   #audit-page {
     overflow: clip;
@@ -571,10 +571,10 @@ html:not(.dark) .audit-pill-shell input:-webkit-autofill:active {
     --spacing-48: 48px;
     --spacing-64: 64px;
 
-    /* Semantic Colors - Backgrounds & Text */
-    --bg-primary: var(--gold-100);
-    --bg-surface: var(--gold-200);
-    --text-main: var(--coal-900);
+    /* Semantic Colors — light theme follows the AI-audit landing (gray page, white cards, ink). */
+    --bg-primary: #f3f3f3;
+    --bg-surface: #ffffff;
+    --text-main: #1e1e1e;
     --brand-accent: var(--erythro-500);
     --brand-gold: var(--gold-700);
 
@@ -621,13 +621,13 @@ html:not(.dark) .audit-pill-shell input:-webkit-autofill:active {
     --Menu-stroke: #0D0D0D;
     --Text-Links: #FFE9C7;
 
-    /* Services Section - Light theme */
-    --services-gradient-start: #FFEDD2;
-    --services-gradient-end: #F1D9B5;
-    --service-card-bg: #ffe9c7;
-    --service-card-header: #0D0D0D;
-    --service-card-list: #1E1E1E;
-    --service-card-e: #f1d9b5;
+    /* Services — light theme: white cards on the gray page, not the cream wash. */
+    --services-gradient-start: #f3f3f3;
+    --services-gradient-end: #f3f3f3;
+    --service-card-bg: #ffffff;
+    --service-card-header: #1e1e1e;
+    --service-card-list: #333333;
+    --service-card-e: #eeeeee;
   }
 
   .dark {
@@ -1018,100 +1018,25 @@ html:not(.dark) .audit-pill-shell input:-webkit-autofill:active {
     }
   }
 
-  /* Services light: warm cream glow (upper-center) + peach/taupe vignette */
-  .premium-light-bg {
-    background-color: var(--gold-500, #ffe9c7);
+  /* Landing dark surface: gold light at the top-left, faint red at the bottom-right. */
+  .landing-grad-dark {
+    background-color: #1e1e1e;
     background-image:
-      radial-gradient(
-        ellipse 125% 105% at var(--cursor-glow-x, 50%) var(--cursor-glow-y, 36%),
-        #fffdf8 0%,
-        rgba(255, 250, 240, 0.82) 20%,
-        rgba(255, 237, 210, 0.42) 44%,
-        transparent 74%
-      ),
-      radial-gradient(
-        ellipse 95% 85% at 10% 92%,
-        rgba(196, 170, 140, 0.28) 0%,
-        rgba(210, 185, 155, 0.1) 34%,
-        transparent 68%
-      ),
-      radial-gradient(
-        ellipse 95% 85% at 94% 84%,
-        rgba(188, 160, 140, 0.3) 0%,
-        rgba(200, 175, 155, 0.11) 32%,
-        transparent 66%
-      ),
-      radial-gradient(
-        ellipse 135% 120% at 50% 50%,
-        var(--gold-500, #ffe9c7) 32%,
-        #ecd9bc 58%,
-        #d9c4a3 100%
-      );
+      radial-gradient(70% 90% at 0% 0%, rgba(255, 233, 199, 0.16), transparent 60%),
+      radial-gradient(60% 80% at 100% 100%, rgba(229, 36, 33, 0.14), transparent 65%),
+      linear-gradient(160deg, #262626 0%, #161616 100%);
   }
 
-  .premium-light-bg::after {
-    content: '';
-    position: absolute;
-    inset: -35%;
-    background-image: radial-gradient(
-      ellipse 100% 90% at var(--cursor-glow-x, 50%) var(--cursor-glow-y, 38%),
-      rgba(255, 255, 255, 0.5) 0%,
-      rgba(255, 245, 230, 0.18) 32%,
-      transparent 68%
-    );
-    filter: blur(72px);
-    transform: translateZ(0);
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  /* Solution light: warm cream glow (upper-center) + peach/taupe vignette */
+  /* Light sections: flat landing gray. Cream washes are not part of this theme. */
+  .premium-light-bg,
   .solution-light-bg {
-    position: relative;
-    overflow: hidden;
-    background-color: var(--gold-500, #ffe9c7);
-    background-image:
-      radial-gradient(
-        ellipse 125% 105% at var(--cursor-glow-x, 50%) var(--cursor-glow-y, 32%),
-        #fffdf8 0%,
-        rgba(255, 250, 240, 0.82) 20%,
-        rgba(255, 237, 210, 0.42) 44%,
-        transparent 74%
-      ),
-      radial-gradient(
-        ellipse 95% 85% at 10% 92%,
-        rgba(196, 170, 140, 0.28) 0%,
-        rgba(210, 185, 155, 0.1) 34%,
-        transparent 68%
-      ),
-      radial-gradient(
-        ellipse 95% 85% at 94% 84%,
-        rgba(188, 160, 140, 0.3) 0%,
-        rgba(200, 175, 155, 0.11) 32%,
-        transparent 66%
-      ),
-      radial-gradient(
-        ellipse 135% 120% at 50% 52%,
-        var(--gold-500, #ffe9c7) 32%,
-        #ecd9bc 58%,
-        #d9c4a3 100%
-      );
+    background-color: #f3f3f3;
+    background-image: none;
   }
 
+  .premium-light-bg::after,
   .solution-light-bg::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(
-      ellipse 100% 90% at var(--cursor-glow-x, 50%) var(--cursor-glow-y, 34%),
-      rgba(255, 255, 255, 0.5) 0%,
-      rgba(255, 245, 230, 0.18) 32%,
-      transparent 68%
-    );
-    filter: blur(72px);
-    transform: translateZ(0);
-    pointer-events: none;
-    z-index: 0;
+    content: none;
   }
 
   .red-gradient-bg {

@@ -322,7 +322,7 @@ function AuditProofCarousel({
   return (
     <div
       className={`flex h-[340px] w-full flex-col rounded-[16px] border px-6 py-7 sm:h-[360px] sm:px-8 ${hairline} ${
-        isLight ? 'bg-gold-100/40' : 'bg-white/[0.03]'
+        isLight ? 'bg-white' : 'bg-white/[0.03]'
       }`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -801,7 +801,7 @@ function AuditPricingCard({
         featured
           ? 'max-lg:mb-4 min-h-[580px] bg-erythro-600 shadow-[0_5px_50px_0_rgba(13,13,13,0.3)] hover:shadow-[0_10px_44px_0_rgba(13,13,13,0.38)] lg:min-h-[560px] xl:min-h-[620px] xl:scale-[1.04] xl:z-[1]'
           : isLight
-            ? 'min-h-[520px] border border-white bg-white shadow-card-services hover:shadow-[0_8px_26px_0_rgba(13,13,13,0.22)] lg:min-h-[500px] xl:min-h-[520px]'
+            ? 'min-h-[520px] border border-[#e0e0e0] bg-white shadow-card-services hover:border-[#1e1e1e] hover:shadow-[0_8px_26px_0_rgba(13,13,13,0.16)] lg:min-h-[500px] xl:min-h-[520px]'
             : 'min-h-[520px] border border-gold-500 bg-[#1E1E1E] hover:shadow-[0_8px_26px_0_rgba(0,0,0,0.45)] lg:min-h-[500px] xl:min-h-[520px]'
       }`}
     >

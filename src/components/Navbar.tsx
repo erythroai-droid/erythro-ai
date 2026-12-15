@@ -363,7 +363,7 @@ export default function Navbar({
           mobileOpen
             ? 'max-lg:border-transparent max-lg:bg-transparent max-lg:backdrop-blur-none'
             : plateIsLight
-              ? 'max-lg:border-b max-lg:border-coal-900/10 max-lg:bg-gold-100 max-lg:backdrop-blur-md'
+              ? 'max-lg:border-b max-lg:border-coal-900/10 max-lg:bg-[#f3f3f3] max-lg:backdrop-blur-md'
               : 'max-lg:border-b max-lg:border-white/5 max-lg:bg-coal-900/50 max-lg:backdrop-blur-md'
         }`}
       >

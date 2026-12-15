@@ -98,7 +98,7 @@ export default function FAQSection({ locale, theme = 'light' }: FAQSectionProps)
         id="faq"
         ref={sectionRef}
         className={`relative z-10 w-full border-t border-b border-coal-400/5 select-none pointer-events-auto pt-20 pb-24 shadow-[0_-12px_30px_rgba(0,0,0,0.28)] max-lg:rounded-t-[28px] lg:flex lg:h-screen lg:flex-col lg:justify-start lg:overflow-hidden lg:border-t lg:py-0 lg:pt-20 lg:pb-16 ${
-          isLight ? 'bg-gold-100' : 'bg-[#1a1816]'
+          isLight ? 'bg-[#f3f3f3]' : 'bg-[#1a1816]'
         }`}
       >
         {!isLight && (
@@ -141,10 +141,10 @@ export default function FAQSection({ locale, theme = 'light' }: FAQSectionProps)
         <div className="relative z-10 mx-auto flex w-full min-h-0 max-w-[1170px] flex-1 flex-col px-[30px] pb-12 lg:overflow-hidden lg:pb-14">
           <div
             ref={panelRef}
-            className={`faq-accordion-scroll mx-auto flex w-full max-w-[970px] min-h-0 flex-col overflow-y-auto overflow-x-hidden rounded-[10px] border ${
+            className={`faq-accordion-scroll mx-auto flex w-full max-w-[970px] min-h-0 flex-col overflow-y-auto overflow-x-hidden ${
               isLight
-                ? 'is-light border-coal-900/10 bg-white shadow-[0_14px_44px_rgba(13,13,13,0.10)]'
-                : 'border-white/10 bg-coal-500 shadow-[0_14px_44px_rgba(13,13,13,0.45)]'
+                ? 'is-light divide-y divide-[#e0e0e0] border-y border-[#e0e0e0]'
+                : 'rounded-[10px] border border-white/10 bg-coal-500 shadow-[0_14px_44px_rgba(13,13,13,0.45)]'
             }`}
           >
             {items.map((item, index) => {
@@ -155,41 +155,39 @@ export default function FAQSection({ locale, theme = 'light' }: FAQSectionProps)
               return (
                 <div
                   key={`${index}-${question}`}
-                  className={`${
-                    index > 0
-                      ? isLight
-                        ? 'border-t border-coal-900/10'
-                        : 'border-t border-white/10'
-                      : ''
-                  }`}
+                  className={index > 0 && !isLight ? 'border-t border-white/10' : ''}
                 >
                   <button
                     type="button"
                     onClick={() => setOpenIndex(isOpen ? -1 : index)}
-                    className={`group flex w-full cursor-pointer items-center justify-between gap-6 px-6 py-5 text-start transition-colors duration-300 md:px-8 ${
-                      isLight ? 'hover:bg-erythro-500/5' : 'hover:bg-gold-500/10'
+                    className={`group flex w-full cursor-pointer items-center justify-between text-start transition-colors duration-300 ${
+                      isLight ? 'gap-4 py-4' : 'gap-6 px-6 py-5 hover:bg-gold-500/10 md:px-8'
                     }`}
                     aria-expanded={isOpen}
                     aria-controls={`faq-answer-${index}`}
                   >
                     <span
-                      className={`font-sans text-[15px] font-bold uppercase leading-6 tracking-[0.06em] transition-colors duration-300 md:text-base ${
+                      className={`font-sans transition-colors duration-300 ${
                         isLight
-                          ? 'text-coal-900 group-hover:text-erythro-500'
-                          : 'text-white group-hover:text-gold-500'
+                          ? 'text-base font-medium leading-6 text-[#1e1e1e]'
+                          : 'text-[15px] font-bold uppercase leading-6 tracking-[0.06em] text-white group-hover:text-gold-500 md:text-base'
                       }`}
                     >
                       {question}
                     </span>
+                    {isLight ? (
+                      <span
+                        className={`shrink-0 text-lg leading-none text-[#6b6254] transition-transform duration-300 ${isOpen ? 'rotate-45' : ''}`}
+                        aria-hidden
+                      >
+                        +
+                      </span>
+                    ) : (
                     <span
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ${
                         isOpen
-                          ? isLight
-                            ? 'border-erythro-500 bg-erythro-500 text-white'
-                            : 'border-gold-500 bg-gold-500 text-coal-900'
-                          : isLight
-                            ? 'border-coal-900/10 bg-gold-100 text-coal-900 group-hover:border-erythro-500 group-hover:bg-erythro-500 group-hover:text-white'
-                            : 'border-white/15 bg-white/5 text-white group-hover:border-gold-500 group-hover:bg-gold-500 group-hover:text-coal-900'
+                          ? 'border-gold-500 bg-gold-500 text-coal-900'
+                          : 'border-white/15 bg-white/5 text-white group-hover:border-gold-500 group-hover:bg-gold-500 group-hover:text-coal-900'
                       }`}
                       aria-hidden
                     >
@@ -207,6 +205,7 @@ export default function FAQSection({ locale, theme = 'light' }: FAQSectionProps)
                         />
                       </svg>
                     </span>
+                    )}
                   </button>
 
                   <div
@@ -216,11 +215,13 @@ export default function FAQSection({ locale, theme = 'light' }: FAQSectionProps)
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <div className="px-6 pb-6 md:px-8">
+                      <div className={isLight ? 'pb-5' : 'px-6 pb-6 md:px-8'}>
                         {answerDoc ? (
                           <div
-                            className={`max-w-[820px] font-sans text-base font-light leading-7 md:text-lg md:leading-8 [&_:is(h1,h2,h3,h4,h5,h6,p)]:m-0 [&_p+_p]:mt-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:ps-5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:ps-5 [&_li]:my-1 [&_a]:underline [&_strong]:font-semibold [&_em]:italic ${
-                              isLight ? 'text-coal-900/80' : 'text-white/75'
+                            className={`max-w-[820px] font-sans [&_:is(h1,h2,h3,h4,h5,h6,p)]:m-0 [&_p+_p]:mt-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:ps-5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:ps-5 [&_li]:my-1 [&_a]:underline [&_strong]:font-semibold [&_em]:italic ${
+                              isLight
+                                ? 'text-[15px] font-normal leading-[1.5] text-[#554f42]'
+                                : 'text-base font-light leading-7 text-white/75 md:text-lg md:leading-8'
                             }`}
                           >
                             <RichText data={answerDoc as never} />

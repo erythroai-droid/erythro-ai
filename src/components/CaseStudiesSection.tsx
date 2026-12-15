@@ -9,6 +9,7 @@ import { loadGsapAfterLcp } from '@/lib/gsapAfterLcp'
 
 interface CaseStudiesSectionProps {
   locale: string
+  theme?: 'light' | 'dark'
 }
 
 function useIsDesktop() {
@@ -474,7 +475,7 @@ function slideSrc(slide: BannerSlide, isDesktop: boolean | null): string | null 
   return isDesktop ? slide.video : slide.videoMobile || null
 }
 
-export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) {
+export default function CaseStudiesSection({ locale, theme = 'dark' }: CaseStudiesSectionProps) {
   const translations = useSiteContent().caseStudies
   const t = (field: Record<string, string>) => field[locale] || field['en']
   const isRtl = locale === 'he'
@@ -666,13 +667,13 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
 
       <div
         ref={wrapperRef}
-        className="relative w-full bg-white max-lg:rounded-t-[28px] max-lg:pb-16 pointer-events-auto lg:flex lg:h-screen lg:flex-col lg:overflow-hidden"
+        className={`relative w-full max-lg:rounded-t-[28px] max-lg:pb-16 pointer-events-auto lg:flex lg:h-screen lg:flex-col lg:overflow-hidden ${theme === 'light' ? 'bg-[#f8f8f8]' : 'bg-white'}`}
       >
       <section
         id="cases"
         ref={sectionRef}
         data-menu-contrast="light"
-        className="pt-20 pb-0 lg:py-0 lg:pt-20 lg:pb-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col w-full transition-colors duration-500 bg-white border-t border-b border-coal-400/5 dark:border-white/5 relative z-10 select-none max-lg:rounded-t-[28px]"
+        className={`pt-20 pb-0 lg:py-0 lg:pt-20 lg:pb-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col w-full transition-colors duration-500 border-t border-b relative z-10 select-none max-lg:rounded-t-[28px] ${theme === 'light' ? 'bg-[#f8f8f8] border-[#e0e0e0]' : 'bg-white border-coal-400/5 dark:border-white/5'}`}
       >
       <div className="max-w-[1170px] mx-auto px-[30px] w-full lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-center">
         {/* Headings — title + subtitle always centered. Mobile: view-all lives under the slider.
@@ -681,10 +682,10 @@ export default function CaseStudiesSection({ locale }: CaseStudiesSectionProps) 
           ref={headingRef}
           className="mb-8 lg:mb-10 shrink-0 w-full flex flex-col items-center gap-3 md:grid md:grid-cols-[minmax(7.5rem,1fr)_auto_minmax(7.5rem,1fr)] md:items-baseline md:gap-x-6"
         >
-          <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#0D0D0D] text-center md:col-start-2 md:row-start-1">
+          <h2 className="font-sans text-[32px] lg:text-[40px] font-extralight leading-tight lg:leading-[50px] tracking-[9.6px] uppercase text-[#1e1e1e] text-center md:col-start-2 md:row-start-1">
             <StylizedSectionTitle
               text={t(translations.preTitle)}
-              restClassName="text-[#0D0D0D]"
+              restClassName="text-[#1e1e1e]"
             />
           </h2>
           <p className="font-sans text-sm lg:text-base font-light leading-relaxed lg:leading-[28px] tracking-[3.2px] text-center text-[var(--gold-800,#8C806D)] md:col-start-2 md:row-start-2">

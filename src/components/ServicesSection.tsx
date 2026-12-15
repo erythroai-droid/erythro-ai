@@ -521,10 +521,12 @@ export default function ServicesSection({ locale, theme = 'dark' }: ServicesSect
           }`}
           aria-hidden
         />
-        <div
-          className="solution-section-noise absolute inset-0 z-[1] pointer-events-none max-lg:rounded-t-[28px]"
-          aria-hidden
-        />
+        {isLight ? null : (
+          <div
+            className="solution-section-noise absolute inset-0 z-[1] pointer-events-none max-lg:rounded-t-[28px]"
+            aria-hidden
+          />
+        )}
 
         <div className="w-full flex flex-col justify-center pt-0 pb-6 lg:pt-0 lg:pb-12 relative z-10">
           {/* Headings */}
@@ -579,12 +581,16 @@ export default function ServicesSection({ locale, theme = 'dark' }: ServicesSect
                     className="shrink-0 w-full lg:w-[1170px] px-1 py-2 lg:px-2 lg:py-3"
                   >
                     <div
-                      className={`relative w-full lg:h-[480px] rounded-[20px] border border-white/5 shadow-card-services-dark overflow-hidden group transition-all duration-500 flex flex-col lg:flex-row gap-6 lg:gap-0 items-stretch ${theme === 'dark' ? 'hover:border-erythro-500/30 hover:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)]' : 'hover:border-white/70 hover:shadow-[0_0_30px_0_rgba(255,255,255,0.35)]'}`}
-                      style={{ background: 'var(--service-card-bg)' }}
+                      className={`relative w-full lg:h-[480px] rounded-[20px] border shadow-card-services-dark overflow-hidden group transition-all duration-500 flex flex-col lg:flex-row gap-6 lg:gap-0 items-stretch ${
+                        theme === 'dark'
+                          ? 'border-white/5 hover:border-erythro-500/30 hover:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)]'
+                          : 'landing-grad-dark border-white/10 text-white hover:border-white/25 hover:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)]'
+                      }`}
+                      style={theme === 'dark' ? { background: 'var(--service-card-bg)' } : undefined}
                     >
                     {/* Background noise & hover spot */}
-                    <div className="absolute inset-0 bg-noise opacity-30 pointer-events-none" />
-                    <div className={`absolute inset-0 bg-gradient-to-br from-transparent via-transparent transition-all duration-500 pointer-events-none ${theme === 'dark' ? 'group-hover:to-erythro-500/5' : 'group-hover:to-white/15'}`} />
+                    <div className={`absolute inset-0 bg-noise pointer-events-none ${isLight ? 'opacity-15' : 'opacity-30'}`} />
+                    <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent transition-all duration-500 pointer-events-none group-hover:to-erythro-500/5" />
 
                     {/* Card Image */}
                     <div
@@ -626,19 +632,19 @@ export default function ServicesSection({ locale, theme = 'dark' }: ServicesSect
                         >
                           <path
                             d="M307.133 464.906C244.462 451.569 197.579 419.178 187.533 353.919H591.781C595.608 332.008 598 302.475 598 277.229C598 92.886 490.36 0 308.568 0C308.09 0 307.133 0 306.654 0V123.372C308.568 123.372 310.482 123.372 312.395 123.372C386.069 123.372 423.862 161.002 426.254 235.787H306.654H187.054H6.6976C2.392 259.128 0 284.374 0 311.525C0 507.3 121.514 602.092 307.133 614V465.383V464.906Z"
-                            fill="var(--service-card-e, #f1d9b5)"
+                            fill={isLight ? 'rgba(255,255,255,0.07)' : 'var(--service-card-e, #f1d9b5)'}
                           />
                         </svg>
                       </div>
                       <div className="flex flex-col gap-6 relative z-10">
-                        <h3 className="font-sans text-xl lg:text-[40px] font-extralight tracking-[2px] lg:tracking-[8px] text-[var(--service-card-header,#0D0D0D)] leading-tight lg:leading-[50px]">
+                        <h3 className={`font-sans text-xl lg:text-[40px] font-extralight tracking-[2px] lg:tracking-[8px] leading-tight lg:leading-[50px] ${isLight ? 'text-white' : 'text-[var(--service-card-header,#0D0D0D)]'}`}>
                           {itemTitle}
                         </h3>
                         <ul className="flex flex-col gap-3">
                           {itemFeatures.map((feature, fIdx) => (
                             <li
                               key={fIdx}
-                              className="flex items-center gap-3 font-sans text-base lg:text-[14px] font-normal tracking-[1.2px] lg:tracking-[3.2px] text-[var(--service-card-list,#1E1E1E)] leading-normal lg:leading-[24px]"
+                              className={`flex items-center gap-3 font-sans text-base lg:text-[14px] font-normal tracking-[1.2px] lg:tracking-[3.2px] leading-normal lg:leading-[24px] ${isLight ? 'text-white/75' : 'text-[var(--service-card-list,#1E1E1E)]'}`}
                             >
                               <span className="w-1 h-1 bg-erythro-500 shrink-0 rotate-45" />
                               <BidiText>{feature}</BidiText>
@@ -658,7 +664,7 @@ export default function ServicesSection({ locale, theme = 'dark' }: ServicesSect
                                 className={`group inline-flex items-center gap-2 font-sans text-sm font-medium uppercase tracking-[0.14em] transition-colors ${
                                   theme === 'dark'
                                     ? 'text-gold-100 hover:text-gold-500'
-                                    : 'text-coal-900 hover:text-erythro-500'
+                                    : 'text-[#ffe9c7] hover:text-white'
                                 }`}
                               >
                                 {moreLabel}
@@ -670,7 +676,7 @@ export default function ServicesSection({ locale, theme = 'dark' }: ServicesSect
                           }
                           return (
                             <Button
-                              variant={theme === 'dark' ? 'dark-outline' : 'light-outline'}
+                              variant="dark-outline"
                               showArrow
                               onClick={() => openContact()}
                             >

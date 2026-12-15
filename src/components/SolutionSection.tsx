@@ -219,8 +219,6 @@ function SolutionCard({
 export default function SolutionSection({ locale, theme = 'dark' }: SolutionSectionProps) {
   const translations = useSiteContent().solutions
   const t = (field: Record<string, string>) => field[locale] || field['en']
-  const isLight = theme === 'light'
-
   const sectionRef = useRef<HTMLElement | null>(null)
   const headingRef = useRef<HTMLDivElement | null>(null)
   const cardsRef = useRef<HTMLDivElement | null>(null)
@@ -299,14 +297,15 @@ export default function SolutionSection({ locale, theme = 'dark' }: SolutionSect
           so Hero/nav jumps don’t land with Solutions already overlapping. */}
       <div className="hidden lg:block h-[785vh] w-full pointer-events-none" />
 
+      {/* Dark in both themes: the landing keeps one full dark section among the light ones. */}
       <section
         id="solutions"
         ref={sectionRef}
-        data-glow-x={isLight ? '50' : '82'}
-        data-glow-y={isLight ? '32' : '14'}
-        className={`relative z-10 w-full overflow-hidden border-b border-coal-400/5 pt-20 pb-[100px] shadow-[0_-12px_30px_rgba(0,0,0,0.28)] lg:border-t lg:py-0 lg:pt-20 lg:h-screen lg:flex lg:flex-col lg:justify-start select-none pointer-events-auto ${
-          isLight ? 'solution-light-bg' : 'dark-gradient-bg'
-        }`}
+        data-glow-x="82"
+        data-glow-y="14"
+        data-menu-contrast="dark"
+        data-theme={theme}
+        className="landing-grad-dark relative z-10 w-full overflow-hidden border-b border-white/5 pt-20 pb-[100px] shadow-[0_-12px_30px_rgba(0,0,0,0.28)] lg:border-t lg:py-0 lg:pt-20 lg:h-screen lg:flex lg:flex-col lg:justify-start select-none pointer-events-auto"
       >
         <div
           className="solution-section-noise absolute inset-0 z-[1] pointer-events-none"
@@ -322,12 +321,12 @@ export default function SolutionSection({ locale, theme = 'dark' }: SolutionSect
             <h2 className="font-sans text-[32px] font-extralight uppercase leading-tight tracking-[9.6px] lg:text-[48px] lg:leading-[60px]">
               <StylizedSectionTitle
                 text={t(translations.sectionTitle)}
-                restClassName={isLight ? 'text-coal-900' : 'text-white'}
+                restClassName="text-white"
               />
             </h2>
             <p
               className={`font-sans text-base font-light leading-8 tracking-[3.2px] ${
-                isLight ? 'text-gold-900' : 'text-gold-800'
+                'text-gold-800'
               }`}
             >
               {t(translations.sectionSubtitle)}
@@ -347,7 +346,7 @@ export default function SolutionSection({ locale, theme = 'dark' }: SolutionSect
               locale={locale}
               ctaLabel={t(translations.ctaLabel)}
               sectionCtaHref={translations.ctaHref}
-              theme={theme}
+              theme="dark"
             />
           ))}
         </div>
