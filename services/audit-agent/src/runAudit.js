@@ -5,6 +5,7 @@ import {
   updateContactSubmission,
 } from './payload.js'
 import { sendClientAuditEmail, sendTeamBlockedAlert } from './mail.js'
+import { maybeSendSerpQuotaAlert } from './serpQuotaAlert.js'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { detectBotChallenge } from './botChallenge.js'
@@ -338,6 +339,16 @@ export async function runAuditJob(job) {
       planSlug,
     })
 
+    // SerpApi quota: the block always runs; the team gets an email when searches run low / out
+    maybeSendSerpQuotaAlert({
+      searchVisibility: result.summary?.searchVisibility,
+      orderId: submissionId,
+      targetUrl,
+      planSlug,
+    })
+      .then((r) => r.sent && console.log(`[audit] submission=${submissionId} SerpApi quota alert sent (${r.level})`))
+      .catch((err) => console.warn('[audit] SerpApi quota alert failed:', err?.message || err))
+
     const key = `audits/${submissionId}/${Date.now()}-${result.tierFolder}.html`
     const uploaded = await uploadReportObject({
       key,
@@ -405,6 +416,7 @@ export async function runAuditJob(job) {
         detectedTechnologies,
         pillars: result.summary?.pillars ?? null,
         pagespeed: result.summary?.pagespeed ?? null,
+        searchVisibility: result.summary?.searchVisibility ?? null,
         ...(calcRevenue != null ? { calcRevenue } : {}),
         ...(calcClients != null ? { calcClients } : {}),
       },

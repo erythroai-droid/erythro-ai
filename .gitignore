@@ -81,3 +81,8 @@ node_modules/
 # Portfolio import working copies (tool + example live in scripts/import-project/)
 /content/imports/*
 !/content/imports/README.md
+
+# search-visibility-check.mjs: raw SerpApi responses and results
+/.cache/search-visibility/
+# QA_Auditor SerpApi cache (search visibility block)
+/services/audit-agent/QA_Auditor/serp-cache/

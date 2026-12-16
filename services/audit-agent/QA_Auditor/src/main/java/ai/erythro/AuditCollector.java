@@ -1535,6 +1535,19 @@ public class AuditCollector {
                         + String.join(", ", reportLocales)
                         + " (запрошено: " + String.join(", ", locales) + ")");
             }
+
+            // 5b. Видимость в поиске: типовые запросы ниши → выдача Google (SerpApi). В оценку не входит.
+            // Без AUDIT_TIER (локальный полный пакет) — бюджет Free, чтобы не тратить поиски.
+            try {
+                String svTier = System.getenv("AUDIT_TIER");
+                finalReport.put("search_visibility", SearchVisibility.collect(targetUrl,
+                        svTier == null || svTier.isBlank() ? "FREE" : svTier, reportLang,
+                        localeAudits, reportLocales, agentBrowse, apiKey, GEMINI_MODEL));
+            } catch (Exception svExc) {
+                System.err.println("[!] Видимость в поиске: " + svExc.getMessage());
+                finalReport.put("search_visibility", Map.of("status", "ERROR",
+                        "reason", String.valueOf(svExc.getMessage())));
+            }
             finalReport.put("timestamp", System.currentTimeMillis());
             finalReport.put("failed_network_requests", new ArrayList<>(failedRequests));
             finalReport.put("console_logs", new ArrayList<>(consoleLogs));
@@ -1903,7 +1916,8 @@ public class AuditCollector {
             sb.append("\n");
         }
 
-        sb.append("## 7. 🤖 AI VISIBILITY & BRAND DISCOVERY\n");
+        sb.append(SearchVisibility.toMarkdown((Map<String, Object>) finalReport.get("search_visibility")));
+        sb.append("\n## 7. 🤖 AI VISIBILITY & BRAND DISCOVERY\n");
         Map<String, Object> aiVisibility = (Map<String, Object>) finalReport.get("ai_visibility");
         if (aiVisibility == null) {
             sb.append("Данные AI Visibility не собраны.\n\n");

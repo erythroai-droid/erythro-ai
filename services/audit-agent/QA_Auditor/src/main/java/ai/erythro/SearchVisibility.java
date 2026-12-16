@@ -1,0 +1,843 @@
+package ai.erythro;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * "Search visibility" block (docs/architecture/audit-search-visibility-plan.md, stage 1).
+ *
+ * Asks Gemini for typical customer queries of the site's niche, checks each of them in
+ * Google of the site's market through SerpApi and records: position of the site
+ * (top 10 / 20), whether Google shows an AI Overview and whether it cites the site, top
+ * domains, local pack. Output goes to {@code audit_data.json → search_visibility}; the
+ * report does not render it yet and the scorecard does not use it.
+ *
+ * Budget per tier (§12 of the plan): Free ≤ 4 searches (3 + AI Overview sources once); Diagnostic ≈ 35 % of Pro; Pro without
+ * limits. The block never skips because of the SerpApi quota: it records the quota so the
+ * Node worker can email the team (SEARCH_VISIBILITY_ALERT_BELOW).
+ */
+final class SearchVisibility {
+
+    private SearchVisibility() {}
+
+    private static final String SERPAPI_URL = "https://serpapi.com/search.json";
+    private static final String SERPAPI_ACCOUNT_URL = "https://serpapi.com/account.json";
+    private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(60);
+    /** Whole block must not eat the worker's 15-minute audit timeout. */
+    private static final long BLOCK_TIMEOUT_SECONDS = 300;
+    private static final int PARALLEL = 4;
+
+    /** Platforms that appear in results / AI answers but are not the client's competitors. */
+    private static final Set<String> NOT_COMPETITORS = Set.of(
+            "google.com", "youtube.com", "facebook.com", "instagram.com", "linkedin.com", "tiktok.com",
+            "x.com", "twitter.com", "reddit.com", "wikipedia.org", "he.wikipedia.org", "en.wikipedia.org",
+            "ru.wikipedia.org", "quora.com", "medium.com", "pinterest.com", "codelabs.developers.google.com",
+            "support.google.com", "microsoft.com", "apple.com");
+
+    record Market(String country, String googleDomain, String gl, String location, String tz) {}
+
+    private static final Map<String, Market> MARKETS = Map.of(
+            "il", new Market("il", "google.co.il", "il", "Israel", "Asia/Jerusalem"),
+            "us", new Market("us", "google.com", "us", "United States", "America/New_York"),
+            "gb", new Market("gb", "google.co.uk", "uk", "United Kingdom", "Europe/London"),
+            "ca", new Market("ca", "google.ca", "ca", "Canada", "America/Toronto"),
+            "au", new Market("au", "google.com.au", "au", "Australia", "Australia/Sydney"),
+            "de", new Market("de", "google.de", "de", "Germany", "Europe/Berlin"),
+            "ua", new Market("ua", "google.com.ua", "ua", "Ukraine", "Europe/Kyiv"));
+
+    /**
+     * @param aiFetchLimit extra google_ai_overview calls when Google returns the AI Overview as a
+     *                     page_token only: -1 = every query, 0 = never, N = first N queries that need it
+     */
+    record Budget(int maxLanguages, int queriesPerLanguage, int depth, boolean brand, int aiFetchLimit,
+                  long cacheTtlDays) {}
+
+    static Budget budgetFor(String tier) {
+        return switch (tier == null ? "" : tier.toUpperCase(Locale.ROOT)) {
+            // Pro: maximum check, no search cap (plan §12)
+            case "PRO" -> new Budget(3, 15, 20, true, -1, 7);
+            // Diagnostic: ≈ 30–40 % of Pro
+            case "DIAGNOSTIC" -> new Budget(1, 12, 20, true, -1, 30);
+            // Free: ≤ 4 searches — top 10 only, no brand query; AI Overview sources for one query
+            // (decision 2026-12-16: the letter can name who Google's AI answer recommends)
+            default -> new Budget(1, 3, 10, false, 1, 30);
+        };
+    }
+
+    // ------------------------------------------------------------------ entry point
+
+    /**
+     * @param localeAudits  audits_by_locale (seo.title / description / h1_list / htmlLang, extracted_texts)
+     * @param reportLocales live site locales (LocalePresence.forReport)
+     * @param agentBrowse   agent_browse (pages[].title / h1)
+     */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> collect(String targetUrl, String tier, String reportLang,
+                                       Map<String, Object> localeAudits, List<String> reportLocales,
+                                       Map<String, Object> agentBrowse, String geminiKey, String geminiModel) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("version", 1);
+        out.put("provider", "serpapi");
+        out.put("tier", tier == null ? "FREE" : tier.toUpperCase(Locale.ROOT));
+        long started = System.currentTimeMillis();
+        System.out.println("\n[+] Видимость в поиске (SerpApi)...");
+
+        String enabled = env("SEARCH_VISIBILITY_ENABLED");
+        if (enabled != null && List.of("0", "false", "off", "no").contains(enabled.toLowerCase(Locale.ROOT))) {
+            return skip(out, "DISABLED", "SEARCH_VISIBILITY_ENABLED=" + enabled);
+        }
+        String serpKey = env("SERPAPI_KEY");
+        if (serpKey == null) return skip(out, "SKIPPED", "SERPAPI_KEY not set");
+        if (geminiKey == null || geminiKey.isBlank()) return skip(out, "SKIPPED", "GEMINI_API_KEY not set (queries)");
+
+        String site = normalizeHost(targetUrl);
+        if (site.isEmpty()) return skip(out, "SKIPPED", "bad target url");
+        out.put("site", site);
+
+        Budget budget = budgetFor(tier);
+        Market market = detectMarket(site);
+        List<String> languages = detectLanguages(localeAudits, reportLocales, reportLang, budget.maxLanguages());
+        Map<String, Object> marketMap = new LinkedHashMap<>();
+        marketMap.put("country", market.country());
+        marketMap.put("google_domain", market.googleDomain());
+        marketMap.put("gl", market.gl());
+        marketMap.put("location", market.location());
+        marketMap.put("tz", market.tz());
+        out.put("market", marketMap);
+        out.put("languages_checked", languages);
+        out.put("budget", Map.of(
+                "queries_per_language", budget.queriesPerLanguage(),
+                "depth", budget.depth(),
+                "brand_query", budget.brand(),
+                "ai_overview_fetch_limit", budget.aiFetchLimit()));
+
+        ObjectMapper mapper = new ObjectMapper();
+        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
+
+        // Quota first (free call): the block still runs when it is low — the worker emails the team
+        Map<String, Object> quota = fetchQuota(http, mapper, serpKey);
+        out.put("quota", quota);
+
+        // 1. Queries from the crawl
+        Map<String, Object> gen = generateQueries(http, mapper, geminiKey, geminiModel, targetUrl, site, market,
+                languages, budget, localeAudits, agentBrowse);
+        out.put("query_generation", gen.get("meta"));
+        Map<String, List<String>> queriesByLang = (Map<String, List<String>>) gen.get("queries");
+        String brand = budget.brand() ? (String) gen.get("brand") : null;
+        if (brand != null) out.put("brand", brand);
+        if (queriesByLang == null || queriesByLang.values().stream().allMatch(List::isEmpty)) {
+            return skip(out, "SKIPPED", "no queries generated");
+        }
+
+        // 2. SERP checks
+        SerpRunner runner = new SerpRunner(http, mapper, serpKey, market, budget, site);
+        List<Map<String, Object>> langBlocks = new ArrayList<>();
+        // A capped AI Overview fetch goes to the first query that needs it: run those budgets in order
+        ExecutorService pool = Executors.newFixedThreadPool(budget.aiFetchLimit() > 0 ? 1 : PARALLEL);
+        try {
+            Map<String, List<Future<Map<String, Object>>>> futures = new LinkedHashMap<>();
+            for (String lang : languages) {
+                List<String> qs = queriesByLang.getOrDefault(lang, List.of());
+                List<Future<Map<String, Object>>> fs = new ArrayList<>();
+                for (String q : qs) fs.add(pool.submit(() -> runner.check(q, lang, false)));
+                if (brand != null && !qs.isEmpty()) fs.add(pool.submit(() -> runner.check(brand, lang, true)));
+                futures.put(lang, fs);
+            }
+            long deadline = System.currentTimeMillis() + BLOCK_TIMEOUT_SECONDS * 1000;
+            for (Map.Entry<String, List<Future<Map<String, Object>>>> e : futures.entrySet()) {
+                List<Map<String, Object>> rows = new ArrayList<>();
+                for (Future<Map<String, Object>> f : e.getValue()) {
+                    long left = Math.max(1, deadline - System.currentTimeMillis());
+                    try {
+                        rows.add(f.get(left, TimeUnit.MILLISECONDS));
+                    } catch (TimeoutException te) {
+                        f.cancel(true);
+                        rows.add(Map.of("error", "timeout"));
+                    } catch (Exception ex) {
+                        rows.add(Map.of("error", String.valueOf(ex.getMessage())));
+                    }
+                }
+                Map<String, Object> block = new LinkedHashMap<>();
+                block.put("lang", e.getKey());
+                block.put("hl", hl(e.getKey()));
+                block.put("queries", rows);
+                block.put("summary", summarize(rows, site));
+                langBlocks.add(block);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        out.put("languages", langBlocks);
+
+        List<Map<String, Object>> allRows = new ArrayList<>();
+        for (Map<String, Object> b : langBlocks) allRows.addAll((List<Map<String, Object>>) b.get("queries"));
+        out.put("summary", summarize(allRows, site));
+
+        Instant now = Instant.now();
+        out.put("checked_at", now.toString());
+        out.put("checked_date", LocalDate.ofInstant(now, ZoneId.of(market.tz())).toString());
+        Map<String, Object> usage = new LinkedHashMap<>();
+        usage.put("api_calls", runner.apiCalls.get());
+        usage.put("cache_hits", runner.cacheHits.get());
+        usage.put("duration_ms", System.currentTimeMillis() - started);
+        out.put("usage", usage);
+        if (quota.get("searches_left") instanceof Number n) {
+            quota.put("searches_left_after_est", Math.max(0, n.intValue() - runner.apiCalls.get()));
+        }
+
+        long errors = allRows.stream().filter(r -> r.get("error") != null).count();
+        if (allRows.isEmpty()) {
+            out.put("status", "SKIPPED");
+            out.put("reason", "no queries checked");
+        } else if (runner.quotaExhausted) {
+            out.put("status", "QUOTA_EXHAUSTED");
+            out.put("reason", "SerpApi: searches ran out");
+        } else if (errors == allRows.size()) {
+            out.put("status", "ERROR");
+            out.put("reason", String.valueOf(allRows.get(0).get("error")));
+        } else {
+            out.put("status", "OK");
+        }
+        printSummary(out);
+        return out;
+    }
+
+    private static Map<String, Object> skip(Map<String, Object> out, String status, String reason) {
+        out.put("status", status);
+        out.put("reason", reason);
+        System.out.println("  [!] Блок пропущен: " + reason);
+        return out;
+    }
+
+    // ------------------------------------------------------------------ market & languages
+
+    static Market detectMarket(String host) {
+        String forced = env("SEARCH_VISIBILITY_COUNTRY");
+        if (forced != null && MARKETS.containsKey(forced.toLowerCase(Locale.ROOT))) {
+            return MARKETS.get(forced.toLowerCase(Locale.ROOT));
+        }
+        String h = host.toLowerCase(Locale.ROOT);
+        if (h.endsWith(".il")) return MARKETS.get("il");
+        if (h.endsWith(".uk")) return MARKETS.get("gb");
+        if (h.endsWith(".de")) return MARKETS.get("de");
+        if (h.endsWith(".ua")) return MARKETS.get("ua");
+        if (h.endsWith(".ca")) return MARKETS.get("ca");
+        if (h.endsWith(".au")) return MARKETS.get("au");
+        // Our clients come from the Israeli landing pages: .com / .club / .org default to Israel
+        return MARKETS.get("il");
+    }
+
+    @SuppressWarnings("unchecked")
+    static List<String> detectLanguages(Map<String, Object> localeAudits, List<String> reportLocales,
+                                        String reportLang, int max) {
+        LinkedHashSet<String> langs = new LinkedHashSet<>();
+        List<String> order = reportLocales == null ? List.of() : reportLocales;
+        for (String loc : order) {
+            Object a = localeAudits == null ? null : localeAudits.get(loc);
+            String fromHtml = null;
+            if (a instanceof Map<?, ?> m && m.get("seo") instanceof Map<?, ?> seo) {
+                fromHtml = normLang(seo.get("htmlLang") == null ? null : String.valueOf(seo.get("htmlLang")));
+            }
+            langs.add(fromHtml != null ? fromHtml : normLang(loc));
+        }
+        langs.remove(null);
+        if (langs.isEmpty()) langs.add(Objects.requireNonNullElse(normLang(reportLang), "he"));
+        List<String> list = new ArrayList<>(langs);
+        return list.subList(0, Math.min(max, list.size()));
+    }
+
+    static String normLang(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String l = raw.trim().toLowerCase(Locale.ROOT);
+        if (l.startsWith("he") || l.startsWith("iw")) return "he";
+        if (l.startsWith("ru")) return "ru";
+        if (l.startsWith("en")) return "en";
+        if (l.startsWith("de")) return "de";
+        if (l.startsWith("uk")) return "uk";
+        if (l.startsWith("ar")) return "ar";
+        return l.length() >= 2 ? l.substring(0, 2) : null;
+    }
+
+    static String hl(String lang) {
+        return "he".equals(lang) ? "iw" : lang;
+    }
+
+    private static String languageName(String lang) {
+        return switch (lang) {
+            case "he" -> "Hebrew";
+            case "ru" -> "Russian";
+            case "de" -> "German";
+            case "uk" -> "Ukrainian";
+            case "ar" -> "Arabic";
+            default -> "English";
+        };
+    }
+
+    // ------------------------------------------------------------------ query generation (Gemini)
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> generateQueries(HttpClient http, ObjectMapper mapper, String apiKey,
+                                                       String model, String targetUrl, String site, Market market,
+                                                       List<String> languages, Budget budget,
+                                                       Map<String, Object> localeAudits,
+                                                       Map<String, Object> agentBrowse) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("source", "gemini");
+        meta.put("model", model);
+        result.put("meta", meta);
+
+        StringBuilder ctx = new StringBuilder();
+        if (localeAudits != null) {
+            for (Map.Entry<String, Object> e : localeAudits.entrySet()) {
+                if (!(e.getValue() instanceof Map<?, ?> a)) continue;
+                if (a.get("seo") instanceof Map<?, ?> seo) {
+                    ctx.append("[").append(e.getKey()).append("] title: ").append(clip(seo.get("title"), 160))
+                            .append("\n  description: ").append(clip(seo.get("description"), 300))
+                            .append("\n  h1: ").append(clip(seo.get("h1_list"), 200)).append("\n");
+                }
+                if (a.get("extracted_texts") instanceof List<?> texts) {
+                    List<String> picked = new ArrayList<>();
+                    int chars = 0;
+                    for (Object t : texts) {
+                        String s = String.valueOf(t).replaceAll("\\s+", " ").trim();
+                        if (s.length() < 3 || s.length() > 140) continue;
+                        picked.add(s);
+                        chars += s.length();
+                        if (picked.size() >= 60 || chars > 2500) break;
+                    }
+                    if (!picked.isEmpty()) ctx.append("  page text: ").append(String.join(" | ", picked)).append("\n");
+                }
+            }
+        }
+        if (agentBrowse != null && agentBrowse.get("pages") instanceof List<?> pages) {
+            for (Object p : pages) {
+                if (!(p instanceof Map<?, ?> pm)) continue;
+                ctx.append("[page] ").append(pm.get("url")).append(" — ").append(clip(pm.get("title"), 120))
+                        .append(" / h1: ").append(clip(pm.get("h1"), 120)).append("\n");
+            }
+        }
+
+        int n = budget.queriesPerLanguage();
+        StringBuilder langSpec = new StringBuilder();
+        for (String l : languages) {
+            langSpec.append("\"").append(l).append("\": ").append(n).append(" queries in ")
+                    .append(languageName(l)).append("; ");
+        }
+        String prompt = """
+                You help audit a business website. Based on the site content below, write the search
+                queries that real potential customers type into Google in %s to find this kind of
+                business, product or service — NOT the site itself.
+
+                Rules:
+                - %s
+                - 2–5 words each, the way people really search; commercial or local intent first
+                  (service + audience / city / "course", "price", "near me" style where natural).
+                - Never include the brand name, the person's name or the domain.
+                - All queries distinct; the first ones are the most important for the business.
+                - "brand": the business or person name customers would type to find this exact site
+                  (as written on the site, in its main language), or "" if unclear.
+
+                Answer with JSON only: {"brand": "...", "queries": {"<lang>": ["...", ...]}}
+
+                Site: %s
+                %s
+                """.formatted(market.location(), langSpec.toString().trim(), targetUrl, ctx);
+        try {
+            Map<String, Object> body = Map.of(
+                    "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
+                    "generationConfig", Map.of(
+                            "responseMimeType", "application/json",
+                            "thinkingConfig", Map.of("thinkingLevel", "low")));
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
+                            + model + ":generateContent?key=" + apiKey))
+                    .timeout(Duration.ofSeconds(45))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            meta.put("http_status", res.statusCode());
+            if (res.statusCode() != 200) {
+                meta.put("error", clip(res.body(), 300));
+                return result;
+            }
+            JsonNode root = mapper.readTree(res.body());
+            meta.put("total_tokens", root.path("usageMetadata").path("totalTokenCount").asInt(0));
+            String text = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+            JsonNode parsed = mapper.readTree(stripFence(text));
+            String brand = parsed.path("brand").asText("").trim();
+            if (!brand.isEmpty() && brand.length() <= 80) result.put("brand", brand);
+            String label = site.split("\\.")[0].toLowerCase(Locale.ROOT);
+            Map<String, List<String>> queries = new LinkedHashMap<>();
+            for (String l : languages) {
+                LinkedHashSet<String> qs = new LinkedHashSet<>();
+                for (JsonNode q : parsed.path("queries").path(l)) {
+                    String s = q.asText("").replaceAll("\\s+", " ").trim();
+                    String low = s.toLowerCase(Locale.ROOT);
+                    if (s.length() < 3 || s.length() > 80) continue;
+                    if (low.contains(site) || (label.length() >= 4 && low.contains(label))) continue;
+                    if (!brand.isEmpty() && low.contains(brand.toLowerCase(Locale.ROOT))) continue;
+                    qs.add(s);
+                    if (qs.size() >= n) break;
+                }
+                queries.put(l, new ArrayList<>(qs));
+            }
+            result.put("queries", queries);
+        } catch (Exception e) {
+            meta.put("error", e.getClass().getSimpleName() + ": " + clip(e.getMessage(), 200));
+        }
+        return result;
+    }
+
+    private static String stripFence(String text) {
+        String t = text == null ? "" : text.trim();
+        if (t.startsWith("```")) {
+            t = t.replaceFirst("^```(?:json)?\\s*", "").replaceFirst("\\s*```$", "");
+        }
+        return t;
+    }
+
+    // ------------------------------------------------------------------ SerpApi
+
+    private static Map<String, Object> fetchQuota(HttpClient http, ObjectMapper mapper, String key) {
+        Map<String, Object> q = new LinkedHashMap<>();
+        q.put("alert_below", parseIntEnv("SEARCH_VISIBILITY_ALERT_BELOW", 60));
+        try {
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(SERPAPI_ACCOUNT_URL + "?api_key=" + enc(key)))
+                    .timeout(Duration.ofSeconds(20)).GET().build();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            JsonNode a = mapper.readTree(res.body());
+            if (res.statusCode() != 200) {
+                q.put("error", a.path("error").asText("HTTP " + res.statusCode()));
+                return q;
+            }
+            q.put("plan", a.path("plan_name").asText(""));
+            q.put("searches_per_month", a.path("searches_per_month").asInt(0));
+            q.put("this_month_usage", a.path("this_month_usage").asInt(0));
+            JsonNode left = a.has("total_searches_left") ? a.get("total_searches_left") : a.path("plan_searches_left");
+            q.put("searches_left", left.asInt(0));
+            System.out.println("  SerpApi: " + q.get("plan") + ", осталось поисков " + q.get("searches_left"));
+        } catch (Exception e) {
+            q.put("error", e.getClass().getSimpleName() + ": " + clip(e.getMessage(), 160));
+        }
+        return q;
+    }
+
+    private static final class SerpRunner {
+        final HttpClient http;
+        final ObjectMapper mapper;
+        final String key;
+        final Market market;
+        final Budget budget;
+        final String site;
+        final AtomicInteger apiCalls = new AtomicInteger();
+        final AtomicInteger cacheHits = new AtomicInteger();
+        final AtomicInteger aiFetches = new AtomicInteger();
+        volatile boolean quotaExhausted = false;
+        final Path cacheDir;
+
+        SerpRunner(HttpClient http, ObjectMapper mapper, String key, Market market, Budget budget, String site) {
+            this.http = http;
+            this.mapper = mapper;
+            this.key = key;
+            this.market = market;
+            this.budget = budget;
+            this.site = site;
+            String dir = env("SEARCH_VISIBILITY_CACHE_DIR");
+            this.cacheDir = Paths.get(dir != null ? dir : "serp-cache");
+        }
+
+        Map<String, Object> check(String query, String lang, boolean brand) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("query", query);
+            row.put("lang", lang);
+            row.put("brand", brand);
+            row.put("position", null);
+            row.put("url", null);
+            row.put("depth_checked", 10);
+            Map<String, Object> ai = new LinkedHashMap<>();
+            ai.put("present", false);
+            ai.put("fetched", false);
+            ai.put("cites_site", false);
+            ai.put("references", List.of());
+            row.put("ai_overview", ai);
+            row.put("top3", List.of());
+            row.put("top10", List.of());
+            Map<String, Object> local = new LinkedHashMap<>();
+            local.put("present", false);
+            local.put("site_in", false);
+            row.put("local_pack", local);
+            row.put("error", null);
+            try {
+                Map<String, String> base = new LinkedHashMap<>();
+                base.put("engine", "google");
+                base.put("q", query);
+                base.put("google_domain", market.googleDomain());
+                base.put("gl", market.gl());
+                base.put("hl", hl(lang));
+                base.put("location", market.location());
+                boolean p1FromCache = readCache(base) != null;
+                JsonNode p1 = serp(base);
+                JsonNode organic1 = p1.path("organic_results");
+                List<String> top10 = new ArrayList<>();
+                int hit = -1;
+                for (int i = 0; i < organic1.size(); i++) {
+                    String link = organic1.get(i).path("link").asText("");
+                    String host = normalizeHost(link);
+                    if (top10.size() < 10 && !host.isEmpty()) top10.add(host);
+                    if (hit < 0 && isSite(host, site)) {
+                        hit = i;
+                        row.put("url", link);
+                    }
+                }
+                row.put("top10", top10);
+                row.put("top3", top10.subList(0, Math.min(3, top10.size())));
+                if (hit >= 0) {
+                    row.put("position", hit + 1);
+                } else if (budget.depth() >= 20) {
+                    Map<String, String> p2params = new LinkedHashMap<>(base);
+                    p2params.put("start", "10");
+                    JsonNode p2 = serp(p2params);
+                    row.put("depth_checked", 20);
+                    JsonNode organic2 = p2.path("organic_results");
+                    for (int i = 0; i < organic2.size(); i++) {
+                        String link = organic2.get(i).path("link").asText("");
+                        if (isSite(normalizeHost(link), site)) {
+                            row.put("position", 10 + i + 1);
+                            row.put("url", link);
+                            break;
+                        }
+                    }
+                }
+
+                JsonNode aiNode = p1.path("ai_overview");
+                if (!aiNode.isMissingNode() && !aiNode.isNull()) {
+                    ai.put("present", true);
+                    boolean hasBody = aiNode.has("text_blocks") || aiNode.has("references");
+                    if (!hasBody && aiNode.has("page_token")) {
+                        // page_token lives < 1 minute at SerpApi: never reuse one from a cached search.
+                        // The resolved AI Overview is cached on its own, keyed by the search itself.
+                        Map<String, String> aiKey = new LinkedHashMap<>(base);
+                        aiKey.put("_resolved", "ai_overview");
+                        JsonNode cachedAi = readCache(aiKey);
+                        if (cachedAi != null) {
+                            cacheHits.incrementAndGet();
+                            aiNode = cachedAi;
+                            ai.put("fetched", true);
+                        } else if (budget.aiFetchLimit() < 0 || (!p1FromCache && aiFetchAllowed())) {
+                            try {
+                                String token = aiNode.path("page_token").asText();
+                                if (p1FromCache) {
+                                    // Paid tiers: refresh the search for a live token (+1 search)
+                                    Map<String, String> fresh = new LinkedHashMap<>(base);
+                                    fresh.put("no_cache", "true");
+                                    token = fetch(fresh).path("ai_overview").path("page_token").asText("");
+                                }
+                                if (!token.isEmpty()) {
+                                    Map<String, String> aiParams = new LinkedHashMap<>();
+                                    aiParams.put("engine", "google_ai_overview");
+                                    aiParams.put("page_token", token);
+                                    JsonNode full = fetch(aiParams).path("ai_overview");
+                                    if (!full.isMissingNode() && !full.isNull()) {
+                                        aiNode = full;
+                                        writeCache(aiKey, mapper.writeValueAsString(full));
+                                    }
+                                    ai.put("fetched", true);
+                                }
+                            } catch (Exception aiExc) {
+                                ai.put("fetch_error", clip(aiExc.getMessage(), 160));
+                            }
+                        } else {
+                            ai.put("fetch_skipped", p1FromCache ? "search from cache" : "free limit");
+                        }
+                    }
+                    LinkedHashSet<String> refs = new LinkedHashSet<>();
+                    for (JsonNode r : aiNode.path("references")) {
+                        String h = normalizeHost(r.path("link").asText(""));
+                        if (!h.isEmpty()) refs.add(h);
+                    }
+                    ai.put("references", new ArrayList<>(refs));
+                    ai.put("cites_site", refs.stream().anyMatch(h -> isSite(h, site)));
+                    ai.put("references_listed", aiNode.has("references"));
+                }
+
+                JsonNode lr = p1.path("local_results");
+                JsonNode places = lr.isArray() ? lr : lr.path("places");
+                if (places.isArray() && places.size() > 0) {
+                    local.put("present", true);
+                    boolean in = false;
+                    for (JsonNode pl : places) {
+                        String w = pl.path("links").path("website").asText(pl.path("website").asText(""));
+                        if (isSite(normalizeHost(w), site)) in = true;
+                    }
+                    local.put("site_in", in);
+                }
+            } catch (Exception e) {
+                row.put("error", clip(e.getMessage(), 200));
+            }
+            return row;
+        }
+
+        private boolean aiFetchAllowed() {
+            int limit = budget.aiFetchLimit();
+            if (limit < 0) return true;
+            if (limit == 0) return false;
+            return aiFetches.incrementAndGet() <= limit;
+        }
+
+        private Path cacheFile(Map<String, String> params) throws Exception {
+            return cacheDir.resolve(sha1(mapper.writeValueAsString(new TreeMap<>(params))) + ".json");
+        }
+
+        /** Fresh cached response for these params, or null. */
+        private JsonNode readCache(Map<String, String> params) {
+            try {
+                Path file = cacheFile(params);
+                long ttlMs = budget.cacheTtlDays() * 24L * 3600_000L;
+                if (Files.exists(file)
+                        && System.currentTimeMillis() - Files.getLastModifiedTime(file).toMillis() < ttlMs) {
+                    return mapper.readTree(Files.readString(file, StandardCharsets.UTF_8));
+                }
+            } catch (Exception ignored) {
+                // broken cache file — fetch again
+            }
+            return null;
+        }
+
+        private void writeCache(Map<String, String> params, String body) {
+            try {
+                Files.createDirectories(cacheDir);
+                Files.writeString(cacheFile(params), body, StandardCharsets.UTF_8);
+            } catch (Exception ignored) {
+                // cache is an optimisation only
+            }
+        }
+
+        /** Organic search through the cache. */
+        private JsonNode serp(Map<String, String> params) throws Exception {
+            JsonNode cached = readCache(params);
+            if (cached != null) {
+                cacheHits.incrementAndGet();
+                return cached;
+            }
+            JsonNode data = fetch(params);
+            writeCache(params, mapper.writeValueAsString(data));
+            return data;
+        }
+
+        /** One SerpApi call, no cache. */
+        private JsonNode fetch(Map<String, String> params) throws Exception {
+            StringBuilder url = new StringBuilder(SERPAPI_URL).append('?');
+            for (Map.Entry<String, String> e : params.entrySet()) {
+                url.append(enc(e.getKey())).append('=').append(enc(e.getValue())).append('&');
+            }
+            url.append("api_key=").append(enc(key));
+            HttpRequest req = HttpRequest.newBuilder().uri(URI.create(url.toString()))
+                    .timeout(HTTP_TIMEOUT).GET().build();
+            apiCalls.incrementAndGet();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            JsonNode data = mapper.readTree(res.body());
+            String error = data.path("error").asText("");
+            if (!error.isEmpty() && !error.toLowerCase(Locale.ROOT).contains("hasn't returned any results")) {
+                if (error.toLowerCase(Locale.ROOT).contains("run out of searches")) quotaExhausted = true;
+                throw new IllegalStateException("SerpApi " + res.statusCode() + ": " + error);
+            }
+            if (res.statusCode() != 200 && error.isEmpty()) {
+                throw new IllegalStateException("SerpApi HTTP " + res.statusCode());
+            }
+            return data;
+        }
+    }
+
+    // ------------------------------------------------------------------ summary
+
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> summarize(List<Map<String, Object>> rows, String site) {
+        List<Map<String, Object>> generic = new ArrayList<>();
+        Map<String, Object> brandRow = null;
+        int errors = 0;
+        for (Map<String, Object> r : rows) {
+            if (r.get("error") != null) {
+                errors++;
+                continue;
+            }
+            if (Boolean.TRUE.equals(r.get("brand"))) {
+                if (brandRow == null) brandRow = r;
+            } else {
+                generic.add(r);
+            }
+        }
+        int top10 = 0, top20 = 0, aiCount = 0, aiCites = 0, localCount = 0, localIn = 0;
+        Map<String, Integer> counts = new HashMap<>();
+        for (Map<String, Object> r : generic) {
+            Object pos = r.get("position");
+            if (pos instanceof Number p) {
+                top20++;
+                if (p.intValue() <= 10) top10++;
+            }
+            Map<String, Object> ai = (Map<String, Object>) r.get("ai_overview");
+            if (Boolean.TRUE.equals(ai.get("present"))) aiCount++;
+            if (Boolean.TRUE.equals(ai.get("cites_site"))) aiCites++;
+            Map<String, Object> lp = (Map<String, Object>) r.get("local_pack");
+            if (Boolean.TRUE.equals(lp.get("present"))) localCount++;
+            if (Boolean.TRUE.equals(lp.get("site_in"))) localIn++;
+            LinkedHashSet<String> seen = new LinkedHashSet<>((List<String>) r.get("top10"));
+            seen.addAll((List<String>) ai.get("references"));
+            for (String d : seen) {
+                if (!isSite(d, site) && !NOT_COMPETITORS.contains(d)) counts.merge(d, 1, Integer::sum);
+            }
+        }
+        List<Map<String, Object>> competitors = new ArrayList<>();
+        counts.entrySet().stream()
+                .sorted((a, b) -> b.getValue() - a.getValue() != 0 ? b.getValue() - a.getValue() : a.getKey().compareTo(b.getKey()))
+                .limit(10)
+                .forEach(e -> competitors.add(Map.of("domain", e.getKey(), "count", e.getValue())));
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("total", generic.size());
+        s.put("found_top10", top10);
+        s.put("found_top20", top20);
+        s.put("ai_overview_count", aiCount);
+        s.put("ai_cites_site", aiCites);
+        s.put("local_pack_count", localCount);
+        s.put("local_pack_site_in", localIn);
+        s.put("competitors", competitors);
+        Object brandPos = brandRow == null ? null : brandRow.get("position");
+        s.put("brand_checked", brandRow != null);
+        s.put("brand_position", brandPos);
+        s.put("brand_only", brandPos instanceof Number bp && bp.intValue() <= 3 && top20 == 0 && !generic.isEmpty());
+        s.put("errors", errors);
+        return s;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void printSummary(Map<String, Object> out) {
+        Map<String, Object> s = (Map<String, Object>) out.get("summary");
+        Map<String, Object> u = (Map<String, Object>) out.get("usage");
+        System.out.printf("  Статус %s: топ-10 %s из %s, топ-20 %s, AI-ответ %s, цитирует сайт %s, бренд %s; "
+                        + "поисков %s, из кэша %s%n",
+                out.get("status"), s.get("found_top10"), s.get("total"), s.get("found_top20"),
+                s.get("ai_overview_count"), s.get("ai_cites_site"),
+                Boolean.TRUE.equals(s.get("brand_checked")) ? String.valueOf(s.get("brand_position")) : "—",
+                u.get("api_calls"), u.get("cache_hits"));
+    }
+
+    /** Markdown lines for audit-report.md (internal; the client report does not use them yet). */
+    @SuppressWarnings("unchecked")
+    static String toMarkdown(Map<String, Object> sv) {
+        if (sv == null) return "";
+        StringBuilder sb = new StringBuilder("\n## 🔎 ВИДИМОСТЬ В ПОИСКЕ (SerpApi, не входит в оценку)\n");
+        sb.append("- Статус: ").append(sv.get("status"));
+        if (sv.get("reason") != null) sb.append(" — ").append(sv.get("reason"));
+        sb.append("\n");
+        if (!"OK".equals(sv.get("status"))) return sb.toString();
+        Map<String, Object> m = (Map<String, Object>) sv.get("market");
+        sb.append("- Рынок: ").append(m.get("location")).append(" (").append(m.get("google_domain"))
+                .append("), дата ").append(sv.get("checked_date")).append("\n");
+        if (sv.get("brand") != null) sb.append("- Бренд: ").append(sv.get("brand")).append("\n");
+        for (Map<String, Object> b : (List<Map<String, Object>>) sv.get("languages")) {
+            sb.append("\n| ").append(b.get("lang")).append(" | Запрос | Позиция | AI-ответ | Топ-3 |\n|---|---|---|---|---|\n");
+            for (Map<String, Object> r : (List<Map<String, Object>>) b.get("queries")) {
+                if (r.get("error") != null) {
+                    sb.append("| | ").append(r.getOrDefault("query", "?")).append(" | ошибка | | |\n");
+                    continue;
+                }
+                Map<String, Object> ai = (Map<String, Object>) r.get("ai_overview");
+                String pos = r.get("position") == null ? "нет в топ-" + r.get("depth_checked") : "#" + r.get("position");
+                String aiTxt = !Boolean.TRUE.equals(ai.get("present")) ? "нет"
+                        : Boolean.TRUE.equals(ai.get("cites_site")) ? "цитирует сайт" : "без сайта";
+                sb.append("| ").append(Boolean.TRUE.equals(r.get("brand")) ? "бренд" : "")
+                        .append(" | ").append(r.get("query")).append(" | ").append(pos).append(" | ").append(aiTxt)
+                        .append(" | ").append(String.join(", ", (List<String>) r.get("top3"))).append(" |\n");
+            }
+        }
+        Map<String, Object> s = (Map<String, Object>) sv.get("summary");
+        sb.append("\n- Итог: в топ-10 ").append(s.get("found_top10")).append(" из ").append(s.get("total"))
+                .append(", в топ-20 ").append(s.get("found_top20"))
+                .append("; AI-ответ в ").append(s.get("ai_overview_count"))
+                .append(", цитирует сайт в ").append(s.get("ai_cites_site")).append("\n");
+        if (Boolean.TRUE.equals(s.get("brand_only"))) sb.append("- Сайт находят только по бренду\n");
+        List<Map<String, Object>> comp = (List<Map<String, Object>>) s.get("competitors");
+        if (!comp.isEmpty()) {
+            List<String> parts = new ArrayList<>();
+            for (Map<String, Object> c : comp.subList(0, Math.min(6, comp.size()))) {
+                parts.add(c.get("domain") + " (" + c.get("count") + ")");
+            }
+            sb.append("- Чаще всего вместо сайта: ").append(String.join(", ", parts)).append("\n");
+        }
+        Map<String, Object> u = (Map<String, Object>) sv.get("usage");
+        sb.append("- Поисков SerpApi: ").append(u.get("api_calls")).append(", из кэша: ").append(u.get("cache_hits")).append("\n");
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    static String normalizeHost(String input) {
+        if (input == null) return "";
+        String s = input.trim().toLowerCase(Locale.ROOT);
+        if (s.isEmpty()) return "";
+        if (!s.matches("^[a-z][a-z0-9+.-]*://.*")) s = "https://" + s;
+        try {
+            String host = URI.create(s.replace(" ", "%20")).getHost();
+            if (host == null) return "";
+            return host.startsWith("www.") ? host.substring(4) : host;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    static boolean isSite(String host, String site) {
+        return host != null && !host.isEmpty() && (host.equals(site) || host.endsWith("." + site));
+    }
+
+    private static String env(String name) {
+        String v = System.getenv(name);
+        if (v == null || v.isBlank()) v = System.getProperty(name);
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+
+    private static int parseIntEnv(String name, int def) {
+        try {
+            String v = env(name);
+            return v == null ? def : Integer.parseInt(v);
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    private static String enc(String s) {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    private static String sha1(String s) throws Exception {
+        byte[] d = MessageDigest.getInstance("SHA-1").digest(s.getBytes(StandardCharsets.UTF_8));
+        StringBuilder sb = new StringBuilder();
+        for (byte b : d) sb.append(String.format("%02x", b));
+        return sb.toString();
+    }
+
+    private static String clip(Object o, int max) {
+        if (o == null) return "";
+        String s = String.valueOf(o).replaceAll("\\s+", " ").trim();
+        return s.length() > max ? s.substring(0, max) + "…" : s;
+    }
+}
