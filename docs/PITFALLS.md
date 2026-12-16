@@ -226,6 +226,20 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-205 — Audit missed a WhatsApp widget drawn by a script: «Instant contact channel: none»
+
+**Status:** Fixed 2026-12-16 in branch `fix/audit-wa-widget` (pushed), worker not redeployed. Local Free EN run of nautilusredsea.club (`mvn compile exec:java`, no e-mails): `messengerLinks` [] (widget not rendered yet), `messengerWidgets` ["WhatsApp (GetButton.io)"], instant channel true, WhatsApp in technologies; HTML — «Lead path» Operational, channels form / WhatsApp / Phone, «Instant channel: WhatsApp (GetButton.io)»; leads scale 80 → 90, overall 53 → 55.
+**Tags:** `audit`, `lead-capture`, `whatsapp`, `report`
+**Seen:** 2026-12-16 — report 291, Free EN, nautilusredsea.club (WordPress). The floating GetButton.io widget (facebook / whatsapp / call / email) opens `https://wa.me/972549705545`. The report said «Instant contact channel: none» and «there is a form but no instant channel». The client wrote to us on WhatsApp right after the report.
+
+**Cause:** messenger detection reads only `<a href>` links. GetButton.io loads `static.getbutton.io/widget-send-button/js/init.js` and draws its buttons later; the `wa.me` link (`a#getbutton-whatsapp`) appears in the DOM only after the widget renders, after the audit has read the page. Joinchat (join.chat) has no `wa.me` link at all — it opens WhatsApp from a click handler.
+
+**Fix:** shared JS `MESSENGER_WIDGETS_JS` → `findMessengerWidgets()` in `AuditCollector.java`, injected (`/*MESSENGER_WIDGETS*/`) into the homepage lead probe, the agent page snapshot and the technology fingerprint. It finds a WhatsApp widget by its config or markup, not by the link: GetButton.io / WhatsHelp (`whatsapp: "+972…"` in the inline config or `#getbutton-whatsapp`), Joinchat, Click to Chat, NinjaTeam, Chaty, Elfsight; a fallback catches `onclick`/`data-href` with `wa.me` and floating `whatsapp-button` / `whatsapp-widget` / `whatsapp-chat` elements outside share blocks. New field `messengerWidgets` (e.g. `WhatsApp (GetButton.io)`) counts as an instant channel (`hasInstantContactChannel`), goes through the aggregated lead, the CTA rescan, the lead-channel list, the checklist text («Instant channel: WhatsApp (GetButton.io)»), the Markdown report and `leadPathFromData` in `render-v2-reports.mjs` (WhatsApp pill). Checked in a browser: nautilusredsea.club with the widget removed from the DOM — the link scan finds 0, the new rule `WhatsApp (GetButton.io)`; join.chat — Joinchat; smartai.org.il and a Times of Israel live blog with WhatsApp share buttons — no widget hit.
+
+**Prevent:** a contact channel may be drawn by a third-party script after load. Detect widgets by their config/markup, not only by links; when adding a messenger rule, change the shared snippet and the renderer together (see PIT-200).
+
+---
+
 ## PIT-204 — Audit listed «Google Tag Manager» on sites with only gtag.js (no GTM container)
 
 **Status:** Fixed 2026-12-14, live — PR #550 → `main` `9a74492`, VPS worker redeployed from `fa2ed6d` (md5 checked).
@@ -3297,4 +3311,5 @@ The full Pro run (10 funnel URLs, 3 locales, PSI, Gemini) then completes locally
 - [ ] New Payload collection: also add `payload_locked_documents_rels.<slug>_id` FK or create/update fails after insert (PIT-169)
 - [ ] Public demos/samples: static data in code or `public/`, never a live CMS row (`?sample=1`, PIT-192)
 - [ ] Messenger links: `wa.link/`, `whatsapp://`, `whatsapp.com` count as WhatsApp in all collector snippets and `leadPathFromData`; `tel:` / `mailto:` are lead channels, not instant ones (PIT-200)
+- [ ] WhatsApp widgets drawn by a script (GetButton.io, Joinchat…) count as an instant channel: `findMessengerWidgets()` by config/markup, not only `<a href>` links (PIT-205)
 - [ ] Google Tag Manager in technologies only with a container id: `gtm.js`, `GTM-…` in HTML or a `GTM-` key in `window.google_tag_manager`; gtag.js alone is GA4 / Ads (PIT-204)
