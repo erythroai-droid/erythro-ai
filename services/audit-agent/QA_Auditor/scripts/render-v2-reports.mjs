@@ -790,7 +790,7 @@ function renderAiVisibilitySection(lang) {
   const l1p = l1.checks_passed ?? l1Checks.filter((x) => x[0]).length;
   const l1t = l1.checks_total ?? 5;
   const failed = criteria.concat(l1Checks).filter((x) => !x[0]).map((x) => x[1]);
-  const head = `AI Visibility ${av.score ?? 0}/100: ${L.passed(passed, total)}, ${L.l1passed(l1p, l1t)}.`;
+  const head = `${T3('Готовность к AI-поиску', 'AI search readiness', 'מוכנות לחיפוש AI')} ${av.score ?? 0}/100: ${L.passed(passed, total)}, ${L.l1passed(l1p, l1t)}.`;
   const verdictText = failed.length
     ? `${head} ${T3('Не выполнено:', 'Not passed:', 'לא תקין:')} ${failed.join(', ')}. ${T3('Решение с кодом — в плане действий.', 'The fix with code is in the action plan.', 'הפתרון עם קוד — בתוכנית הפעולה.')}`
     : `${head} ${T3('Сайт открыт для AI-поиска и агентов. Держите /llms.txt и Schema.org в актуальном состоянии при каждом релизе.', 'The site is open to AI search and agents. Keep /llms.txt and Schema.org current with every release.', 'האתר פתוח לחיפוש AI ולסוכנים. עדכנו את llms.txt ו-Schema.org בכל שחרור גרסה.')}`;
@@ -1135,12 +1135,14 @@ function renderSearchVisibilitySection(lang, tier) {
 
   // stat tiles
   const tile = (num, label) => `<div class="sv-stat"><b>${num}</b><span>${label}</span></div>`;
+  // Both tiles say how the SITE does; "searches with an AI answer on top" counted searches and read as a win (MI-019)
   const tiles = [
-    tile(`${inTop}<small>/${n}</small>`, T(`запросов, где сайт в топ-${depth} Google`, `searches with the site in Google's top ${depth}`, `חיפושים שבהם האתר בטופ ${depth} של גוגל`)),
-    tile(`${withAi.length}<small>/${n}</small>`, T('запросов с AI-ответом Google над выдачей', 'searches with a Google AI answer on top', 'חיפושים עם תשובת AI של גוגל מעל התוצאות')),
+    tile(`${inTop}<small>/${n}</small>`, T(`запросов, где ваш сайт в топ-${depth} Google`, `searches where your site is in Google's top ${depth}`, `חיפושים שבהם האתר שלכם בטופ ${depth} של גוגל`)),
   ];
-  if (tier === 'pro' && aiListed.length) {
-    tiles.push(tile(`${aiCites}<small>/${aiListed.length}</small>`, T('AI-ответов, где источник — ваш сайт', 'AI answers that cite your site', 'תשובות AI שמצטטות את האתר שלכם')));
+  if (aiListed.length) {
+    tiles.push(tile(`${aiCites}<small>/${aiListed.length}</small>`, T('AI-ответов Google, где ваш сайт среди источников', 'Google AI answers that list your site as a source', 'תשובות AI של גוגל שבהן האתר שלכם בין המקורות')));
+  } else if (withAi.length) {
+    tiles.push(tile(`${withAi.length}<small>/${n}</small>`, T('запросов, где AI-ответ Google стоит над ссылками', 'searches where a Google AI answer pushes the links down', 'חיפושים שבהם תשובת AI של גוגל דוחקת את הקישורים למטה')));
   }
 
   // findings in plain words
@@ -3272,10 +3274,11 @@ ${cards}
   // --- Diagnostic Scales with Linked Badges
   const scales = [
     { key: 'speed', ru: 'Скорость и мобильный UX', en: 'Speed & Mobile UX', he: 'מהירות ו-UX מובייל', v: sc.speed_mobile_ux },
-    { key: 'seo', ru: 'SEO и видимость', en: 'SEO & Visibility', he: 'SEO ונראות', v: sc.seo_visibility },
+    // Technical SEO (Lighthouse SEO, not rankings); live rankings are the «Google visibility» block
+    { key: 'seo', ru: 'Техническое SEO', en: 'Technical SEO', he: 'SEO טכני', v: sc.seo_visibility },
     { key: 'lead', ru: 'Лидогенерация и формы', en: 'Lead Generation & Forms', he: 'לידים וטפסים', v: sc.lead_gen_forms },
     { key: 'sec', ru: 'Безопасность и стабильность', en: 'Security & Stability', he: 'אבטחה ויציבות', v: sc.security_stability },
-    { key: 'ai', ru: 'AI Visibility и Brand Discovery', en: 'AI Visibility & Brand Discovery', he: 'נראות AI וגילוי מותג', v: sc.ai_visibility },
+    { key: 'ai', ru: 'Готовность к AI-поиску', en: 'AI search readiness', he: 'מוכנות לחיפוש AI', v: sc.ai_visibility },
   ];
 
   // word and colour follow the zone only; segments still show how deep into the zone the score is

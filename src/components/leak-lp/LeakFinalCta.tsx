@@ -241,7 +241,7 @@ const FIXES: { e: string; q: Record<Lang, string> }[] = [
   { e: 'CSS', q: { en: 'critical CSS inlined', ru: 'критический CSS', he: 'CSS קריטי' } },
   { e: 'Form', q: { en: 'shorter inquiry form', ru: 'короткая форма заявки', he: 'טופס פנייה קצר' } },
   { e: 'AI', q: { en: 'llms.txt and schema', ru: 'llms.txt и разметка', he: 'llms.txt וסכמה' } },
-  { e: 'Trust', q: { en: 'HTTPS and headers', ru: 'HTTPS и заголовки', he: 'HTTPS וכותרות' } },
+  { e: 'Trust', q: { en: 'security headers', ru: 'заголовки безопасности', he: 'כותרות אבטחה' } },
 ]
 const FIX_SPOTS = [
   { top: '10%', left: '8%', d: '0s' },

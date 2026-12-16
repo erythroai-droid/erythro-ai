@@ -667,7 +667,6 @@ function LeakLpInner({
             revenue={flow.revenue}
             clients={flow.clients}
             approximate={report.pillars == null}
-            reportHref={stage.submitted.reportHref || report.readyHtmlUrl}
             waHref={waHref}
             onWaText={setWaText}
           />

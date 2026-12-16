@@ -146,6 +146,21 @@ export function pillarsFromAuditSummary(summary: unknown): AuditPillars | null {
   return parsePillars(s.pillars) ?? parsePillars(s.executive_scorecard)
 }
 
+/**
+ * Overall audit score from the five scales, with the worker's weights (AuditCollector.java → overall_score):
+ * speed 27%, forms 22%, technical SEO 22%, security 18%, AI search readiness 11%.
+ * The client view must show the same number as the audit, the database and the follow-up letters.
+ */
+export function overallScoreFromPillars(p: AuditPillars): number {
+  return Math.round(
+    clampScore(p.speed) * 0.27 +
+      clampScore(p.leads) * 0.22 +
+      clampScore(p.seo) * 0.22 +
+      clampScore(p.security) * 0.18 +
+      clampScore(p.ai) * 0.11,
+  )
+}
+
 /** Old audits have no per-scale data: fall back to the overall score for every scale. */
 export function pillarsFromOverall(overall: number): AuditPillars {
   const s = clampScore(overall)

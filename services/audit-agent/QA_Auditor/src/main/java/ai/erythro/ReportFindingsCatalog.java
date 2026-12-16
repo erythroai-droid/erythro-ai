@@ -144,18 +144,18 @@ public final class ReportFindingsCatalog {
                                 "לעוזרי AI חסר מידע על האתר"),
                         ctx.aiRobotsSevereBlock
                                 ? tr(lang,
-                                "AI Visibility " + ctx.aiVisScore + "/100. ChatGPT, Claude и Gemini не видят бренд: "
+                                "Готовность к AI-поиску " + ctx.aiVisScore + "/100. ChatGPT, Claude и Gemini не видят бренд: "
                                         + (gaps.isEmpty() ? "неполный контур AI-discovery." : gapList + "."),
-                                "AI Visibility " + ctx.aiVisScore + "/100. ChatGPT, Claude and Gemini miss the brand: "
+                                "AI search readiness " + ctx.aiVisScore + "/100. ChatGPT, Claude and Gemini miss the brand: "
                                         + (gaps.isEmpty() ? "incomplete AI-discovery surface." : gapList + "."),
-                                "AI Visibility " + ctx.aiVisScore + "/100. ChatGPT, Claude ו-Gemini לא רואים את המותג: "
+                                "מוכנות לחיפוש AI " + ctx.aiVisScore + "/100. ChatGPT, Claude ו-Gemini לא רואים את המותג: "
                                         + (gaps.isEmpty() ? "משטח AI-discovery חלקי." : gapList + "."))
                                 : tr(lang,
-                                "AI Visibility " + ctx.aiVisScore + "/100. Доступ AI-ботов к сайту открыт, но не хватает сигналов, по которым ChatGPT, Claude и Gemini понимают и цитируют сайт: "
+                                "Готовность к AI-поиску " + ctx.aiVisScore + "/100. Доступ AI-ботов к сайту открыт, но не хватает сигналов, по которым ChatGPT, Claude и Gemini понимают и цитируют сайт: "
                                         + (gaps.isEmpty() ? "неполный контур AI-discovery." : gapList + "."),
-                                "AI Visibility " + ctx.aiVisScore + "/100. AI bots can reach the site, but it lacks the signals ChatGPT, Claude and Gemini use to understand and cite it: "
+                                "AI search readiness " + ctx.aiVisScore + "/100. AI bots can reach the site, but it lacks the signals ChatGPT, Claude and Gemini use to understand and cite it: "
                                         + (gaps.isEmpty() ? "incomplete AI-discovery surface." : gapList + "."),
-                                "AI Visibility " + ctx.aiVisScore + "/100. לבוטי AI יש גישה לאתר, אבל חסרים האותות שבעזרתם ChatGPT, Claude ו-Gemini מבינים את האתר ומצטטים אותו: "
+                                "מוכנות לחיפוש AI " + ctx.aiVisScore + "/100. לבוטי AI יש גישה לאתר, אבל חסרים האותות שבעזרתם ChatGPT, Claude ו-Gemini מבינים את האתר ומצטטים אותו: "
                                         + (gaps.isEmpty() ? "משטח AI-discovery חלקי." : gapList + ".")),
                         ctx.aiRobotsSevereBlock
                                 ? tr(lang,

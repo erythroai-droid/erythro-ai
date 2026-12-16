@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import type { SearchVisibilityRow, SearchVisibilitySnapshot } from '@/lib/searchVisibilitySnapshot'
+import { mainSiteUrlWithLang } from '@/lib/auditLp'
 
 /**
  * "Google visibility" card for the client view (LP report), same content as the
@@ -48,7 +49,8 @@ export function SearchVisibilityCard({ locale, sv }: { locale: string; sv: Searc
   const inTop = rows.filter((r) => r.position != null && r.position <= depth).length
   const withAi = rows.filter((r) => r.aiOverview)
   const aiListed = withAi.filter((r) => r.aiReferences.length > 0)
-  const aiCites = withAi.filter((r) => r.aiCitesSite).length
+  // Searches whose AI-answer sources the audit knows (also when the tier hides the list) — the base of the AI tile
+  const aiKnown = withAi.filter((r) => r.aiSourcesKnown ?? r.aiReferences.length > 0)
 
   const country = (sv.country && COUNTRY[sv.country]?.[li]) || sv.location || ''
   const [y, mo, d] = String(sv.checkedDate || '').split('-')
@@ -56,11 +58,25 @@ export function SearchVisibilityCard({ locale, sv }: { locale: string; sv: Searc
   const where = `Google${country ? ` ${country}` : ''}${date ? ` · ${date}` : ''}`
 
   const tiles: { num: number; of: number; label: string }[] = [
-    { num: inTop, of: n, label: T(`запросов, где сайт в топ-${depth} Google`, `searches with the site in Google's top ${depth}`, `חיפושים שבהם האתר בטופ ${depth} של גוגל`) },
-    { num: withAi.length, of: n, label: T('запросов с AI-ответом Google над выдачей', 'searches with a Google AI answer on top', 'חיפושים עם תשובת AI של גוגל מעל התוצאות') },
+    {
+      num: inTop,
+      of: n,
+      label: T(`запросов, где ваш сайт в топ-${depth} Google`, `searches where your site is in Google's top ${depth}`, `חיפושים שבהם האתר שלכם בטופ ${depth} של גוגל`),
+    },
   ]
-  if (tier === 'PRO' && aiListed.length) {
-    tiles.push({ num: aiCites, of: aiListed.length, label: T('AI-ответов, где источник — ваш сайт', 'AI answers that cite your site', 'תשובות AI שמצטטות את האתר שלכם') })
+  if (aiKnown.length) {
+    tiles.push({
+      num: aiKnown.filter((r) => r.aiCitesSite).length,
+      of: aiKnown.length,
+      label: T('AI-ответов Google, где ваш сайт среди источников', 'Google AI answers that list your site as a source', 'תשובות AI של גוגל שבהן האתר שלכם בין המקורות'),
+    })
+  } else if (withAi.length) {
+    // Sources unknown: count the searches where the AI answer pushes the links down, worded as such
+    tiles.push({
+      num: withAi.length,
+      of: n,
+      label: T('запросов, где AI-ответ Google стоит над ссылками', 'searches where a Google AI answer pushes the links down', 'חיפושים שבהם תשובת AI של גוגל דוחקת את הקישורים למטה'),
+    })
   }
 
   // Findings in plain words
@@ -248,6 +264,25 @@ export function SearchVisibilityCard({ locale, sv }: { locale: string; sv: Searc
     )
   }
 
+  // "Diagnostic" / "Pro" in the lock note open the order page of that tier
+  const planHref = (plan: string) => mainSiteUrlWithLang(`/order/audit-${plan.toLowerCase()}`, locale)
+  const withPlanLinks = (text: string) =>
+    text.split(/\b(Diagnostic|Pro)\b/).map((part, i) =>
+      i % 2 === 1 ? (
+        <a
+          key={i}
+          href={planHref(part)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-[#1e1e1e] underline decoration-[#cfcfcf] underline-offset-4 transition-colors hover:decoration-current"
+        >
+          {part}
+        </a>
+      ) : (
+        part
+      ),
+    )
+
   const lock =
     tier === 'PRO' ? null : (
       <div className="flex flex-col gap-2 rounded-[8px] border border-[#e0e0e0] bg-white px-4 py-4 sm:px-[22px] sm:py-5">
@@ -256,12 +291,16 @@ export function SearchVisibilityCard({ locale, sv }: { locale: string; sv: Searc
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
-          {tier === 'FREE'
-            ? T('Таблица по запросам — в Diagnostic и Pro', 'The per-search table is in Diagnostic and Pro', 'טבלה לפי חיפושים — ב-Diagnostic וב-Pro')
-            : T('Кого цитирует AI-ответ и кто стоит вместо вас — в Pro', 'Who the AI answer cites and who ranks instead of you — in Pro', 'את מי תשובת ה-AI מצטטת ומי מופיע במקומכם — ב-Pro')}
+          <span>
+            {withPlanLinks(
+              tier === 'FREE'
+                ? T('Таблица по запросам — в Diagnostic и Pro', 'The per-search table is in Diagnostic and Pro', 'טבלה לפי חיפושים — ב-Diagnostic וב-Pro')
+                : T('Кого цитирует AI-ответ и кто стоит вместо вас — в Pro', 'Who the AI answer cites and who ranks instead of you — in Pro', 'את מי תשובת ה-AI מצטטת ומי מופיע במקומכם — ב-Pro'),
+            )}
+          </span>
         </span>
         <p className="m-0 text-sm leading-[1.5] text-[#6b6254]">
-          {tier === 'FREE'
+          {withPlanLinks(tier === 'FREE'
             ? T(
                 'Diagnostic: 12 запросов, место сайта в топ-20, AI-ответ и топ-3 по каждому, проверка по названию. Pro: до 15 запросов на каждом языке сайта, источники AI-ответа, частые конкуренты и блок с картой.',
                 "Diagnostic: 12 searches, the site's position in the top 20, the AI answer and top 3 for each, a search by name. Pro: up to 15 searches per site language, AI answer sources, frequent competitors and the map block.",
@@ -271,7 +310,7 @@ export function SearchVisibilityCard({ locale, sv }: { locale: string; sv: Searc
                 'Источники AI-ответа Google по каждому запросу, сайты, которые чаще всего стоят вместо вас, блок с картой и проверка на каждом языке сайта — до 15 запросов на язык.',
                 'The sources of the Google AI answer for every search, the sites that most often rank instead of you, the map block and a check in every site language — up to 15 searches per language.',
                 'מקורות תשובת ה-AI של גוגל בכל חיפוש, האתרים שהכי הרבה מופיעים במקומכם, בלוק המפה ובדיקה בכל שפת אתר — עד 15 חיפושים לשפה.',
-              )}
+              ))}
         </p>
       </div>
     )

@@ -137,7 +137,7 @@ describe('auditNurture copy', () => {
   it('letter 1 names the weakest scale with the client numbers', () => {
     const l = letter(1, 'ru')
     expect(l.subject).toBe('example.co.il: что я бы исправил первым')
-    expect(l.text).toContain('видимость в AI-поиске (43/100)')
+    expect(l.text).toContain('готовность к AI-поиску (43/100)')
     expect(l.text).toContain('58/100')
     const speed = letter(1, 'ru', { audit: { ...BASE_AUDIT, pillars: { ...BASE_AUDIT.pillars, speed: 20 } } })
     expect(speed.text).toContain('9,1 с')

@@ -226,6 +226,20 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-206 — Client view and audit report disagree: two overall scores, «SEO & Visibility» vs «AI Visibility», «3/3» AI tile, widget form as a lead form
+
+**Status:** Fixed 2026-12-17 in branch `fix/report-visibility-naming` (worktree `C:/dev/erythro-ai-report-vis`), not merged yet. Checked in a local `next dev` (no database) on the `?sample=1` client view with AUD-295 numbers, EN / RU / HE, 1280 px and 375 px. The collector rule was checked in a browser on dr-man.co.il. tsc / vitest / `mvn compile` were not run.
+**Tags:** `audit`, `report`, `client-view`, `lead-capture`, `search-visibility`
+**Seen:** report 295 (dr-man.co.il, Free EN), minor issues MI-013, MI-014, MI-015 at their third repeat (286, 289, 295), plus MI-018 … MI-021. The client view showed 78/100, while the HTML report, the database and the letters showed 81. «SEO & Visibility 100 — The site is visible to search and AI» sat next to «AI Visibility 57 CRITICAL» and next to a Google block where the site was in the top 10 for 0 of 3 searches. The tile «3/3 searches with a Google AI answer on top» read as «visible in AI 3 of 3». The only `<form>` on the homepage was the online dictionary of the Readabler accessibility widget, and the report counted it as a lead form («Lead path Operational», checklist: «form without email or phone»).
+
+**Cause:** (1) `CalcReport.tsx` took a plain average of the 4 funnel stages; the worker (`AuditCollector.java`) weighs 5 scales 27/22/22/18/11. (2) Both search scales used one text set (`areaImpact.visibility`), and the names did not say what they measure: the SEO scale is the Lighthouse SEO check, not rankings; the AI scale is readiness signals (llms.txt, robots rules, markup). (3) The AI tile counted searches that show an AI answer, not answers that cite the site. (4) The form filter only knew search boxes by `role=search` / `name=s|q|search`.
+
+**Fix:** `overallScoreFromPillars()` in `revenueLeak.ts` with the worker's weights. Scales renamed: «Technical SEO» / «Техническое SEO» / «SEO טכני» and «AI search readiness» / «Готовность к AI-поиску» / «מוכנות לחיפוש AI» — client view, HTML renderer, finding text in `ReportFindingsCatalog.java`, follow-up letters. Each scale has its own texts (`scaleImpact`). The AI tile is now «Google AI answers that list your site as a source» (`aiSourcesKnown` keeps the base when the tier hides the source list); without known sources — «searches where a Google AI answer pushes the links down». Stage texts «Trust» / «Forms» no longer claim a browser warning or a broken form. The «+N%» uplift is one figure on the whole page. «4/4 At risk» became «stages with drop-off». The client view no longer links to the technical Free report: at the end there are links to the Diagnostic and Pro order pages, and «Diagnostic» / «Pro» in the Google block are links too. The collector skips forms that look like search / dictionary / lookup (by id, class, name, placeholder, aria-label, action) and have no email, phone or message field.
+
+**Prevent:** one number has one formula: the client view takes scores from the same formula as the worker. A scale name says what is measured («technical», «readiness»), not «visibility», when live rankings are shown next to it. A counter tile shows how the site does, not how the search page looks.
+
+---
+
 ## PIT-205 — Audit missed a WhatsApp widget drawn by a script: «Instant contact channel: none»
 
 **Status:** Fixed 2026-12-16, live — PR #559 → `main` `5d4bf32`, VPS worker redeployed from an LF archive of `5d4bf32` (md5 66/66 = `main`). Local Free EN run of nautilusredsea.club (`mvn compile exec:java`, no e-mails): `messengerLinks` [] (widget not rendered yet), `messengerWidgets` ["WhatsApp (GetButton.io)"], instant channel true, WhatsApp in technologies; HTML — «Lead path» Operational, channels form / WhatsApp / Phone, «Instant channel: WhatsApp (GetButton.io)»; leads scale 80 → 90, overall 53 → 55.
@@ -3312,4 +3326,5 @@ The full Pro run (10 funnel URLs, 3 locales, PSI, Gemini) then completes locally
 - [ ] Public demos/samples: static data in code or `public/`, never a live CMS row (`?sample=1`, PIT-192)
 - [ ] Messenger links: `wa.link/`, `whatsapp://`, `whatsapp.com` count as WhatsApp in all collector snippets and `leadPathFromData`; `tel:` / `mailto:` are lead channels, not instant ones (PIT-200)
 - [ ] WhatsApp widgets drawn by a script (GetButton.io, Joinchat…) count as an instant channel: `findMessengerWidgets()` by config/markup, not only `<a href>` links (PIT-205)
+- [ ] Client view and audit report: the overall score uses the worker weights (`overallScoreFromPillars`); scale names say what they measure (Technical SEO, AI search readiness), counter tiles show how the site does (PIT-206)
 - [ ] Google Tag Manager in technologies only with a container id: `gtm.js`, `GTM-…` in HTML or a `GTM-` key in `window.google_tag_manager`; gtag.js alone is GA4 / Ads (PIT-204)

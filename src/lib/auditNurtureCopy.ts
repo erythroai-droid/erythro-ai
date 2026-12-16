@@ -360,9 +360,9 @@ const RU: Copy = {
   pillarName: {
     speed: 'скорость на телефоне',
     leads: 'путь к заявке',
-    seo: 'видимость в Google',
+    seo: 'техническое SEO',
     security: 'безопасность и доверие',
-    ai: 'видимость в AI-поиске',
+    ai: 'готовность к AI-поиску',
   },
   problem: {
     speed: (a, s) => {
@@ -396,9 +396,9 @@ const RU: Copy = {
     const names: Record<NurturePillar, string> = {
       speed: '',
       leads: 'путь к заявке',
-      seo: 'видимость в Google',
+      seo: 'техническое SEO',
       security: 'безопасность',
-      ai: 'видимость в AI-поиске',
+      ai: 'готовность к AI-поиску',
     }
     return `${names[key]} — ${score}/100`
   },
@@ -499,9 +499,9 @@ const EN: Copy = {
   pillarName: {
     speed: 'mobile speed',
     leads: 'the path to an inquiry',
-    seo: 'Google visibility',
+    seo: 'technical SEO',
     security: 'security and trust',
-    ai: 'AI search visibility',
+    ai: 'AI search readiness',
   },
   problem: {
     speed: (a, s) => {
@@ -535,9 +535,9 @@ const EN: Copy = {
     const names: Record<NurturePillar, string> = {
       speed: '',
       leads: 'path to an inquiry',
-      seo: 'Google visibility',
+      seo: 'technical SEO',
       security: 'security',
-      ai: 'AI search visibility',
+      ai: 'AI search readiness',
     }
     return `${names[key]} ${score}/100`
   },
@@ -642,9 +642,9 @@ const HE: Copy = {
   pillarName: {
     speed: 'מהירות במובייל',
     leads: 'הדרך לפנייה',
-    seo: 'נראות בגוגל',
+    seo: 'SEO טכני',
     security: 'אבטחה ואמון',
-    ai: 'נראות בחיפוש AI',
+    ai: 'מוכנות לחיפוש AI',
   },
   problem: {
     speed: (a, s) => {
@@ -676,9 +676,9 @@ const HE: Copy = {
     const names: Record<NurturePillar, string> = {
       speed: '',
       leads: 'הדרך לפנייה',
-      seo: 'נראות בגוגל',
+      seo: 'SEO טכני',
       security: 'אבטחה',
-      ai: 'נראות בחיפוש AI',
+      ai: 'מוכנות לחיפוש AI',
     }
     return `${names[key]} ${ltr(`${score}/100`)}`
   },
