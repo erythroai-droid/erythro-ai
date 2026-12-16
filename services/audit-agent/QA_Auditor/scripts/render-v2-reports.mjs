@@ -2328,7 +2328,10 @@ function leadPathFromData(auditData, tier) {
 
   const links = [...leads.flatMap((l) => l.messengerLinks || []), ...pages.flatMap((p) => p.messengerLinks || [])];
   // wa.link/… short links and whatsapp:// count as WhatsApp (craft-and-cast.com, report 286)
-  const whatsapp = links.some((h) => /wa\.me|wa\.link\/|whatsapp\.com|whatsapp:\/\//i.test(h));
+  // A WhatsApp widget drawn by a script counts before its wa.me link exists (GetButton.io, report 291)
+  const widgets = [...leads.flatMap((l) => l.messengerWidgets || []), ...pages.flatMap((p) => p.messengerWidgets || [])];
+  const whatsapp = links.some((h) => /wa\.me|wa\.link\/|whatsapp\.com|whatsapp:\/\//i.test(h))
+    || widgets.some((w) => /whatsapp/i.test(w));
   const telegram = links.some((h) => /t\.me\/|tg:\/\//i.test(h));
   const otherMessenger = links.some((h) => /viber:|m\.me\//i.test(h));
   const chat = leads.some((l) => l.hasChatWidget) || pages.some((p) => p.hasChatWidget);
