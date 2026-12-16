@@ -861,6 +861,7 @@ function renderTierCompare(lang, orderDiag, orderPro, here = 'free') {
         ['list', 'Проверок всего', 'по сайту, языкам и страницам воронки', '25', '184', '230', 'count'],
         ['spark', 'AI Visibility', 'как сайт видят ChatGPT, Perplexity, Claude и Gemini', '—', 'сводная оценка', '7 критериев, разбор по каждому', 'ai'],
         ['bot', 'Agent Readiness L1', 'llms.txt, MCP и markdown для AI-агентов', '—', '—', '5 проверок', 'ai'],
+        ['search', 'Видимость в Google', 'место сайта по запросам клиентов и AI-ответ Google', '3 запроса, сводка', '12 запросов, таблица', 'до 15 на каждый язык, источники AI-ответа, конкуренты', 'ai'],
         ['file', 'Страницы сайта', 'сколько URL проходит лаборатория', 'главная', 'до 5 URL воронки', 'до 10 URL воронки'],
         ['globe', 'Языки сайта', 'каждая языковая версия проверяется отдельно', '1', 'EN · RU · HE', 'EN · RU · HE'],
         ['clip', 'Чеклист', 'статус и рекомендация по каждой проверке', '5 базовых проверок', 'сводные карточки по статусам', 'полный, построчно — рекомендация в каждой строке'],
@@ -881,6 +882,7 @@ function renderTierCompare(lang, orderDiag, orderPro, here = 'free') {
         ['list', 'Checks in total', 'site-wide, per language and per funnel page', '25', '184', '230', 'count'],
         ['spark', 'AI Visibility', 'how ChatGPT, Perplexity, Claude and Gemini see the site', '—', 'summary score', '7 criteria, each broken down', 'ai'],
         ['bot', 'Agent Readiness L1', 'llms.txt, MCP and markdown for AI agents', '—', '—', '5 checks', 'ai'],
+        ['search', 'Google visibility', 'site position for customer searches and the Google AI answer', '3 searches, summary', '12 searches, table', 'up to 15 per language, AI answer sources, competitors', 'ai'],
         ['file', 'Site pages', 'how many URLs the lab walks through', 'homepage', 'up to 5 funnel URLs', 'up to 10 funnel URLs'],
         ['globe', 'Site languages', 'each language version is checked separately', '1', 'EN · RU · HE', 'EN · RU · HE'],
         ['clip', 'Checklist', 'status and recommendation for every check', '5 core checks', 'summary cards by status', 'full, row by row — a recommendation on every row'],
@@ -901,6 +903,7 @@ function renderTierCompare(lang, orderDiag, orderPro, here = 'free') {
         ['list', 'סה״כ בדיקות', 'לאתר כולו, לכל שפה ולכל עמוד משפך', '25', '184', '230', 'count'],
         ['spark', 'AI Visibility', 'איך ChatGPT, Perplexity, Claude ו-Gemini רואים את האתר', '—', 'ציון מסכם', '7 קריטריונים, פירוט לכל אחד', 'ai'],
         ['bot', 'Agent Readiness L1', 'llms.txt, MCP ו-markdown לסוכני AI', '—', '—', '5 בדיקות', 'ai'],
+        ['search', 'נראות בגוגל', 'מיקום האתר בחיפושים של לקוחות ותשובת ה-AI של גוגל', '3 חיפושים, סיכום', '12 חיפושים, טבלה', 'עד 15 לכל שפה, מקורות תשובת ה-AI, מתחרים', 'ai'],
         ['file', 'עמודי האתר', 'כמה כתובות המעבדה עוברת', 'עמוד הבית', 'עד 5 כתובות משפך', 'עד 10 כתובות משפך'],
         ['globe', 'שפות האתר', 'כל גרסת שפה נבדקת בנפרד', '1', 'EN · RU · HE', 'EN · RU · HE'],
         ['clip', 'רשימת בדיקות', 'סטטוס והמלצה לכל בדיקה', '5 בדיקות בסיס', 'כרטיסי סיכום לפי סטטוס', 'מלאה, שורה-שורה — המלצה בכל שורה'],
@@ -922,7 +925,8 @@ function renderTierCompare(lang, orderDiag, orderPro, here = 'free') {
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
     clip: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 13l2 2 4-4"/>',
     route: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',
-    code: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13 6l-2 12"/>'
+    code: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13 6l-2 12"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'
   };
   // first column: icon + title + one-line description; AI rows carry the "priority" tag
   const label = (ic, t, d, kind) => {
@@ -1074,6 +1078,193 @@ ${summaryHtml}
         <a href="#tiers" class="tier-btn-secondary">${btnText(TIER_COMPARE_LINK[lang] || TIER_COMPARE_LINK.ru, TIER_COMPARE_SHORT[lang] || TIER_COMPARE_SHORT.ru)}</a>
       </div>
     </div>
+  </section>`;
+}
+
+// --- Search visibility (SerpApi, search_visibility in audit_data.json). Not part of the score.
+// Free: summary + 1 AI Overview's sources, table locked. Diagnostic: table (position, AI yes/no,
+// top 3) + brand. Pro: per-language tables with AI sources, competitors, local pack, brand.
+const SV_COUNTRY = {
+  il: ['Израиль', 'Israel', 'ישראל'], us: ['США', 'US', 'ארה״ב'], gb: ['Великобритания', 'UK', 'בריטניה'],
+  ca: ['Канада', 'Canada', 'קנדה'], au: ['Австралия', 'Australia', 'אוסטרליה'], de: ['Германия', 'Germany', 'גרמניה'],
+  ua: ['Украина', 'Ukraine', 'אוקראינה'],
+};
+const SV_LANG_NAME = {
+  he: ['иврите', 'Hebrew', 'עברית'], en: ['английском', 'English', 'אנגלית'], ru: ['русском', 'Russian', 'רוסית'],
+  de: ['немецком', 'German', 'גרמנית'], uk: ['украинском', 'Ukrainian', 'אוקראינית'],
+};
+const SV_MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function svUsable(sv) {
+  if (!sv || sv.status !== 'OK' || !Array.isArray(sv.languages)) return false;
+  return sv.languages.some((l) => (l.queries || []).some((r) => !r.brand && !r.error));
+}
+
+function renderSearchVisibilitySection(lang, tier) {
+  const sv = data.search_visibility;
+  if (!svUsable(sv)) return '';
+  const li = lang === 'ru' ? 0 : lang === 'he' ? 2 : 1;
+  const T = (ru, en, he) => (lang === 'ru' ? ru : lang === 'he' ? he : en);
+  const q = (t) => (lang === 'he' ? `״<bdi>${esc(t)}</bdi>״` : lang === 'ru' ? `«<bdi>${esc(t)}</bdi>»` : `“<bdi>${esc(t)}</bdi>”`);
+  const dom = (d) => `<span dir="ltr">${esc(d)}</span>`;
+  const domList = (list) => (list.length ? `<span dir="ltr">${list.map(esc).join(', ')}</span>` : '');
+
+  const m = sv.market || {};
+  const country = (SV_COUNTRY[m.country] || [m.location, m.location, m.location])[li] || m.location || '';
+  const [y, mo, d] = String(sv.checked_date || '').split('-');
+  const date = y ? (lang === 'en' ? `${Number(d)} ${SV_MONTHS_EN[Number(mo) - 1]} ${y}` : `${d}.${mo}.${y}`) : '';
+  const where = T(`Google · ${country}`, `Google ${country}`, `Google ${country}`);
+
+  const langs = sv.languages.filter((l) => (l.queries || []).some((r) => !r.error));
+  const allRows = langs.flatMap((l) => l.queries.map((r) => ({ ...r, lang: l.lang })));
+  const rows = allRows.filter((r) => !r.brand && !r.error);
+  const brandRow = allRows.find((r) => r.brand && !r.error);
+  const depth = Math.max(...rows.map((r) => r.depth_checked || 10));
+  const inTop = rows.filter((r) => r.position && r.position <= depth).length;
+  const withAi = rows.filter((r) => r.ai_overview?.present);
+  const aiListed = withAi.filter((r) => (r.ai_overview.references || []).length);
+  const aiCites = withAi.filter((r) => r.ai_overview.cites_site).length;
+  const n = rows.length;
+
+  const title = T('Видимость в Google по запросам клиентов', 'Google visibility for customer searches', 'נראות בגוגל בחיפושים של לקוחות');
+  const sub = T(
+    'Типовые запросы, которыми клиенты ищут такие услуги, и где по ним стоит сайт в живой выдаче Google и в AI-ответе Google над ней.',
+    'Typical searches customers use to find services like these, and where the site stands for them in live Google results and in the Google AI answer above them.',
+    'חיפושים טיפוסיים שבהם לקוחות מחפשים שירותים כאלה, ואיפה האתר עומד בהם בתוצאות החיות של גוגל ובתשובת ה-AI של גוגל שמעליהן.',
+  );
+
+  // stat tiles
+  const tile = (num, label) => `<div class="sv-stat"><b>${num}</b><span>${label}</span></div>`;
+  const tiles = [
+    tile(`${inTop}<small>/${n}</small>`, T(`запросов, где сайт в топ-${depth} Google`, `searches with the site in Google's top ${depth}`, `חיפושים שבהם האתר בטופ ${depth} של גוגל`)),
+    tile(`${withAi.length}<small>/${n}</small>`, T('запросов с AI-ответом Google над выдачей', 'searches with a Google AI answer on top', 'חיפושים עם תשובת AI של גוגל מעל התוצאות')),
+  ];
+  if (tier === 'pro' && aiListed.length) {
+    tiles.push(tile(`${aiCites}<small>/${aiListed.length}</small>`, T('AI-ответов, где источник — ваш сайт', 'AI answers that cite your site', 'תשובות AI שמצטטות את האתר שלכם')));
+  }
+
+  // findings in plain words
+  const points = [];
+  points.push(inTop === 0
+    ? T(`Ни по одному из ${n} запросов сайта нет в первой ${depth === 10 ? 'десятке' : 'двадцатке'} Google.`, `The site is not in Google's top ${depth} for any of the ${n} searches.`, `האתר לא נמצא בטופ ${depth} של גוגל באף אחד מ-${n} החיפושים.`)
+    : T(`Сайт в топ-${depth} Google по ${inTop} из ${n} запросов.`, `The site is in Google's top ${depth} for ${inTop} of ${n} searches.`, `האתר בטופ ${depth} של גוגל ב-${inTop} מתוך ${n} חיפושים.`));
+  if (withAi.length) {
+    points.push(T(`Над выдачей AI-ответ Google в ${withAi.length} из ${n} запросов — его клиент читает раньше ссылок.`, `A Google AI answer sits above the results in ${withAi.length} of ${n} searches — customers read it before any link.`, `תשובת AI של גוגל מופיעה מעל התוצאות ב-${withAi.length} מתוך ${n} חיפושים — הלקוח קורא אותה לפני כל קישור.`));
+  }
+  if (tier === 'free' && aiListed.length) {
+    const r = aiListed[0];
+    const refs = r.ai_overview.references.filter((h) => h).slice(0, 4);
+    points.push(r.ai_overview.cites_site
+      ? T(`По запросу ${q(r.query)} AI-ответ ссылается на ваш сайт.`, `For ${q(r.query)} the AI answer cites your site.`, `בחיפוש ${q(r.query)} תשובת ה-AI מצטטת את האתר שלכם.`)
+      : T(`По запросу ${q(r.query)} AI-ответ ссылается на ${domList(refs)} — вашего сайта среди источников нет.`, `For ${q(r.query)} the AI answer cites ${domList(refs)} — your site is not among the sources.`, `בחיפוש ${q(r.query)} תשובת ה-AI מצטטת את ${domList(refs)} — האתר שלכם לא בין המקורות.`));
+  }
+  if (tier !== 'free' && brandRow && sv.brand) {
+    points.push(brandRow.position
+      ? T(`По названию ${q(sv.brand)} сайт на ${brandRow.position}-м месте.`, `Searching the name ${q(sv.brand)} puts the site at #${brandRow.position}.`, `בחיפוש השם ${q(sv.brand)} האתר במקום ${brandRow.position}.`)
+      : T(`По названию ${q(sv.brand)} сайта нет в топ-${brandRow.depth_checked || depth}.`, `Searching the name ${q(sv.brand)} does not bring the site into the top ${brandRow.depth_checked || depth}.`, `בחיפוש השם ${q(sv.brand)} האתר לא בטופ ${brandRow.depth_checked || depth}.`));
+    if (brandRow.position && inTop === 0) {
+      points.push(T('Итог: сайт находят только те, кто уже знает название.', 'Bottom line: only people who already know the name find the site.', 'בשורה התחתונה: את האתר מוצאים רק מי שכבר מכירים את השם.'));
+    }
+  }
+  if (tier === 'pro') {
+    const local = rows.filter((r) => r.local_pack?.present);
+    if (local.length) {
+      const inLocal = local.filter((r) => r.local_pack.site_in).length;
+      points.push(T(`Блок с картой Google — в ${local.length} из ${n} запросов; сайт в нём — в ${inLocal}.`, `The Google map block shows for ${local.length} of ${n} searches; the site is in it for ${inLocal}.`, `בלוק המפה של גוגל מופיע ב-${local.length} מתוך ${n} חיפושים; האתר מופיע בו ב-${inLocal}.`));
+    }
+  }
+  const pointsHtml = `<ul class="sv-points">${points.map((p) => `<li>${p}</li>`).join('')}</ul>`;
+
+  // table (Diagnostic, Pro)
+  const st = (cls, txt) => `<span class="st ${cls}">${txt}</span>`;
+  const posCell = (r) => (r.position
+    ? st(r.position <= 10 ? 'g' : 'w', `#${r.position}`)
+    : st('w', T(`нет в топ-${r.depth_checked || depth}`, `not in top ${r.depth_checked || depth}`, `לא בטופ ${r.depth_checked || depth}`)));
+  const aiCell = (r) => {
+    const a = r.ai_overview || {};
+    if (!a.present) return `<span class="sv-dim">${T('нет', 'no', 'אין')}</span>`;
+    if (tier !== 'pro') return T('есть', 'yes', 'יש');
+    const refs = (a.references || []).slice(0, 3);
+    if (a.cites_site) return st('g', T('цитирует вас', 'cites you', 'מצטט אתכם'));
+    // sources unknown (Google gave none or the fetch failed): do not claim the site is missing
+    if (!refs.length) return T('есть', 'yes', 'יש');
+    return `${T('есть, без вас', 'yes, not you', 'יש, בלעדיכם')}<span class="sv-src">${domList(refs)}</span>`;
+  };
+  const colQ = T('Запрос', 'Search', 'חיפוש');
+  const colPos = T('Место сайта', 'Site position', 'מיקום האתר');
+  const colAi = T('AI-ответ Google', 'Google AI answer', 'תשובת AI של גוגל');
+  const colTop = T('Топ-3 вместо вас', 'Top 3 instead of you', '3 הראשונים במקומכם');
+  const table = (list) => `<div class="table-scroll"><table class="sv-table">
+        <thead><tr><th>${colQ}</th><th>${colPos}</th><th>${colAi}</th><th>${colTop}</th></tr></thead>
+        <tbody>
+${list.map((r) => `          <tr><td dir="auto">${esc(r.query)}</td><td data-label="${colPos}"><div class="sv-v">${posCell(r)}</div></td><td data-label="${colAi}"><div class="sv-v">${aiCell(r)}</div></td><td class="sv-top" data-label="${colTop}"><div class="sv-v">${domList((r.top3 || []).slice(0, 3))}</div></td></tr>`).join('\n')}
+        </tbody>
+      </table></div>`;
+
+  let body = '';
+  if (tier === 'free') {
+    body = `<div class="sv-checked"><span>${T('Проверили:', 'Searches checked:', 'בדקנו:')}</span>${rows.map((r) => `<span class="sv-chip" dir="auto">${esc(r.query)}</span>`).join('')}</div>`;
+  } else {
+    const groups = tier === 'pro' ? langs : langs.slice(0, 1);
+    body = groups.map((l) => {
+      const list = rows.filter((r) => r.lang === l.lang);
+      if (!list.length) return '';
+      const head = tier === 'pro' && groups.length > 1
+        ? `<h3 class="sv-lang">${T(`Запросы на ${(SV_LANG_NAME[l.lang] || [l.lang])[0]}`, `Searches in ${(SV_LANG_NAME[l.lang] || [, l.lang])[1]}`, `חיפושים ב${(SV_LANG_NAME[l.lang] || [, , l.lang])[2]}`)}</h3>`
+        : '';
+      return head + table(list);
+    }).join('\n');
+    if (tier === 'pro') {
+      const comp = (sv.summary?.competitors || []).slice(0, 8);
+      if (comp.length) {
+        body += `<h3 class="sv-lang">${T('Кто чаще всего стоит вместо вас', 'Who most often ranks instead of you', 'מי מופיע הכי הרבה במקומכם')}</h3>
+      <div class="sv-chips">${comp.map((c) => `<span class="sv-chip"><span dir="ltr">${esc(c.domain)}</span> · ${c.count}</span>`).join('')}</div>`;
+      }
+    }
+  }
+
+  // what the next tier adds
+  let lock = '';
+  if (tier !== 'pro') {
+    const lockTitle = tier === 'free'
+      ? T('Таблица по запросам — в Diagnostic и Pro', 'The per-search table is in Diagnostic and Pro', 'טבלה לפי חיפושים — ב-Diagnostic וב-Pro')
+      : T('Кого цитирует AI-ответ и кто стоит вместо вас — в Pro', 'Who the AI answer cites and who ranks instead of you — in Pro', 'את מי תשובת ה-AI מצטטת ומי מופיע במקומכם — ב-Pro');
+    const lockText = tier === 'free'
+      ? T('Diagnostic: 12 запросов, место сайта в топ-20, AI-ответ и топ-3 по каждому, проверка по названию. Pro: до 15 запросов на каждом языке сайта, источники AI-ответа, частые конкуренты и блок с картой.',
+        'Diagnostic: 12 searches, the site\'s position in the top 20, the AI answer and top 3 for each, a search by name. Pro: up to 15 searches per site language, AI answer sources, frequent competitors and the map block.',
+        'Diagnostic: ‏12 חיפושים, מיקום האתר בטופ 20, תשובת ה-AI ו-3 הראשונים בכל אחד, חיפוש לפי שם. Pro: עד 15 חיפושים בכל שפת אתר, מקורות תשובת ה-AI, מתחרים חוזרים ובלוק המפה.')
+      : T('Источники AI-ответа Google по каждому запросу, сайты, которые чаще всего стоят вместо вас, блок с картой и проверка на каждом языке сайта — до 15 запросов на язык.',
+        'The sources of the Google AI answer for every search, the sites that most often rank instead of you, the map block and a check in every site language — up to 15 searches per language.',
+        'מקורות תשובת ה-AI של גוגל בכל חיפוש, האתרים שהכי הרבה מופיעים במקומכם, בלוק המפה ובדיקה בכל שפת אתר — עד 15 חיפושים לשפה.');
+    lock = `
+    <div class="tier-lock-card">
+      <div class="lock-header">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        <span>${esc(lockTitle)}</span>
+      </div>
+      <p>${esc(lockText)}</p>
+      <div class="lock-actions">
+        <a href="#tiers" class="tier-btn-secondary">${btnText(TIER_COMPARE_LINK[lang] || TIER_COMPARE_LINK.ru, TIER_COMPARE_SHORT[lang] || TIER_COMPARE_SHORT.ru)}</a>
+      </div>
+    </div>`;
+  }
+
+  const note = T(
+    `Как проверяли: живая выдача ${m.google_domain || 'Google'} без входа в аккаунт, ${date}. Выдача зависит от места и истории поиска и меняется — это срез на день проверки. В общий балл блок не входит.`,
+    `How we checked: live ${m.google_domain || 'Google'} results without signing in, ${date}. Results depend on location and search history and change over time — this is a snapshot of that day. This block is not part of the overall score.`,
+    `איך בדקנו: תוצאות חיות של ${m.google_domain || 'Google'} בלי להתחבר לחשבון, ${date}. התוצאות תלויות במיקום ובהיסטוריית החיפוש ומשתנות — זו תמונת מצב של יום הבדיקה. הבלוק לא נכלל בציון הכולל.`,
+  );
+
+  return `  <section class="card card-search-vis" id="search-visibility">
+    <div class="row">
+      <h2>${esc(title)}</h2>
+      <span class="badge">${esc(where)}${date ? ` · ${esc(date)}` : ''}</span>
+    </div>
+    <p class="sv-sub">${esc(sub)}</p>
+    <div class="sv-stats">${tiles.join('')}</div>
+    ${pointsHtml}
+    ${body}${lock}
+    <p class="sv-note">${esc(note)}</p>
   </section>`;
 }
 
@@ -2252,6 +2443,56 @@ body[dir="rtl"] .logo {
 .cta-text-link:hover {
   color: #c2410c !important;
 }
+/* Search visibility (SerpApi) */
+.card-search-vis .sv-sub { color: var(--mute); margin: 8px 0 0; font-size: 15px; line-height: 1.5; max-width: 760px; }
+.sv-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 20px; }
+.sv-stat { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fff; }
+.sv-stat b { display: block; font-size: 30px; font-weight: 500; line-height: 1.2; color: var(--ink); }
+.sv-stat b small { font-size: 16px; font-weight: 400; color: var(--mute); }
+.sv-stat span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--mute); }
+.sv-points { margin: 20px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5; }
+.sv-points li { position: relative; padding-inline-start: 18px; }
+.sv-points li::before { content: ""; position: absolute; inset-inline-start: 0; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--mute); }
+.sv-checked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; font-size: 14px; line-height: 1.5; color: var(--mute); }
+.sv-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sv-chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 13px; line-height: 1.5; background: var(--soft); color: var(--ink); }
+.card-search-vis .sv-lang { margin: 28px 0 0; font-size: 18px; font-weight: 500; line-height: 1.5; }
+.card-search-vis .sv-lang::before { content: ""; display: inline-block; width: 1px; height: 1em; background: var(--ink); margin-inline-end: 10px; vertical-align: -2px; }
+.card-search-vis .sv-table td { font-size: 14px; line-height: 1.5; vertical-align: top; }
+.card-search-vis .sv-table td:first-child { font-family: inherit; text-transform: none; letter-spacing: 0; font-size: 15px; }
+.card-search-vis .sv-table th:first-child, .card-search-vis .sv-table td:first-child { min-width: 200px; }
+.card-search-vis .sv-table th:last-child, .card-search-vis .sv-table td.sv-top { min-width: 170px; }
+.card-search-vis .sv-table td.sv-top { text-align: start; font-size: 13px; color: var(--mute); }
+.card-search-vis .sv-table .st { min-width: 0; white-space: nowrap; }
+.sv-src { display: block; margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--mute); }
+.sv-dim { color: var(--mute); }
+.card-search-vis .sv-note { margin: 18px 0 0; font-size: 13px; line-height: 1.5; color: var(--mute); }
+.card-search-vis .tier-lock-card { margin-top: 20px !important; }
+@media print {
+  /* A4 is narrower than the screen table: fixed columns, wrapping instead of a scroll that clips */
+  .card-search-vis .table-scroll { overflow: visible !important; }
+  .card-search-vis .sv-table { table-layout: fixed; width: 100%; }
+  .card-search-vis .sv-table th, .card-search-vis .sv-table td { min-width: 0 !important; padding: 10px 6px; overflow-wrap: anywhere; }
+  .card-search-vis .sv-table th:nth-child(1) { width: 30%; }
+  .card-search-vis .sv-table th:nth-child(2) { width: 18%; }
+  .card-search-vis .sv-table th:nth-child(3) { width: 27%; }
+  .card-search-vis .sv-table th:nth-child(4) { width: 25%; }
+  .card-search-vis .sv-table .st { white-space: normal; }
+  .card-search-vis .sv-table tr { break-inside: avoid; }
+  .sv-stat, .sv-points li, .card-search-vis .tier-lock-card { break-inside: avoid; }
+}
+@media (max-width: 640px) {
+  .sv-stats { grid-template-columns: 1fr; }
+  /* phone: every search becomes a small card, the column name goes before each value */
+  .card-search-vis .sv-table, .card-search-vis .sv-table tbody, .card-search-vis .sv-table tr, .card-search-vis .sv-table td { display: block; width: 100%; min-width: 0 !important; }
+  .card-search-vis .sv-table thead { display: none; }
+  .card-search-vis .sv-table tr { border-bottom: 1px solid var(--line); padding: 14px 0; }
+  .card-search-vis .sv-table td { border: 0; padding: 4px 0; text-align: start; }
+  .card-search-vis .sv-table td:first-child { font-weight: 500; padding-bottom: 8px; }
+  .card-search-vis .sv-table td[data-label] { display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: start; }
+  .card-search-vis .sv-table td[data-label]::before { content: attr(data-label); font-size: 12px; line-height: 1.5; color: var(--mute); }
+  .card-search-vis .sv-table td .sv-v { min-width: 0; text-align: start; }
+}
 `;
 
 const BRAND_LOGO_SVG = `<a class="logo" href="https://erythro.ai" aria-label="Erythro.ai" dir="ltr">
@@ -3324,6 +3565,16 @@ ${cards}
     if (speedEndIdx !== -1) {
       const insPos = speedEndIdx + '</table>\n    </div>\n  </section>'.length;
       s = s.slice(0, insPos) + '\n\n' + aiSectionHtml.trim() + s.slice(insPos);
+    }
+  }
+
+  // --- Search visibility: right after the AI Visibility card; omitted when the worker has no data
+  const svHtml = renderSearchVisibilitySection(lang, tier);
+  if (svHtml && !s.includes('id="search-visibility"')) {
+    const aiStart = s.indexOf('<section class="card card-ai-visibility"');
+    if (aiStart !== -1) {
+      const aiEnd = s.indexOf('</section>', aiStart) + 10;
+      s = s.slice(0, aiEnd) + '\n\n' + svHtml.trim() + s.slice(aiEnd);
     }
   }
 
