@@ -30,6 +30,8 @@ import {
 } from '@/lib/revenueLeak'
 import { stageIssueText } from '@/lib/calcStageIssues'
 import { hasPagespeedData, type PagespeedSnapshot } from '@/lib/pagespeedSnapshot'
+import type { SearchVisibilitySnapshot } from '@/lib/searchVisibilitySnapshot'
+import { SearchVisibilityCard } from '@/components/audit/SearchVisibilityCard'
 
 /**
  * Calculator LP, design 2: every block follows the audit report template (light theme):
@@ -2100,6 +2102,7 @@ export function CalcResult({
   websiteUrl,
   pillars,
   pagespeed,
+  searchVisibility,
   revenue,
   clients,
   approximate,
@@ -2112,6 +2115,7 @@ export function CalcResult({
   websiteUrl?: string
   pillars: AuditPillars
   pagespeed?: PagespeedSnapshot | null
+  searchVisibility?: SearchVisibilitySnapshot | null
   revenue: number | null
   clients: number | null
   approximate: boolean
@@ -2427,6 +2431,7 @@ export function CalcResult({
                 locale={locale}
                 scales={diagnosticScales}
                 pagespeed={pagespeed ?? null}
+                searchVisibility={searchVisibility ?? null}
                 domain={domain}
                 overall={overall}
                 approximate={approximate}
@@ -2655,6 +2660,7 @@ function TechReport({
   locale,
   scales,
   pagespeed,
+  searchVisibility,
   domain,
   overall,
   approximate,
@@ -2663,6 +2669,7 @@ function TechReport({
   locale: string
   scales: readonly TechScale[]
   pagespeed: PagespeedSnapshot | null
+  searchVisibility: SearchVisibilitySnapshot | null
   domain: string
   overall: number
   approximate: boolean
@@ -2734,6 +2741,8 @@ function TechReport({
       </section>
 
       {showCwv && pagespeed ? <CwvTable locale={locale} pagespeed={pagespeed} /> : null}
+
+      {searchVisibility ? <SearchVisibilityCard locale={locale} sv={searchVisibility} /> : null}
 
       {/* Checklist: filter pills and expandable rows (report "full checklist") */}
       <section className={`${REPORT_CARD} flex flex-col gap-5`}>

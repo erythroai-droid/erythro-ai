@@ -1,6 +1,7 @@
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
 import type { AuditPillars } from '@/lib/revenueLeak'
 import type { PagespeedSnapshot } from '@/lib/pagespeedSnapshot'
+import type { SearchVisibilitySnapshot } from '@/lib/searchVisibilitySnapshot'
 
 export type AuditReportStatus = 'new' | 'in_progress' | 'report_sent' | 'failed'
 
@@ -14,6 +15,8 @@ export type AuditReportPublicPayload = {
   pillars: AuditPillars | null
   /** Lighthouse mobile+desktop snapshot; null for audits before the worker stored pagespeed. */
   pagespeed: PagespeedSnapshot | null
+  /** Google search visibility, trimmed to what the audit tier shows; null/absent for audits before it existed. */
+  searchVisibility?: SearchVisibilitySnapshot | null
   reportUrl: string | null
   /** @deprecated Report opens as full page via readyHtmlUrl; kept null for older clients */
   htmlPreview: string | null
