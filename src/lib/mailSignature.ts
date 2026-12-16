@@ -8,7 +8,8 @@
  *   erythro.ai · WhatsApp +972 50-530-8305
  *   LinkedIn · Facebook · Instagram · YouTube
  *
- * Pure module (no DB / SMTP).
+ * Pure module (no DB / SMTP). The report email («письмо №0») sends the worker:
+ * its copy is `services/audit-agent/src/mailSignature.js` — change both files together.
  */
 
 export type MailSignatureLocale = 'en' | 'ru' | 'he'

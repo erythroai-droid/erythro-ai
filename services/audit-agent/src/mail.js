@@ -3,6 +3,7 @@
  */
 
 import nodemailer from 'nodemailer'
+import { mailSignatureHtml, mailSignatureText } from './mailSignature.js'
 import { buildAuditPdfFilename, formatAuditOrderId } from './pdfFilename.js'
 
 const MAILBOX = 'order@erythro.ai'
@@ -36,7 +37,6 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
         orderIdLabel: 'ID заказа',
         support:
           'Если ссылка не открывается или возникла ошибка — напишите в поддержку и укажите этот ID заказа.',
-        footer: 'Erythro.ai',
       }
     }
     if (locale === 'he') {
@@ -46,7 +46,6 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
         body: 'בדקנו את האתר שלכם: מהירות, טופסי פנייה, נראות בגוגל ובחיפוש AI ואמון. התוצאות ותוכנית התיקונים:',
         orderIdLabel: 'מספר הזמנה',
         support: 'אם משהו לא עובד — פנו לתמיכה וציינו את מספר ההזמנה.',
-        footer: 'Erythro.ai',
       }
     }
     return {
@@ -55,7 +54,6 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
       body: 'We checked your website: speed, inquiry forms, visibility in Google and AI search, and trust. Your results and fix plan:',
       orderIdLabel: 'Order ID',
       support: 'If the link fails or something goes wrong, contact support and quote this Order ID.',
-      footer: 'Erythro.ai',
     }
   }
   if (leakCalc) {
@@ -67,7 +65,6 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
         orderIdLabel: 'ID заказа',
         support:
           'Если ссылка не открывается или возникла ошибка — напишите в поддержку и укажите этот ID заказа.',
-        footer: 'Erythro.ai',
       }
     }
     if (locale === 'he') {
@@ -77,7 +74,6 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
         body: 'תוצאות מחשבון הדליפות לאתר שלכם מוכנות. לפתיחת מסך החישוב:',
         orderIdLabel: 'מספר הזמנה',
         support: 'אם משהו לא עובד — פנו לתמיכה וציינו את מספר ההזמנה.',
-        footer: 'Erythro.ai',
       }
     }
     return {
@@ -86,7 +82,6 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
       body: 'Your revenue-leak calculator results are ready. Open the results step here:',
       orderIdLabel: 'Order ID',
       support: 'If the link fails or something goes wrong, contact support and quote this Order ID.',
-      footer: 'Erythro.ai',
     }
   }
   if (locale === 'ru') {
@@ -99,7 +94,6 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
       orderIdLabel: 'ID заказа',
       support:
         'Если ссылка не открывается или возникла ошибка — напишите в поддержку и укажите этот ID заказа.',
-      footer: 'Erythro.ai',
     }
   }
   if (locale === 'he') {
@@ -111,7 +105,6 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
         : 'הדוח עבור האתר שלך מוכן. ניתן לפתוח בקישור:',
       orderIdLabel: 'מספר הזמנה',
       support: 'אם משהו לא עובד — פנו לתמיכה וציינו את מספר ההזמנה.',
-      footer: 'Erythro.ai',
     }
   }
   return {
@@ -122,7 +115,6 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
       : 'Your website audit report is ready. Open it here:',
     orderIdLabel: 'Order ID',
     support: 'If the link fails or something goes wrong, contact support and quote this Order ID.',
-    footer: 'Erythro.ai',
   }
 }
 
@@ -262,7 +254,7 @@ export async function sendClientAuditEmail(input) {
     copy.support,
     SUPPORT_EMAIL,
     '',
-    copy.footer,
+    mailSignatureText(locale),
   ].join('\n')
 
   const isRtl = locale === 'he'
@@ -280,7 +272,7 @@ export async function sendClientAuditEmail(input) {
         <p style="margin:0 0 12px;text-align:${align};direction:${dir};">${escapeHtml(copy.body)}</p>
         <p style="margin:0 0 12px;text-align:${align};"><a dir="ltr" style="direction:ltr;unicode-bidi:isolate;word-break:break-all;" href="${escapeHtml(pageUrl)}">${escapeHtml(pageUrl)}</a></p>
         <p style="margin:0 0 12px;text-align:${align};direction:${dir};">${escapeHtml(copy.support)}<br/><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>
-        <p style="margin:0;text-align:${align};direction:${dir};color:#666666;">${escapeHtml(copy.footer)}</p>
+        ${mailSignatureHtml(locale)}
       </td>
     </tr>
   </table>

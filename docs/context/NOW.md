@@ -1,5 +1,11 @@
 # Latest changes
 
+## Подпись в письме с отчётом (письмо №0) (2026-12-16, ветка `fix/report-mail-signature`, worktree `C:/dev/erythro-ai-report-sig`, коммит и push сделаны)
+- **Просьба пользователя:** в письме 0 (отчёт от order@, шлёт воркер) не было новой подписи.
+- **Сделано:** `services/audit-agent/src/mailSignature.js` — копия `src/lib/mailSignature.ts` (воркер — отдельный пакет на VPS, код сайта импортировать не может; в обоих файлах пометка «менять вместе»). `mail.js` — подпись вместо нижней строки «Erythro.ai» в HTML и тексте всех вариантов письма 0 (отчёт, лендинг `ai-audit-*`, калькулятор, «сайт закрыт», «ждёт доступа»); поле `footer` убрано. WhatsApp — прямая `wa.me`. Копия на erythro.ai@gmail.com берёт тот же HTML.
+- **Проверено:** `sendClientAuditEmail` с подменённым SMTP-транспортом (ничего не отправлено): HTML RU / HE (`ai-audit-*`), EN (отчёт), EN «сайт закрыт» во встроенном браузере, текст RU. Тестов на `mail.js` нет; tsc / тесты не запускались.
+- **Дальше:** GitHub PR (создаёт пользователь) → merge → **VPS worker redeploy** (не Vercel) из LF `git archive` и сверка md5 `src/` в контейнере с `main`.
+
 ## Та же подпись в письмах team@ (Pro и предложение разработки) (2026-12-16, ветка `fix/pro-offer-signature`, worktree `C:/dev/erythro-ai-pro-sig`, коммит и push сделаны)
 - **Просьба пользователя:** такая же подпись, как в серии после Free-аудита, — в письме с предложением Pro.
 - **Сделано:** подпись вынесена в `src/lib/mailSignature.ts` (имя, «Erythro.ai — Эйлат», направления, erythro.ai · WhatsApp, LinkedIn / Facebook / Instagram / YouTube; HTML с линией сверху, текст с «————»). `auditNurtureCopy.ts` берёт её оттуда (WhatsApp — по-прежнему отслеживаемая `links.wa`). `auditProOffer.ts` — подпись в общем бланке `shellHtml` и в текстовой версии всех четырёх писем team@ (Pro, напоминание за 24 ч, предложение разработки после Free +72 ч, `paid_dev`), WhatsApp — прямая `wa.me/972505308305`. Строка «Erythro.ai — hi-load веб, AI и автоматизация.» (`close`) убрана: её заменила подпись. Правило «в письме Pro нет WhatsApp» (тест с 2026-10, бланк) отменено по просьбе пользователя — `tests/int/auditProOffer.int.spec.ts` проверяет подпись.
