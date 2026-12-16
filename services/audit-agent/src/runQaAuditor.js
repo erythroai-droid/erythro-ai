@@ -102,6 +102,43 @@ export function pickPagespeed(raw) {
   return { mobile: mobile || null, desktop: desktop || null }
 }
 
+/**
+ * Compact search visibility block for the submission (admin, letters later):
+ * status, quota, summary and per-query rows without raw SERP data.
+ */
+export function pickSearchVisibility(sv) {
+  if (!sv || typeof sv !== 'object') return undefined
+  const rows = []
+  for (const lang of Array.isArray(sv.languages) ? sv.languages : []) {
+    for (const r of Array.isArray(lang.queries) ? lang.queries : []) {
+      if (!r || r.error) continue
+      rows.push({
+        query: r.query,
+        lang: r.lang,
+        brand: Boolean(r.brand),
+        position: r.position ?? null,
+        depthChecked: r.depth_checked,
+        aiOverview: Boolean(r.ai_overview?.present),
+        aiCitesSite: Boolean(r.ai_overview?.cites_site),
+        aiReferences: (r.ai_overview?.references || []).slice(0, 5),
+        top3: r.top3 || [],
+      })
+    }
+  }
+  return {
+    status: sv.status,
+    reason: sv.reason ?? null,
+    tier: sv.tier,
+    checkedDate: sv.checked_date ?? null,
+    market: sv.market ?? null,
+    brand: sv.brand ?? null,
+    summary: sv.summary ?? null,
+    usage: sv.usage ?? null,
+    quota: sv.quota ?? null,
+    queries: rows,
+  }
+}
+
 /** Paid commercial packs email a PDF; Free is HTML-only. */
 export function planAttachesPdf(planSlug) {
   const { tier } = planToTier(planSlug)
@@ -177,6 +214,8 @@ export async function runQaAuditor(input) {
       // Lighthouse mobile+desktop for CWV table / why-copy on the leak LP
       pagespeed: pickPagespeed(raw),
       detectedTechnologies,
+      // Not in the scorecard; report rendering comes in stage 2 of the search visibility plan
+      searchVisibility: pickSearchVisibility(raw.search_visibility),
     }
   } catch (err) {
     console.warn('[qa-auditor] could not parse audit_data.json:', err?.message || err)
