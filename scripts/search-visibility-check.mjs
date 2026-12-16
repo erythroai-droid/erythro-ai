@@ -151,26 +151,73 @@ function isSite(link, site) {
 
 const stats = { apiCalls: 0, cacheHits: 0, costUsd: 0 }
 
+function cacheFileFor(keyObj) {
+  const cacheKey = createHash('sha1').update(JSON.stringify(keyObj)).digest('hex')
+  return path.join(CACHE_DIR, 'raw', `${cacheKey}.json`)
+}
+
+/** Fresh cached response for this request, or null. Makes no API call. */
+function readCached(keyObj, opts) {
+  const cacheFile = cacheFileFor(keyObj)
+  if (!opts.cache || !fs.existsSync(cacheFile)) return null
+  if (Date.now() - fs.statSync(cacheFile).mtimeMs >= CACHE_TTL_MS) return null
+  try {
+    return JSON.parse(fs.readFileSync(cacheFile, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+function writeCached(keyObj, data) {
+  const cacheFile = cacheFileFor(keyObj)
+  fs.mkdirSync(path.dirname(cacheFile), { recursive: true })
+  fs.writeFileSync(cacheFile, JSON.stringify(data))
+}
+
 /** Raw-response cache (7 days) keyed by the request without credentials. */
 async function cached(keyObj, opts, fetcher) {
-  const cacheKey = createHash('sha1').update(JSON.stringify(keyObj)).digest('hex')
-  const cacheFile = path.join(CACHE_DIR, 'raw', `${cacheKey}.json`)
-  if (opts.cache && fs.existsSync(cacheFile)) {
-    const age = Date.now() - fs.statSync(cacheFile).mtimeMs
-    if (age < CACHE_TTL_MS) {
-      stats.cacheHits++
-      return JSON.parse(fs.readFileSync(cacheFile, 'utf8'))
-    }
+  const hit = readCached(keyObj, opts)
+  if (hit) {
+    stats.cacheHits++
+    return hit
   }
   stats.apiCalls++
   const data = await fetcher()
-  fs.mkdirSync(path.dirname(cacheFile), { recursive: true })
-  fs.writeFileSync(cacheFile, JSON.stringify(data))
+  writeCached(keyObj, data)
   return data
 }
 
 async function serp(params, key, opts) {
   return cached(params, opts, () => serpFetch(params, key))
+}
+
+/**
+ * Full AI Overview behind a page_token. SerpApi's page_token lives under a minute, so a token
+ * from a cached search is useless ("token has expired"): with token = null, or when SerpApi
+ * reports it expired, the search is repeated with no_cache=true for a live token (+1 search).
+ */
+async function fetchAiOverview(base, token, key) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (!token) {
+      stats.apiCalls++
+      const fresh = await serpFetch({ ...base, no_cache: 'true' }, key)
+      writeCached(base, fresh)
+      token = fresh.ai_overview?.page_token
+      if (!token) return fresh.ai_overview || null
+    }
+    try {
+      stats.apiCalls++
+      const full = await serpFetch({ engine: 'google_ai_overview', page_token: token }, key)
+      return full.ai_overview || null
+    } catch (e) {
+      if (attempt === 0 && /token has expired/i.test(e.message)) {
+        token = null
+        continue
+      }
+      throw e
+    }
+  }
+  return null
 }
 
 async function serpFetch(params, key) {
@@ -351,6 +398,7 @@ async function checkQuery(query, { brand }, ctx) {
     error: null,
   }
   try {
+    const p1FromCache = Boolean(readCached(base, opts))
     const p1 = await serp(base, key, opts)
     const organic1 = p1.organic_results || []
     row.top10 = organic1.slice(0, 10).map((o) => hostOf(o.link)).filter(Boolean)
@@ -374,9 +422,23 @@ async function checkQuery(query, { brand }, ctx) {
     if (ai) {
       row.ai_overview.present = true
       if (!ai.text_blocks && !ai.references && ai.page_token && opts.aiFetch) {
-        const full = await serp({ engine: 'google_ai_overview', page_token: ai.page_token }, key, opts)
-        ai = full.ai_overview || ai
-        row.ai_overview.fetched = true
+        // The resolved AI Overview is cached by the search itself, not by the short-lived token
+        const aiKey = { ...base, _resolved: 'ai_overview' }
+        let full = readCached(aiKey, opts)
+        if (full) {
+          stats.cacheHits++
+        } else {
+          try {
+            full = await fetchAiOverview(base, p1FromCache ? null : ai.page_token, key)
+            if (full) writeCached(aiKey, full)
+          } catch (e) {
+            row.ai_overview.fetch_error = e.message
+          }
+        }
+        if (full) {
+          ai = full
+          row.ai_overview.fetched = true
+        }
       }
       row.ai_overview.references = refsDomains(ai)
       row.ai_overview.cites_site = row.ai_overview.references.some((d) => isSite(d, site))
@@ -513,7 +575,7 @@ async function main() {
     console.log(
       dfs
         ? `${list.length} запросов DataForSEO, depth ${opts.depth}, AI-ответ ${opts.aiFetch ? 'с подгрузкой (×2 цены)' : 'без подгрузки'}`
-        : `До ${list.length * (opts.depth >= 20 ? 2 : 1)} поисков + по одному на AI-ответ с page_token`,
+        : `До ${list.length * (opts.depth >= 20 ? 2 : 1)} поисков + по одному на AI-ответ с page_token (+1, если выдача из кэша)`,
     )
     return
   }
