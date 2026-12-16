@@ -110,6 +110,57 @@ public class AuditCollector {
         """;
 
     /**
+     * WhatsApp buttons drawn by a widget script. The wa.me link appears only once the widget has
+     * loaded (or on click), often after the audit reads the page, so a link scan misses it
+     * (GetButton.io on nautilusredsea.club, report 291). Found by the widget's config or markup.
+     * Returns up to 3 labels like "WhatsApp (GetButton.io)". Shared by the locale lead probe,
+     * the agent snapshot and the technology fingerprint.
+     */
+    private static final String MESSENGER_WIDGETS_JS = """
+            const findMessengerWidgets = () => {
+                const inlineJs = Array.from(document.querySelectorAll('script:not([src])'))
+                    .map(s => s.textContent || '').join('\\n').toLowerCase();
+                const srcJs = Array.from(document.querySelectorAll('script[src]'))
+                    .map(s => (s.getAttribute('src') || '').toLowerCase()).join(' ');
+                const q = (selector) => {
+                    try { return !!document.querySelector(selector); } catch (e) { return false; }
+                };
+                // Share buttons ("send this page via WhatsApp") are not a contact channel
+                const notShare = (selector) => {
+                    try {
+                        return Array.from(document.querySelectorAll(selector))
+                            .some(el => !el.closest('[class*="share" i], [id*="share" i]'));
+                    } catch (e) { return false; }
+                };
+                // GetButton.io / WhatsHelp config: whatsapp: "+972549705545"
+                const waConfig = /whatsapp["']?\\s*:\\s*["']\\+?[0-9][0-9\\s()-]{6,}/;
+                const rules = [
+                    ['GetButton.io', () => q('#getbutton-whatsapp')
+                        || ((srcJs + ' ' + inlineJs).includes('getbutton.io') || inlineJs.includes('whatshelp.io'))
+                            && waConfig.test(inlineJs)],
+                    ['Joinchat', () => q('.joinchat, #joinchat, [class*="joinchat__button"]')],
+                    ['Click to Chat', () => q('#ht-ctc-chat, .ht-ctc-chat, .ht_ctc_chat_style')],
+                    ['NinjaTeam WhatsApp', () => q('.wa__btn_popup, .wa__widget_container, .nta_wa_button, .nta-wa-gdpr')],
+                    ['Chaty', () => q('.chaty-channel-whatsapp, [id^="chaty"] [class*="whatsapp" i], .chaty-widget [class*="whatsapp" i]')],
+                    ['Elfsight', () => q('[class*="eapps-whatsapp" i]')],
+                ];
+                const found = [];
+                for (const [name, test] of rules) {
+                    try { if (test()) found.push('WhatsApp (' + name + ')'); } catch (e) { /* ignore rule errors */ }
+                }
+                // Unknown widget: a click handler or a floating button named after WhatsApp
+                if (found.length === 0 && (
+                    q('[onclick*="wa.me" i], [onclick*="api.whatsapp.com" i], [data-href*="wa.me" i], [data-url*="wa.me" i]')
+                    || notShare('[class*="whatsapp-button" i], [id*="whatsapp-button" i], [class*="whatsapp-widget" i], '
+                        + '[id*="whatsapp-widget" i], [class*="whatsapp-chat" i], [class*="floating-whatsapp" i], '
+                        + '[class*="whatsapp-float" i]'))) {
+                    found.push('WhatsApp (widget)');
+                }
+                return found.slice(0, 3);
+            };
+        """;
+
+    /**
      * Paid tiers: fills the homepage start form with the audited site's own origin and submits it once,
      * so the agent can look at the contact step behind it. Returns false when there is no start form.
      * Only the URL field is filled: no credentials, no account (the next page is only observed).
@@ -235,6 +286,7 @@ public class AuditCollector {
                 return !!marked && textFields <= 2;
             };
             /*IS_ENTRY_FORM*/
+            /*MESSENGER_WIDGETS*/
             const allForms = Array.from(document.querySelectorAll('form')).filter(f => !isSearchForm(f));
             const entryFormsCount = allForms.filter(isEntryForm).length;
             const forms = allForms.filter(f => !isEntryForm(f));
@@ -282,6 +334,8 @@ public class AuditCollector {
             const messengerLinks = allHrefs
                 .filter(href => href && messengerMarkers.some(marker => href.toLowerCase().includes(marker)))
                 .slice(0, 5);
+            // WhatsApp buttons drawn by a widget script, before its wa.me link exists (report 291)
+            const messengerWidgets = findMessengerWidgets();
             // Phone and e-mail links are lead channels too, though not instant messengers
             const hasPhoneLink = allHrefs.some(href => href.toLowerCase().startsWith('tel:'));
             const hasEmailLink = allHrefs.some(href => href.toLowerCase().startsWith('mailto:'));
@@ -365,9 +419,10 @@ public class AuditCollector {
                     hasChatWidget: hasChatWidget,
                     chatWidgetSignature: chatGlobalHit || chatSelectorHit,
                     messengerLinks: messengerLinks,
+                    messengerWidgets: messengerWidgets,
                     hasPhoneLink: hasPhoneLink,
                     hasEmailLink: hasEmailLink,
-                    hasInstantContactChannel: hasChatWidget || messengerLinks.length > 0
+                    hasInstantContactChannel: hasChatWidget || messengerLinks.length > 0 || messengerWidgets.length > 0
                 },
                 rtl_audit: {
                     htmlDir: htmlDir,
@@ -386,7 +441,7 @@ public class AuditCollector {
                 }
             };
         }
-        """.replace("/*IS_ENTRY_FORM*/", IS_ENTRY_FORM_JS);
+        """.replace("/*IS_ENTRY_FORM*/", IS_ENTRY_FORM_JS).replace("/*MESSENGER_WIDGETS*/", MESSENGER_WIDGETS_JS);
 
     // Bots that fetch pages for answers and AI search. Blocking them hides the site from ChatGPT
     // and Perplexity answers: that alone is a severe block.
@@ -498,6 +553,7 @@ public class AuditCollector {
             const allJs = (scriptsLow + ' ' + inlineLow);
             const cookies = document.cookie || '';
             const generator = (document.querySelector('meta[name="generator"]')?.getAttribute('content') || '').toLowerCase();
+            /*MESSENGER_WIDGETS*/
             const links = Array.from(document.querySelectorAll('a[href]'))
                 .map(a => a.getAttribute('href') || '').join(' ').toLowerCase();
             const stylesheets = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
@@ -618,7 +674,8 @@ public class AuditCollector {
                 ['Google reCAPTCHA', () => has('recaptcha') || win('grecaptcha')],
                 ['hCaptcha', () => has('hcaptcha') || win('hcaptcha')],
                 ['WhatsApp', () => links.includes('wa.me') || links.includes('wa.link/')
-                    || links.includes('whatsapp.com') || links.includes('whatsapp://')],
+                    || links.includes('whatsapp.com') || links.includes('whatsapp://')
+                    || findMessengerWidgets().length > 0],
                 ['Telegram', () => links.includes('t.me/') || links.includes('tg://')
                     || links.includes('telegram.me')],
                 ['Viber', () => links.includes('viber:') || links.includes('viber.com')],
@@ -654,7 +711,7 @@ public class AuditCollector {
                 ].filter(Boolean)
             };
         }
-        """;
+        """.replace("/*MESSENGER_WIDGETS*/", MESSENGER_WIDGETS_JS);
 
     /** Marks a button that most likely opens a modal contact form and returns its label. */
     private static final String CONTACT_TRIGGER_SCRIPT = """
@@ -747,6 +804,7 @@ public class AuditCollector {
             });
             const forms = formList.length;
             /*IS_ENTRY_FORM*/
+            /*MESSENGER_WIDGETS*/
             const entryFormsCount = formList.filter(isEntryForm).length;
             // A lead form takes a contact (email / phone / name / message) and is not a login form
             const leadForms = formList.filter(form => !isEntryForm(form) && !form.querySelector('input[type="password"]')
@@ -780,6 +838,8 @@ public class AuditCollector {
             const messengerLinks = allHrefs
                 .filter(href => href && messengerMarkers.some(marker => href.toLowerCase().includes(marker)))
                 .slice(0, 5);
+            // WhatsApp buttons drawn by a widget script, before its wa.me link exists (report 291)
+            const messengerWidgets = findMessengerWidgets();
             const hasPhoneLink = allHrefs.some(href => href.toLowerCase().startsWith('tel:'));
             const hasEmailLink = allHrefs.some(href => href.toLowerCase().startsWith('mailto:'));
             const soft404 = /404|not found|page not found|הדף לא נמצא|страница не найдена/i.test(title + ' ' + text.slice(0, 800));
@@ -795,16 +855,17 @@ public class AuditCollector {
                 hasCta: hasCta,
                 hasChatWidget: hasChatWidget,
                 messengerLinks: messengerLinks,
+                messengerWidgets: messengerWidgets,
                 hasPhoneLink: hasPhoneLink,
                 hasEmailLink: hasEmailLink,
-                hasInstantContactChannel: hasChatWidget || messengerLinks.length > 0,
+                hasInstantContactChannel: hasChatWidget || messengerLinks.length > 0 || messengerWidgets.length > 0,
                 soft404: soft404,
                 htmlLang: document.documentElement.getAttribute('lang'),
                 dir: document.documentElement.getAttribute('dir')
                     || getComputedStyle(document.documentElement).direction
             };
         }
-        """.replace("/*IS_ENTRY_FORM*/", IS_ENTRY_FORM_JS);
+        """.replace("/*IS_ENTRY_FORM*/", IS_ENTRY_FORM_JS).replace("/*MESSENGER_WIDGETS*/", MESSENGER_WIDGETS_JS);
 
     private static final String HOMEPAGE_LINK_DISCOVERY_SCRIPT = """
         () => {
@@ -1474,6 +1535,19 @@ public class AuditCollector {
                         + String.join(", ", reportLocales)
                         + " (запрошено: " + String.join(", ", locales) + ")");
             }
+
+            // 5b. Видимость в поиске: типовые запросы ниши → выдача Google (SerpApi). В оценку не входит.
+            // Без AUDIT_TIER (локальный полный пакет) — бюджет Free, чтобы не тратить поиски.
+            try {
+                String svTier = System.getenv("AUDIT_TIER");
+                finalReport.put("search_visibility", SearchVisibility.collect(targetUrl,
+                        svTier == null || svTier.isBlank() ? "FREE" : svTier, reportLang,
+                        localeAudits, reportLocales, agentBrowse, apiKey, GEMINI_MODEL));
+            } catch (Exception svExc) {
+                System.err.println("[!] Видимость в поиске: " + svExc.getMessage());
+                finalReport.put("search_visibility", Map.of("status", "ERROR",
+                        "reason", String.valueOf(svExc.getMessage())));
+            }
             finalReport.put("timestamp", System.currentTimeMillis());
             finalReport.put("failed_network_requests", new ArrayList<>(failedRequests));
             finalReport.put("console_logs", new ArrayList<>(consoleLogs));
@@ -1815,7 +1889,9 @@ public class AuditCollector {
             sb.append("- **Чат-виджет:** ").append(yesNo(Boolean.TRUE.equals(lead.get("hasChatWidget"))))
                     .append(notBlank(lead.get("chatWidgetSignature")) ? " (" + lead.get("chatWidgetSignature") + ")" : "").append("\n");
             List<String> messengers = (List<String>) lead.getOrDefault("messengerLinks", List.of());
-            sb.append("- **Ссылки в мессенджеры:** ").append(messengers.isEmpty() ? "нет" : cleanMd(String.join(", ", messengers))).append("\n\n");
+            sb.append("- **Ссылки в мессенджеры:** ").append(messengers.isEmpty() ? "нет" : cleanMd(String.join(", ", messengers))).append("\n");
+            List<String> widgets = (List<String>) lead.getOrDefault("messengerWidgets", List.of());
+            sb.append("- **Виджеты мессенджеров:** ").append(widgets.isEmpty() ? "нет" : cleanMd(String.join(", ", widgets))).append("\n\n");
         }
 
         sb.append("## 6. 🔐 INFRASTRUCTURE & SECURITY HEADERS\n");
@@ -1840,7 +1916,8 @@ public class AuditCollector {
             sb.append("\n");
         }
 
-        sb.append("## 7. 🤖 AI VISIBILITY & BRAND DISCOVERY\n");
+        sb.append(SearchVisibility.toMarkdown((Map<String, Object>) finalReport.get("search_visibility")));
+        sb.append("\n## 7. 🤖 AI VISIBILITY & BRAND DISCOVERY\n");
         Map<String, Object> aiVisibility = (Map<String, Object>) finalReport.get("ai_visibility");
         if (aiVisibility == null) {
             sb.append("Данные AI Visibility не собраны.\n\n");
@@ -2193,6 +2270,11 @@ public class AuditCollector {
             boolean instantChannel = Boolean.TRUE.equals(lead.get("hasInstantContactChannel"));
             boolean hasChat = Boolean.TRUE.equals(lead.get("hasChatWidget"));
             List<String> messengers = (List<String>) lead.getOrDefault("messengerLinks", List.of());
+            List<String> messengerWidgets = (List<String>) lead.getOrDefault("messengerWidgets", List.of());
+            // A widget without a link yet is named by its label: "WhatsApp (GetButton.io)" (report 291)
+            String messengerLabel = messengers.isEmpty() && !messengerWidgets.isEmpty()
+                    ? String.join(", ", messengerWidgets)
+                    : "WhatsApp/Telegram (" + messengers.size() + ")";
             // Diagnostic/Pro: no form on the homepage but lead forms on funnel pages is a working path,
             // not "no forms found" (same rule as the scale and the "Путь к заявке" block)
             Map<String, Object> funnelLead = funnelLeadForms(finalReport.get("agent_browse") instanceof Map
@@ -2282,9 +2364,9 @@ public class AuditCollector {
                         ". Instant channel: chat " + lead.getOrDefault("chatWidgetSignature", "widget"),
                         ". ערוץ מיידי: צ'אט " + lead.getOrDefault("chatWidgetSignature", "widget"))
                         : ReportFindingsCatalog.tr(i18n.lang,
-                        ". Мгновенный канал: WhatsApp/Telegram (" + messengers.size() + ")",
-                        ". Instant channel: WhatsApp/Telegram (" + messengers.size() + ")",
-                        ". ערוץ מיידי: WhatsApp/Telegram (" + messengers.size() + ")"));
+                        ". Мгновенный канал: " + messengerLabel,
+                        ". Instant channel: " + messengerLabel,
+                        ". ערוץ מיידי: " + messengerLabel));
             } else {
                 leadDetail.append(ReportFindingsCatalog.tr(i18n.lang, ". Мгновенный канал: нет",
                         ". Instant channel: none", ". ערוץ מיידי: אין"));
@@ -3180,6 +3262,9 @@ public class AuditCollector {
                 if (rescan.get("messengerLinks") != null) {
                     out.put("messengerLinks", rescan.get("messengerLinks"));
                 }
+                if (rescan.get("messengerWidgets") != null) {
+                    out.put("messengerWidgets", rescan.get("messengerWidgets"));
+                }
                 System.out.println("  Форма воронки после клика по «" + triggerLabel + "»");
                 return out;
             }
@@ -3944,6 +4029,11 @@ public class AuditCollector {
                         if (href.contains("m.me") || href.contains("messenger.com")) {
                             out.add("Facebook Messenger");
                         }
+                    }
+                }
+                if (lead.get("messengerWidgets") instanceof List<?> widgets) {
+                    for (Object widget : widgets) {
+                        if (String.valueOf(widget).toLowerCase(Locale.ROOT).contains("whatsapp")) out.add("WhatsApp");
                     }
                 }
             }
@@ -4947,6 +5037,7 @@ Map<String, Object> securityHeaders = new LinkedHashMap<>();
         boolean hasPhoneLink = false, hasEmailLink = false;
         Set<String> providers = new LinkedHashSet<>();
         Set<String> messengers = new LinkedHashSet<>();
+        Set<String> messengerWidgets = new LinkedHashSet<>();
         String chatSignature = null;
         boolean found = false;
 
@@ -4989,6 +5080,9 @@ Map<String, Object> securityHeaders = new LinkedHashMap<>();
             for (Object link : (List<Object>) lead.getOrDefault("messengerLinks", List.of())) {
                 messengers.add(String.valueOf(link));
             }
+            for (Object widget : (List<Object>) lead.getOrDefault("messengerWidgets", List.of())) {
+                messengerWidgets.add(String.valueOf(widget));
+            }
         }
 
         if (!found) return null;
@@ -5006,6 +5100,7 @@ Map<String, Object> securityHeaders = new LinkedHashMap<>();
         aggregated.put("chatWidgetSignature", chatSignature);
         aggregated.put("hasInstantContactChannel", hasInstant);
         aggregated.put("messengerLinks", new ArrayList<>(messengers));
+        aggregated.put("messengerWidgets", new ArrayList<>(messengerWidgets));
         aggregated.put("hasPhoneLink", hasPhoneLink);
         aggregated.put("hasEmailLink", hasEmailLink);
         return aggregated;
