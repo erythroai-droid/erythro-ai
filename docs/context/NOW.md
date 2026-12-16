@@ -1,5 +1,11 @@
 # Latest changes
 
+## Секция «Видимость в Google» в отчёте (2026-12-16, ветка `feat/audit-search-visibility-report`)
+- **Сделано:** секция `#search-visibility` после AI Visibility в отчётах Free / Diagnostic / Pro × RU / EN / HE и строка в таблице тарифов; без данных воркера секции нет. Детали — §14 плана `docs/architecture/audit-search-visibility-plan.md`.
+- **Проверено:** локальный рендер 9 отчётов, 1280 и 375 px, без переполнения. HTML утверждён пользователем 16.12. PDF: 9 штук теми же шагами, что `RenderV2Pdf.java`; таблица Pro не влезала в A4 → правила `@media print`, после правки секция целиком в листе.
+- **Ловушка:** локальный аудит / рендер пишет в `public/samples/audit/` основной копии — 16.12 перезаписал `free-*.html`, возвращено `git checkout`.
+- **Дальше:** коммит, push, GitHub PR (создаёт пользователь), merge, VPS worker redeploy из LF `git archive` + md5. Рекомендации Pro «страницы под запросы» — отдельный шаг.
+
 ## Развёрнутая подпись в письмах серии после Free-аудита (2026-12-16, ветка `fix/banners-task-once`, коммит и push сделаны)
 - **Просьба пользователя:** в подписи писем 1–5 кроме сайта и WhatsApp — Израиль, Эйлат, направления компании, ссылки на LinkedIn / Facebook / Instagram / YouTube; подпись отделить линией.
 - **Сделано:** `src/lib/auditNurtureCopy.ts` — `signaturePara()`: имя → «Erythro.ai — Израиль, Эйлат» → направления (дизайн и брендинг, motion-дизайн, высокоскоростные сайты, видимость в Google и AI-поиске, AI-автоматизация) → erythro.ai (`/ru`, `/he` по языку) · «WhatsApp +972 50-530-8305» (ссылка — та же отслеживаемая `links.wa`, в копиях команде прямая) → LinkedIn (страница компании `company/erythro-ai`) · Facebook · Instagram · YouTube (`NURTURE_SOCIAL_LINKS`). В HTML подпись 13px серым, над ней линия `1px #ddd`; в тексте — строка «————». Иврит: «WhatsApp +номер» одной LTR-изоляцией, иначе номер уезжал от слова. WhatsApp-версия письма 5 (команде вручную) — по-прежнему только имя.
