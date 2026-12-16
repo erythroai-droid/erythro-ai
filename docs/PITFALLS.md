@@ -228,7 +228,7 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ## PIT-205 — Audit missed a WhatsApp widget drawn by a script: «Instant contact channel: none»
 
-**Status:** Fixed 2026-12-16 in branch `fix/audit-wa-widget` (pushed), worker not redeployed. Local Free EN run of nautilusredsea.club (`mvn compile exec:java`, no e-mails): `messengerLinks` [] (widget not rendered yet), `messengerWidgets` ["WhatsApp (GetButton.io)"], instant channel true, WhatsApp in technologies; HTML — «Lead path» Operational, channels form / WhatsApp / Phone, «Instant channel: WhatsApp (GetButton.io)»; leads scale 80 → 90, overall 53 → 55.
+**Status:** Fixed 2026-12-16, live — PR #559 → `main` `5d4bf32`, VPS worker redeployed from an LF archive of `5d4bf32` (md5 66/66 = `main`). Local Free EN run of nautilusredsea.club (`mvn compile exec:java`, no e-mails): `messengerLinks` [] (widget not rendered yet), `messengerWidgets` ["WhatsApp (GetButton.io)"], instant channel true, WhatsApp in technologies; HTML — «Lead path» Operational, channels form / WhatsApp / Phone, «Instant channel: WhatsApp (GetButton.io)»; leads scale 80 → 90, overall 53 → 55.
 **Tags:** `audit`, `lead-capture`, `whatsapp`, `report`
 **Seen:** 2026-12-16 — report 291, Free EN, nautilusredsea.club (WordPress). The floating GetButton.io widget (facebook / whatsapp / call / email) opens `https://wa.me/972549705545`. The report said «Instant contact channel: none» and «there is a form but no instant channel». The client wrote to us on WhatsApp right after the report.
 
