@@ -663,6 +663,7 @@ function LeakLpInner({
             websiteUrl={stage.submitted.website}
             pillars={pillars}
             pagespeed={report.pagespeed}
+            searchVisibility={report.searchVisibility ?? null}
             revenue={flow.revenue}
             clients={flow.clients}
             approximate={report.pillars == null}

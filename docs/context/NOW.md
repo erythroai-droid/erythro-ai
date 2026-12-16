@@ -12,6 +12,12 @@
 - **Проверено:** превью HTML Pro RU / EN / HE, напоминание EN и письмо серии HE во встроенном браузере; текстовые версии. Тесты / tsc не запускались (AGENTS — по команде).
 - **Дальше:** GitHub PR (создаёт пользователь) → Vercel site deploy. Письма собирает сайт на Vercel (`/api/audit/internal/[id]/pro-offer`, `auditReconcile.ts`), воркер их только вызывает — VPS worker redeploy не нужен.
 
+## Блок «Видимость в Google» в клиентском отчёте LP (2026-12-16, ветка `feat/client-view-search-visibility`, worktree `C:/dev/erythro-ai-search-vis`)
+- **Просьба пользователя:** блок SEO — и в клиентский отчёт `ai-audit-{locale}.erythro.ai/?report=ID&k=…`.
+- **Сделано:** `src/lib/searchVisibilitySnapshot.ts` — фильтр `auditSummary.searchVisibility` по тарифу (Free: без топ-3, бренда и источников AI, кроме одного запроса; Diagnostic: без источников AI; Pro: всё + конкуренты); `/api/audit/report/[id]` отдаёт `searchVisibility`. `src/components/audit/SearchVisibilityCard.tsx` — карточка в «Технических деталях» после Lighthouse (тексты как в HTML-отчёте, ru/en/he; на телефоне таблица → карточки). Замок Free/Diagnostic без кнопки — на LP нет блока тарифов. Блока с картой Google нет: воркер его на сайт не передаёт. Dev-превью: `/lp/audit/leak/{locale}?preview=ready&sv=free|diagnostic|pro` (`searchVisibilityPreview.ts`).
+- **Проверено:** локальный dev (webpack, порт 3260) на демо-данных: 3 тарифа × ru/en/he, 800 и 375 px, без переполнения. Тема LP перекрашивает `bg-[#1e1e1e]` в светлый — линия подзаголовка `#475569`. tsc / тесты не запускались (AGENTS — по команде). На боевом аудите не проверено; в отчётах до деплоя воркера 16.12 (напр. 292) блока нет — нет данных.
+- **Дальше:** GitHub PR (создаёт пользователь) → merge → Vercel site deploy. VPS worker redeploy не нужен.
+
 ## Секция «Видимость в Google» в отчёте (2026-12-16, ветка `feat/audit-search-visibility-report`)
 - **Сделано:** секция `#search-visibility` после AI Visibility в отчётах Free / Diagnostic / Pro × RU / EN / HE и строка в таблице тарифов; без данных воркера секции нет. Детали — §14 плана `docs/architecture/audit-search-visibility-plan.md`.
 - **Проверено:** локальный рендер 9 отчётов, 1280 и 375 px, без переполнения. HTML утверждён пользователем 16.12. PDF: 9 штук теми же шагами, что `RenderV2Pdf.java`; таблица Pro не влезала в A4 → правила `@media print`, после правки секция целиком в листе.

@@ -19,6 +19,7 @@ import {
   leakLpSampleReport,
   LEAK_LP_SAMPLE_WEBSITE,
 } from '@/lib/leakLpSampleReport'
+import { searchVisibilityPreview } from '@/lib/searchVisibilityPreview'
 
 export type LeakStage =
   | { name: 'form' }
@@ -124,6 +125,7 @@ export function useLeakCalcFlow(locale: AuditLpLocale) {
             ai: num('ai', 85),
           },
           pagespeed: null,
+          searchVisibility: searchVisibilityPreview(q.get('sv')),
           reportUrl: null,
           htmlPreview: null,
           readyHtmlUrl: null,
