@@ -23,6 +23,7 @@ import { isAuditNurtureEnabled } from '@/lib/auditNurtureCopy'
 import { signProOfferCheckoutAccess } from '@/lib/proOfferCheckoutAccess'
 import { formatSubmissionTicketId } from '@/lib/submissionTicket'
 import { siteUrlInLocale } from '@/lib/localeRoutes'
+import { mailSignatureHtml, mailSignatureText } from '@/lib/mailSignature'
 
 export const PRO_OFFER_DELAY_MS = 15 * 60 * 1000
 export const PRO_OFFER_PROMO_MS = 72 * 60 * 60 * 1000
@@ -192,7 +193,6 @@ export async function emailHasPaidAuditFunnelOrder(
 
 type SharedMail = {
   reportCta: string
-  close: string
   support: string
   brand: string
 }
@@ -313,12 +313,6 @@ function proCopy(locale: OfferLocale): ProMailCopy {
   const shared: SharedMail = {
     reportCta:
       locale === 'ru' ? 'Открыть отчёт' : locale === 'he' ? 'פתחו את הדוח' : 'Open report',
-    close:
-      locale === 'ru'
-        ? 'Erythro.ai — hi-load веб, AI и автоматизация.'
-        : locale === 'he'
-          ? 'Erythro.ai — ווב hi-load, AI ואוטומציה.'
-          : 'Erythro.ai — hi-load web, AI, and automation.',
     support: 'WhatsApp / тел.: +972 50-530-8305 · team@erythro.ai',
     brand: 'Erythro.ai',
   }
@@ -396,7 +390,6 @@ function nudgeCopy(locale: OfferLocale): NudgeMailCopy {
       reportCta: shared.reportCta,
       support: shared.support,
       brand: shared.brand,
-      close: shared.close,
       subject: 'AI Аудит Pro: цена ₪390 действует ещё 24 часа',
       preheader: `AI Аудит Pro ₪${PRO_ADS_PRICE} — осталось 24 часа`,
       intro:
@@ -413,7 +406,6 @@ function nudgeCopy(locale: OfferLocale): NudgeMailCopy {
       reportCta: shared.reportCta,
       support: 'WhatsApp / טל.: +972 50-530-8305 · team@erythro.ai',
       brand: shared.brand,
-      close: shared.close,
       subject: 'AI Audit Pro: מחיר ₪390 בתוקף עוד 24 שעות',
       preheader: `AI Audit Pro ₪${PRO_ADS_PRICE} — נותרו 24 שעות`,
       intro:
@@ -429,7 +421,6 @@ function nudgeCopy(locale: OfferLocale): NudgeMailCopy {
     reportCta: shared.reportCta,
     support: 'WhatsApp / tel.: +972 50-530-8305 · team@erythro.ai',
     brand: shared.brand,
-    close: shared.close,
     subject: 'AI Audit Pro: the ₪390 price holds for 24 more hours',
     preheader: `AI Audit Pro ₪${PRO_ADS_PRICE} — 24 hours left`,
     intro:
@@ -465,7 +456,6 @@ function servicesCopy(locale: OfferLocale): ServicesMailCopy {
         'AI-маркетинг и реклама под ключ — когда воронка готова масштабироваться',
       ],
       cta: 'Ответьте на письмо: «новый сайт», «автоматизация» или «консультация» — пришлём короткое ТЗ и ориентир по срокам.',
-      close: shared.close,
       servicesDev: 'Разработка',
       servicesAi: 'AI и автоматизация',
       home: 'Все услуги',
@@ -491,7 +481,6 @@ function servicesCopy(locale: OfferLocale): ServicesMailCopy {
         'שיווק ופרסום מבוסס AI: כשהמשפך השיווקי מוכן לצמיחה וסקייל',
       ],
       cta: 'איך מתקדמים? פשוט השיבו למייל הזה עם "אתר חדש", "אוטומציה" או "ייעוץ" — ונחזור אליכם עם אפיון ראשוני והערכת זמנים.',
-      close: shared.close,
       servicesDev: 'פיתוח',
       servicesAi: 'AI ואוטומציה',
       home: 'כל השירותים',
@@ -516,7 +505,6 @@ function servicesCopy(locale: OfferLocale): ServicesMailCopy {
       'AI Marketing & Turnkey Growth: Once the funnel is primed to scale',
     ],
     cta: 'Just reply to this email with “New Website”, “Automation”, or “Consultation” — and we’ll send over a brief scope of work and timeline estimate.',
-    close: shared.close,
     servicesDev: 'Development',
     servicesAi: 'AI & automation',
     home: 'All services',
@@ -547,7 +535,6 @@ function paidDevCopy(locale: OfferLocale): ServicesMailCopy {
         'Enterprise-инженерия: интеграции, админки, безопасность, высокая нагрузка',
       ],
       cta: 'Ответьте на письмо: «правки», «новый сайт» или «консультация» — пришлём короткое ТЗ и ориентир по срокам.',
-      close: shared.close,
       servicesDev: 'Разработка',
       servicesAi: 'AI и автоматизация',
       home: 'Все услуги',
@@ -574,7 +561,6 @@ function paidDevCopy(locale: OfferLocale): ServicesMailCopy {
         'הנדסת Enterprise: אינטגרציות, אדמין, אבטחה, עומס גבוה',
       ],
       cta: 'השיבו למייל: «תיקונים», «אתר חדש» או «ייעוץ» — נשלח אפיון קצר ואומדן לוחות זמנים.',
-      close: shared.close,
       servicesDev: 'פיתוח',
       servicesAi: 'AI ואוטומציה',
       home: 'כל השירותים',
@@ -600,7 +586,6 @@ function paidDevCopy(locale: OfferLocale): ServicesMailCopy {
       'Enterprise engineering: integrations, admin panels, security, high load',
     ],
     cta: 'Reply to this email: “fixes”, “new site”, or “consultation” — we will send a short brief and timeline estimate.',
-    close: shared.close,
     servicesDev: 'Development',
     servicesAi: 'AI & automation',
     home: 'All services',
@@ -696,6 +681,7 @@ function shellHtml(input: {
         <tr><td dir="${input.dir}" align="${align}" style="padding:22px 28px 8px;text-align:${align};">
           <h1 style="margin:0 0 18px;color:#0d0d0d;font-size:22px;line-height:1.35;font-weight:700;text-align:${align};">${escapeHtml(input.headline)}</h1>
           ${input.bodyInner}
+          ${mailSignatureHtml(input.locale)}
         </td></tr>
         <tr><td style="padding:16px 28px 28px;">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="height:1px;line-height:1px;font-size:0;background:#b5a58d;">&nbsp;</td></tr></table>
@@ -777,7 +763,7 @@ export function buildProOfferEmail(input: {
     ]
     textParts.push('', `${sample.label}: ${sample.url}`)
     if (input.orderId) textParts.push('', `Order: ${input.orderId}`)
-    textParts.push('', copy.close, `${unsubLabel}: ${unsubscribeUrl}`, '', copy.brand)
+    textParts.push('', mailSignatureText(locale), '', `${unsubLabel}: ${unsubscribeUrl}`)
 
     const reportBlock = `<p style="margin:0 0 16px;"><a href="${escapeHtml(sample.url)}" style="color:#c41e3a;font-size:14px;font-weight:600;">${escapeHtml(sample.label)} →</a></p>`
 
@@ -803,7 +789,6 @@ export function buildProOfferEmail(input: {
           <a href="${escapeHtml(input.checkoutUrl)}" style="color:#888;font-size:12px;word-break:break-all;">${escapeHtml(input.checkoutUrl)}</a>
         </td></tr>
       </table>
-      <p style="margin:0;color:#555;font-size:14px;">${escapeHtml(copy.close)}</p>
       ${input.orderId ? `<p style="margin:12px 0 0;color:#999;font-size:12px;"><code dir="ltr">${escapeHtml(input.orderId)}</code></p>` : ''}
     `
 
@@ -847,7 +832,7 @@ export function buildProOfferEmail(input: {
     if (input.reportUrl && kind === 'paid_dev') {
       textParts.splice(2, 0, `${copy.reportCta}: ${input.reportUrl}`, '')
     }
-    textParts.push('', `${unsubLabel}: ${unsubscribeUrl}`, '', copy.brand)
+    textParts.push('', mailSignatureText(locale), '', `${unsubLabel}: ${unsubscribeUrl}`)
 
     const reportBlock =
       input.reportUrl && kind === 'paid_dev'
@@ -906,7 +891,7 @@ export function buildProOfferEmail(input: {
   ]
   textParts.push('', `${sample.label}: ${sample.url}`)
   if (input.orderId) textParts.push('', `Order: ${input.orderId}`)
-  textParts.push('', copy.close, `${unsubLabel}: ${unsubscribeUrl}`, '', copy.brand)
+  textParts.push('', mailSignatureText(locale), '', `${unsubLabel}: ${unsubscribeUrl}`)
 
   const reportBlock = `<p style="margin:0 0 16px;"><a href="${escapeHtml(sample.url)}" style="color:#c41e3a;font-size:14px;font-weight:600;">${escapeHtml(sample.label)} →</a></p>`
 
@@ -934,7 +919,6 @@ export function buildProOfferEmail(input: {
         <a href="${escapeHtml(input.checkoutUrl)}" style="color:#888;font-size:12px;word-break:break-all;">${escapeHtml(input.checkoutUrl)}</a>
       </td></tr>
     </table>
-    <p style="margin:0;color:#555;font-size:14px;">${escapeHtml(copy.close)}</p>
     ${input.orderId ? `<p style="margin:12px 0 0;color:#999;font-size:12px;"><code dir="ltr">${escapeHtml(input.orderId)}</code></p>` : ''}
   `
 

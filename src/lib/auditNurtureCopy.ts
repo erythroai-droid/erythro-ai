@@ -5,6 +5,13 @@
  * Design: docs/architecture/audit-nurture-funnel.md.
  */
 import type { AuditPillars } from '@/lib/revenueLeak'
+import {
+  MAIL_SIGNATURE_RULE_TEXT,
+  MAIL_SIGNATURE_WHATSAPP_DISPLAY,
+  MAIL_SIGNER_NAME,
+  mailSignatureHtml,
+  mailSignatureParts,
+} from '@/lib/mailSignature'
 
 export type NurtureLocale = 'en' | 'ru' | 'he'
 export type NurtureStep = 1 | 2 | 3 | 4 | 5
@@ -32,21 +39,8 @@ export type NurtureFinalVariant = 'series' | 'after_talk'
 /** All scales at or above this → «site is in good shape» angle in letter 1. */
 export const NURTURE_GOOD_SCORE = 85
 
-export const NURTURE_WHATSAPP_DISPLAY = '+972 50-530-8305'
+export const NURTURE_WHATSAPP_DISPLAY = MAIL_SIGNATURE_WHATSAPP_DISPLAY
 export const NURTURE_WHATSAPP_DIGITS = '972505308305'
-
-/** Company profiles in the letter signature (same order on every language). */
-export const NURTURE_SOCIAL_LINKS: readonly MailLink[] = [
-  { label: 'LinkedIn', href: 'https://www.linkedin.com/company/erythro-ai' },
-  { label: 'Facebook', href: 'https://www.facebook.com/erythro.ai' },
-  { label: 'Instagram', href: 'https://www.instagram.com/erythro.ai/' },
-  { label: 'YouTube', href: 'https://www.youtube.com/@ErythroAi' },
-]
-const NURTURE_SITE_URL: Record<NurtureLocale, string> = {
-  en: 'https://erythro.ai',
-  ru: 'https://erythro.ai/ru',
-  he: 'https://erythro.ai/he',
-}
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const TZ = 'Asia/Jerusalem'
@@ -299,8 +293,6 @@ export type NurtureLetter = {
 type Copy = {
   signer: string
   hello: string
-  /** Signature block under the name: location and what the company does. */
-  signature: { location: string; services: string }
   pillarName: Record<NurturePillar, string>
   problem: Record<NurturePillar, (a: NurtureAuditData, weakScore: number) => string>
   firstStep: Record<NurturePillar, string>
@@ -363,13 +355,8 @@ function lcpOr(a: NurtureAuditData, locale: NurtureLocale): string | null {
 }
 
 const RU: Copy = {
-  signer: 'Вадим',
+  signer: MAIL_SIGNER_NAME.ru,
   hello: 'Здравствуйте!',
-  signature: {
-    location: 'Израиль, Эйлат',
-    services:
-      'Дизайн и брендинг · Motion-дизайн · Высокоскоростные сайты · Видимость в Google и AI-поиске · AI-автоматизация',
-  },
   pillarName: {
     speed: 'скорость на телефоне',
     leads: 'путь к заявке',
@@ -507,13 +494,8 @@ const RU: Copy = {
 }
 
 const EN: Copy = {
-  signer: 'Vadym',
+  signer: MAIL_SIGNER_NAME.en,
   hello: 'Hello,',
-  signature: {
-    location: 'Eilat, Israel',
-    services:
-      'Design & branding · Motion design · High-speed websites · Google & AI search visibility · AI automation',
-  },
   pillarName: {
     speed: 'mobile speed',
     leads: 'the path to an inquiry',
@@ -655,12 +637,8 @@ const EN: Copy = {
 const ltr = (value: string) => `⁦${value}⁩`
 
 const HE: Copy = {
-  signer: 'ודים',
+  signer: MAIL_SIGNER_NAME.he,
   hello: 'שלום,',
-  signature: {
-    location: 'אילת, ישראל',
-    services: 'עיצוב ומיתוג · מושן דיזיין · אתרים מהירים במיוחד · נראות בגוגל ובחיפוש AI · אוטומציה עם AI',
-  },
   pillarName: {
     speed: 'מהירות במובייל',
     leads: 'הדרך לפנייה',
@@ -810,27 +788,10 @@ export function nurtureWhatsAppUrl(locale: NurtureLocale, site: string, orderId:
 
 /** Signature paragraphs, rendered muted in HTML (see `buildNurtureLetter`). */
 const signatureParas = new WeakSet<MailPara>()
-/** Plain-text stand-in for the rule above the signature. */
-const SIGNATURE_RULE_TEXT = '————————————————'
 
-/**
- * Name, company + location, services, site + WhatsApp, social profiles.
- * WhatsApp goes through `wa` (tracked link in client letters, direct in team copies).
- */
-function signaturePara(c: Copy, locale: NurtureLocale, wa: string): MailPara {
-  // One link «WhatsApp +972…», isolated as LTR in Hebrew so the number stays next to the label.
-  const waLabel = `WhatsApp ${NURTURE_WHATSAPP_DISPLAY}`
-  const para: MailPara = [
-    `${c.signer}\nErythro.ai — ${c.signature.location}\n${c.signature.services}\n`,
-    { href: NURTURE_SITE_URL[locale], label: 'erythro.ai' },
-    ' · ',
-    { href: wa, label: locale === 'he' ? ltr(waLabel) : waLabel },
-    '\n',
-  ]
-  NURTURE_SOCIAL_LINKS.forEach((link, i) => {
-    if (i > 0) para.push(' · ')
-    para.push({ ...link })
-  })
+/** Shared company signature (`mailSignature.ts`); WhatsApp via `wa` (tracked in client letters). */
+function signaturePara(locale: NurtureLocale, wa: string): MailPara {
+  const para: MailPara = mailSignatureParts(locale, { whatsappHref: wa })
   signatureParas.add(para)
   return para
 }
@@ -854,7 +815,7 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
         paras.push([`${c.problem[weak.key](audit, weak.score)} ${c.firstStep[weak.key]}`])
       }
       paras.push(c.s1.cta(wa))
-      paras.push(signaturePara(c, locale, links.wa))
+      paras.push(signaturePara(locale, links.wa))
       if (links.report) paras.push(c.s1.report({ href: links.report, label: c.reportLabel }))
       return paras
     }
@@ -872,7 +833,7 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
       paras.push(list)
       paras.push([c.s2.after])
       paras.push(c.s2.cta(site, wa))
-      paras.push(signaturePara(c, locale, links.wa))
+      paras.push(signaturePara(locale, links.wa))
       return paras
     }
     case 3: {
@@ -881,13 +842,13 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
       paras.push(
         links.pro ? c.s3.optPro({ href: links.pro, label: c.s3.proLabel }) : [c.s3.optProClosed],
       )
-      paras.push(signaturePara(c, locale, links.wa))
+      paras.push(signaturePara(locale, links.wa))
       return paras
     }
     case 4: {
       const paras: MailPara[] = [[c.hello], ...c.s4.lines.map((l) => [l])]
       paras.push(c.s4.cta(wa))
-      paras.push(signaturePara(c, locale, links.wa))
+      paras.push(signaturePara(locale, links.wa))
       if (links.pro && links.proExpiresAtMs != null) {
         paras.push(c.s4.ps(c.date(links.proExpiresAtMs), { href: links.pro, label: c.s3.proLabel }))
       }
@@ -912,7 +873,7 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
         paras.push([c.s5.contactWa])
       }
       paras.push([c.s5.thanks])
-      paras.push(channel === 'email' ? signaturePara(c, locale, links.wa) : [c.signer])
+      paras.push(channel === 'email' ? signaturePara(locale, links.wa) : [c.signer])
       return paras
     }
   }
@@ -976,7 +937,7 @@ export function buildNurtureLetter(input: NurtureLetterInput): NurtureLetter {
   ]
 
   const text = [
-    ...paras.map((p) => (signatureParas.has(p) ? `${SIGNATURE_RULE_TEXT}\n${paraText(p)}` : paraText(p))),
+    ...paras.map((p) => (signatureParas.has(p) ? `${MAIL_SIGNATURE_RULE_TEXT}\n${paraText(p)}` : paraText(p))),
     '--',
     paraText(footer),
   ].join('\n\n')
@@ -986,13 +947,11 @@ export function buildNurtureLetter(input: NurtureLetterInput): NurtureLetter {
   const align = rtl ? 'right' : 'left'
   const pStyle = `margin:0 0 14px;direction:${dir};text-align:${align};`
   const linkStyle = 'color:#1a56db;text-decoration:underline;'
-  // Thin rule above the signature separates it from the letter body.
-  const sigStyle = `${pStyle}margin:22px 0 14px;padding-top:14px;border-top:1px solid #dddddd;font-size:13px;color:#555555;`
-  const sigLinkStyle = 'color:#555555;text-decoration:underline;'
+  // Signature: muted, with a thin rule above it (shared with the team@ letters).
   const htmlBody = paras
     .map((p) =>
       signatureParas.has(p)
-        ? `<p style="${sigStyle}">${paraHtml(p, sigLinkStyle)}</p>`
+        ? mailSignatureHtml(input.locale, { whatsappHref: input.links.wa })
         : `<p style="${pStyle}">${paraHtml(p, linkStyle)}</p>`,
     )
     .join('\n')
