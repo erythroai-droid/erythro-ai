@@ -91,7 +91,11 @@ describe('auditProOffer', () => {
     expect(mail.html).not.toContain('/audit/report/')
     expect(mail.html).toContain('text-decoration:line-through')
     expect(mail.html).toContain(`₪${PRO_LIST_PRICE}`)
-    expect(mail.html).not.toContain('WhatsApp')
+    // Shared company signature (mailSignature.ts): services, WhatsApp, social profiles.
+    expect(mail.html).toContain('WhatsApp +972 50-530-8305')
+    expect(mail.html).toContain('https://www.linkedin.com/company/erythro-ai')
+    expect(mail.text).toContain('Израиль, Эйлат')
+    expect(mail.text).toContain('Motion-дизайн')
     expect(mail.html).not.toContain('linear-gradient')
     expect(mail.html).toContain('Отписаться от рассылки')
     expect(mail.html).toContain('/unsubscribe')
@@ -152,7 +156,8 @@ describe('auditProOffer', () => {
     expect(mail.html).toContain('אילת, ישראל')
     expect(mail.html).toContain('הדוח שלכם מוכן: AI Audit Pro לאתר שלכם')
     expect(mail.html).toContain('ביטול הרשמה לדיוור')
-    expect(mail.html).not.toContain('WhatsApp')
+    expect(mail.html).toContain('https://wa.me/972505308305')
+    expect(mail.html).toContain('href="https://erythro.ai/he"')
     expect(mail.html).not.toContain('טל.')
     if (prev === undefined) delete process.env.PAYLOAD_SECRET
     else process.env.PAYLOAD_SECRET = prev

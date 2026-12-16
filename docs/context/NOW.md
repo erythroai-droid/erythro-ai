@@ -1,5 +1,11 @@
 # Latest changes
 
+## Та же подпись в письмах team@ (Pro и предложение разработки) (2026-12-16, ветка `fix/pro-offer-signature`, worktree `C:/dev/erythro-ai-pro-sig`, коммит и push сделаны)
+- **Просьба пользователя:** такая же подпись, как в серии после Free-аудита, — в письме с предложением Pro.
+- **Сделано:** подпись вынесена в `src/lib/mailSignature.ts` (имя, «Erythro.ai — Эйлат», направления, erythro.ai · WhatsApp, LinkedIn / Facebook / Instagram / YouTube; HTML с линией сверху, текст с «————»). `auditNurtureCopy.ts` берёт её оттуда (WhatsApp — по-прежнему отслеживаемая `links.wa`). `auditProOffer.ts` — подпись в общем бланке `shellHtml` и в текстовой версии всех четырёх писем team@ (Pro, напоминание за 24 ч, предложение разработки после Free +72 ч, `paid_dev`), WhatsApp — прямая `wa.me/972505308305`. Строка «Erythro.ai — hi-load веб, AI и автоматизация.» (`close`) убрана: её заменила подпись. Правило «в письме Pro нет WhatsApp» (тест с 2026-10, бланк) отменено по просьбе пользователя — `tests/int/auditProOffer.int.spec.ts` проверяет подпись.
+- **Проверено:** превью HTML Pro RU / EN / HE, напоминание EN и письмо серии HE во встроенном браузере; текстовые версии. Тесты / tsc не запускались (AGENTS — по команде).
+- **Дальше:** GitHub PR (создаёт пользователь) → Vercel site deploy. Письма собирает сайт на Vercel (`/api/audit/internal/[id]/pro-offer`, `auditReconcile.ts`), воркер их только вызывает — VPS worker redeploy не нужен.
+
 ## Секция «Видимость в Google» в отчёте (2026-12-16, ветка `feat/audit-search-visibility-report`)
 - **Сделано:** секция `#search-visibility` после AI Visibility в отчётах Free / Diagnostic / Pro × RU / EN / HE и строка в таблице тарифов; без данных воркера секции нет. Детали — §14 плана `docs/architecture/audit-search-visibility-plan.md`.
 - **Проверено:** локальный рендер 9 отчётов, 1280 и 375 px, без переполнения. HTML утверждён пользователем 16.12. PDF: 9 штук теми же шагами, что `RenderV2Pdf.java`; таблица Pro не влезала в A4 → правила `@media print`, после правки секция целиком в листе.
