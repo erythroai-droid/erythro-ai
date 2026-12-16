@@ -128,8 +128,8 @@ export function useLeakCalcFlow(locale: AuditLpLocale) {
           searchVisibility: searchVisibilityPreview(q.get('sv')),
           reportUrl: null,
           htmlPreview: null,
-          // Dev preview: a placeholder so the technical-report link renders
-          readyHtmlUrl: '#preview-report',
+          // Dev preview: same path shape as production, so CSS aimed at the report link shows up here too
+          readyHtmlUrl: '/api/audit/report/0/html?k=preview',
           website: submitted.website,
           updatedAt: null,
           createdAt: null,

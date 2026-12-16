@@ -16,6 +16,7 @@
 - **Решение пользователя:** большая кнопка «Открыть отчёт Free» спорила с CTA в WhatsApp и путала клиента (две подачи одних данных, замки Diagnostic/Pro без пути покупки с LP) — сделать тихой ссылкой.
 - **Сделано:** `CalcReport.tsx` — внизу «Протокола аудита» серая подчёркнутая ссылка с иконкой (последнее слово и иконка не разрываются); `auditCalcCopy.openReport` → «Технический отчёт для разработчика» / «Technical report for your developer» / «דוח טכני למפתח». Ведёт на тот же HTML Free. Dev-превью LP: `readyHtmlUrl: '#preview-report'`, чтобы ссылка была видна.
 - **Проверено:** локальный dev, ru/en/he, 538 и 375 px. tsc / тесты не запускались.
+- **После деплоя (PR #568) на проде ссылка была чёрной плашкой:** в `leakLp.css` осталось правило «black pill» для `.calc-tech-flow a[href*='/api/audit/report/']`; локально его не было видно — в превью стоял `#preview-report`. Ветка `fix/client-view-report-link-css`: правило удалено, превью LP теперь с `/api/audit/report/0/html?k=preview`, как на проде. Проверено локально (EN, узкое окно): фон прозрачный, текст серый.
 - **Дальше:** GitHub PR (создаёт пользователь) → merge → Vercel site deploy.
 
 ## Блок «Видимость в Google» в клиентском отчёте LP (2026-12-16, ветка `feat/client-view-search-visibility`, worktree `C:/dev/erythro-ai-search-vis`)
