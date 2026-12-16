@@ -12,6 +12,12 @@
 - **Проверено:** превью HTML Pro RU / EN / HE, напоминание EN и письмо серии HE во встроенном браузере; текстовые версии. Тесты / tsc не запускались (AGENTS — по команде).
 - **Дальше:** GitHub PR (создаёт пользователь) → Vercel site deploy. Письма собирает сайт на Vercel (`/api/audit/internal/[id]/pro-offer`, `auditReconcile.ts`), воркер их только вызывает — VPS worker redeploy не нужен.
 
+## Тихая ссылка на технический отчёт в клиентском отчёте LP (2026-12-16, ветка `fix/client-view-quiet-report-link`)
+- **Решение пользователя:** большая кнопка «Открыть отчёт Free» спорила с CTA в WhatsApp и путала клиента (две подачи одних данных, замки Diagnostic/Pro без пути покупки с LP) — сделать тихой ссылкой.
+- **Сделано:** `CalcReport.tsx` — внизу «Протокола аудита» серая подчёркнутая ссылка с иконкой (последнее слово и иконка не разрываются); `auditCalcCopy.openReport` → «Технический отчёт для разработчика» / «Technical report for your developer» / «דוח טכני למפתח». Ведёт на тот же HTML Free. Dev-превью LP: `readyHtmlUrl: '#preview-report'`, чтобы ссылка была видна.
+- **Проверено:** локальный dev, ru/en/he, 538 и 375 px. tsc / тесты не запускались.
+- **Дальше:** GitHub PR (создаёт пользователь) → merge → Vercel site deploy.
+
 ## Блок «Видимость в Google» в клиентском отчёте LP (2026-12-16, ветка `feat/client-view-search-visibility`, worktree `C:/dev/erythro-ai-search-vis`)
 - **Просьба пользователя:** блок SEO — и в клиентский отчёт `ai-audit-{locale}.erythro.ai/?report=ID&k=…`.
 - **Сделано:** `src/lib/searchVisibilitySnapshot.ts` — фильтр `auditSummary.searchVisibility` по тарифу (Free: без топ-3, бренда и источников AI, кроме одного запроса; Diagnostic: без источников AI; Pro: всё + конкуренты); `/api/audit/report/[id]` отдаёт `searchVisibility`. `src/components/audit/SearchVisibilityCard.tsx` — карточка в «Технических деталях» после Lighthouse (тексты как в HTML-отчёте, ru/en/he; на телефоне таблица → карточки). Замок Free/Diagnostic без кнопки — на LP нет блока тарифов. Блока с картой Google нет: воркер его на сайт не передаёт. Dev-превью: `/lp/audit/leak/{locale}?preview=ready&sv=free|diagnostic|pro` (`searchVisibilityPreview.ts`).

@@ -2693,6 +2693,9 @@ function TechReport({
     { value: domain, label: tCalc(copy.step4TechSite, locale), bar: REPORT_LEVEL.red.bar },
   ]
   const showCwv = hasPagespeedData(pagespeed)
+  const reportLinkFull = tCalc(copy.openReport, locale)
+  const reportLinkCut = reportLinkFull.lastIndexOf(' ') + 1
+  const reportLinkText = { head: reportLinkFull.slice(0, reportLinkCut), last: reportLinkFull.slice(reportLinkCut) }
 
   return (
     <div className="mt-8 flex flex-col gap-4 sm:mt-10 sm:gap-5">
@@ -2823,19 +2826,23 @@ function TechReport({
           ))}
         </ul>
         {reportHref ? (
-          <div className="mt-8 flex justify-center sm:mt-10">
+          <p className="m-0 mt-6 text-sm leading-[1.5] sm:mt-7">
             <a
               href={reportHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-14 w-full max-w-md cursor-pointer items-center justify-center gap-2 rounded-full bg-[#1e1e1e] px-8 py-4 text-base font-semibold tracking-[0.01em] text-white no-underline shadow-[0_8px_24px_rgba(15,23,42,0.18)] transition-colors hover:bg-[#e52421] hover:shadow-[0_10px_28px_rgba(229,36,33,0.35)] sm:min-h-16 sm:px-10 sm:text-lg"
+              className="text-[#6b6254] underline decoration-[#cfcfcf] underline-offset-4 transition-colors hover:text-[#1e1e1e] hover:decoration-current"
             >
-              {tCalc(copy.openReport, locale)}
-              <svg className="size-4 shrink-0 rtl:-scale-x-100 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" />
-              </svg>
+              {reportLinkText.head}
+              {/* Last word and the icon stay together, so the icon never wraps alone */}
+              <span className="whitespace-nowrap">
+                {reportLinkText.last}
+                <svg className="ms-1.5 inline-block size-3.5 align-[-0.15em] rtl:-scale-x-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" />
+                </svg>
+              </span>
             </a>
-          </div>
+          </p>
         ) : null}
       </section>
     </div>
