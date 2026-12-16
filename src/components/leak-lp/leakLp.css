@@ -3983,23 +3983,7 @@ html[data-lk] [class*='bottom-[4.5rem]'] > [class*='animate-ping'] {
 .lk-result {
   --lk-zone-good: #ffb800;
 }
-/* «Открыть отчёт Free»: black pill as in the leak-en report (old «calm plates» rule had turned it grey). */
-.lk-result .calc-tech-flow :is(a, #lk-boost#lk-boost)[href*='/api/audit/report/'] {
-  background: #1e1e1e !important;
-  background-color: #1e1e1e !important;
-  color: #fff !important;
-  border-color: #1e1e1e !important;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18) !important;
-  transition: background-color 0.3s ease, box-shadow 0.3s ease;
-}
-.lk-result .calc-tech-flow :is(a, #lk-boost#lk-boost)[href*='/api/audit/report/']:hover {
-  background: #e52421 !important;
-  background-color: #e52421 !important;
-  box-shadow: 0 10px 28px rgba(229, 36, 33, 0.35) !important;
-}
-.lk-result .calc-tech-flow :is(a, #lk-boost#lk-boost)[href*='/api/audit/report/'] :is(svg, span) {
-  color: #fff !important;
-}
+/* The technical-report link at the end of the tech details is a quiet text link (CalcReport.tsx), no pill override. */
 
 /* Правка 90: waiting screen progress fill green (was lilac #8b74c7 from the calculator palette). */
 .lk-root :is(div, #lk-boost#lk-boost)[class~='h-full'][style*='139, 116, 199'] {
