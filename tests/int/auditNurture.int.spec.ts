@@ -5,7 +5,10 @@ import {
   isAuditNurtureEnabled,
   isGoodShape,
   NURTURE_STEP_DAYS,
+  NURTURE_LAST_STEP,
   nurtureNotBefore,
+  nurtureSearchFromSummary,
+  nurtureTrackingFromTechnologies,
   pickPortfolioLines,
   weakestPillar,
   type NurtureLetterInput,
@@ -52,7 +55,6 @@ function letter(step: NurtureStep, locale: 'en' | 'ru' | 'he', overrides: Partia
       report: 'https://erythro.ai/audit/report/301?k=abc',
       unsubscribe: 'https://erythro.ai/unsubscribe?t=u',
       pro: 'https://erythro.ai/order/audit-pro-ads?t=p',
-      proExpiresAtMs: Date.UTC(2026, 11, 13, 8, 0),
       caseUrl: (slug) => `https://erythro.ai/portfolio/${slug}`,
       pixel: 'https://erythro.ai/api/mail/open?t=o',
     },
@@ -74,7 +76,7 @@ describe('auditNurture schedule', () => {
     const start0 = Date.UTC(2026, 11, 1, 0, 0)
     for (let h = 0; h < 14 * 24; h += 5) {
       const startMs = start0 + h * HOUR
-      for (const step of [1, 2, 3, 4, 5] as NurtureStep[]) {
+      for (const step of [1, 2, 3] as NurtureStep[]) {
         const due = computeNurtureDueAt({ startMs, step, seed: h * 7, notBeforeMs: startMs })
         const p = israel(due)
         expect(p.weekday).not.toBe('Sat')
@@ -115,14 +117,20 @@ describe('auditNurture copy', () => {
     expect(weakestPillar(null)).toBeNull()
   })
 
-  it('letter 2 portfolio lines: weak scale first, three lines, no repeats', () => {
+  it('portfolio lines: weak scale first, no repeats; letter 1 takes two', () => {
     expect(pickPortfolioLines('speed').map((l) => l.slug)).toEqual(['rosso-garage', 'ora-60a', 'psb-consulting'])
     expect(pickPortfolioLines('ai').map((l) => l.slug)).toEqual(['ember', 'rosso-garage', 'ora-60a'])
     expect(pickPortfolioLines(null)).toHaveLength(3)
+    expect(pickPortfolioLines('speed', 2).map((l) => l.slug)).toEqual(['rosso-garage', 'ora-60a'])
+  })
+
+  it('series is 3 letters over 7 days', () => {
+    expect(NURTURE_LAST_STEP).toBe(3)
+    expect(NURTURE_STEP_DAYS).toEqual({ 1: 1, 2: 3, 3: 7 })
   })
 
   it('no client name; signer and From follow the letter language', () => {
-    for (const step of [1, 2, 3, 4, 5] as NurtureStep[]) {
+    for (const step of [1, 2, 3] as NurtureStep[]) {
       expect(letter(step, 'ru').text).toContain('Здравствуйте!')
       expect(letter(step, 'ru').text).toContain('Вадим')
       expect(letter(step, 'en').text).toContain('Vadym')
@@ -143,20 +151,73 @@ describe('auditNurture copy', () => {
     expect(speed.text).toContain('9,1 с')
   })
 
-  it('no fix / development prices in any letter; Pro price only in letters 3–4', () => {
-    for (const step of [1, 2, 5] as NurtureStep[]) {
+  it('letter 1 has SEO, our numbers and the analytics offer by what the audit found', () => {
+    const l = letter(1, 'ru', { audit: { ...BASE_AUDIT, search: { checked: 3, inTop10: 0 }, tracking: { ga4: true, metaPixel: false, clickMap: false, gtm: false } } })
+    expect(l.text).toContain('SEO мы тоже проверяем')
+    expect(l.text).toContain('По 3 запросам')
+    expect(l.text).toContain('Rosso Garage')
+    expect(l.text).toContain('мы не нашли пиксель Meta (Facebook / Instagram) и карту кликов')
+    expect(l.text).not.toContain('не нашли Google Analytics')
+    expect(l.text).toContain('«аналитика»')
+    // In the top 10 for some searches; SEO scale when the block did not run.
+    expect(letter(1, 'en', { audit: { ...BASE_AUDIT, search: { checked: 3, inTop10: 2 } } }).text).toContain('for 2 of 3')
+    expect(letter(1, 'ru').text).toContain('оценка SEO в вашем отчёте — 65/100')
+    // Everything installed → check the events; unknown → the generic offer.
+    const allSet = { audit: { ...BASE_AUDIT, tracking: { ga4: true, metaPixel: true, clickMap: true, gtm: false } } }
+    expect(letter(1, 'ru', allSet).text).toContain('аналитика на сайте уже стоит')
+    expect(letter(1, 'ru').text).toContain('подключим Google Analytics 4')
+    // GTM on the page: GA4 may sit inside it, so it is not called missing.
+    const gtm = { audit: { ...BASE_AUDIT, tracking: { ga4: false, metaPixel: false, clickMap: true, gtm: true } } }
+    expect(letter(1, 'en', gtm).text).toContain('we didn’t find the Meta pixel (Facebook / Instagram) on')
+    expect(letter(1, 'he', gtm).text).toContain('לא מצאנו פיקסל של Meta')
+  })
+
+  it('audit summary → search and tracking data', () => {
+    expect(
+      nurtureSearchFromSummary({
+        status: 'OK',
+        queries: [
+          { query: 'a', position: 4 },
+          { query: 'b', position: null },
+          { query: 'c', position: 14 },
+          { query: 'brand', brand: true, position: 1 },
+        ],
+      }),
+    ).toEqual({ checked: 3, inTop10: 1 })
+    expect(nurtureSearchFromSummary({ status: 'SKIPPED', queries: [] })).toBeNull()
+    expect(nurtureSearchFromSummary(null)).toBeNull()
+    expect(nurtureTrackingFromTechnologies(['WordPress', 'Google Tag Manager', 'Hotjar'])).toEqual({
+      ga4: false,
+      metaPixel: false,
+      clickMap: true,
+      gtm: true,
+    })
+    expect(nurtureTrackingFromTechnologies(undefined)).toBeNull()
+  })
+
+  it('no fix / development prices in any letter; Pro price only in letter 2', () => {
+    for (const step of [1, 3] as NurtureStep[]) {
       for (const loc of ['en', 'ru', 'he'] as const) {
         expect(letter(step, loc).text).not.toContain('₪')
       }
     }
-    expect(letter(3, 'en').text).toContain('₪390')
-    expect(letter(4, 'en').text).toContain('₪390')
-    // Promo over → letter 4 has no P.S., letter 3 no checkout link.
+    expect(letter(2, 'en').text).toContain('₪390')
+    expect(letter(2, 'ru').text).toContain('развёрнутый SEO-аудит')
+    // Promo over → no checkout link.
     const closed = {
-      links: { wa: 'w', report: null, unsubscribe: 'u', pro: null, proExpiresAtMs: null, caseUrl: (s: string) => s, pixel: null },
+      links: { wa: 'w', report: null, unsubscribe: 'u', pro: null, caseUrl: (s: string) => s, pixel: null },
     }
-    expect(letter(4, 'en', closed).text).not.toContain('₪')
-    expect(letter(3, 'en', closed).text).not.toContain('order/audit-pro-ads')
+    expect(letter(2, 'en', closed).text).not.toContain('order/audit-pro-ads')
+  })
+
+  it('last letter: gift + «do it for you»; after a talk only the gift', () => {
+    const last = letter(3, 'ru')
+    expect(last.subject).toBe('Подарок для example.co.il: набор рекламных баннеров')
+    expect(last.text).toContain('Это последнее письмо')
+    expect(last.text).toContain('«правки», «SEO», «аналитика» или «новый сайт»')
+    const after = letter(3, 'ru', { variant: 'after_talk' })
+    expect(after.text).toContain('Наше предложение остаётся в силе')
+    expect(after.text).not.toContain('«новый сайт»')
   })
 
   it('footer has the reason and unsubscribe link; HTML is RTL for Hebrew', () => {

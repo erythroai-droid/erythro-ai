@@ -4,8 +4,8 @@
  * Design: docs/architecture/audit-nurture-funnel.md §11.
  *
  *   new ─(reply / click)→ replied ─(we answered: set by hand)→ offer_sent
- *   offer_sent ─(7 days of silence)→ final letter 5 → silent
- *   offer_sent ─(client writes again)→ in_dialog (letter 5 cancelled)
+ *   offer_sent ─(7 days of silence)→ final letter (gift) → silent
+ *   offer_sent ─(client writes again)→ in_dialog (final letter cancelled)
  *   any ─(by hand)→ in_dialog / client / lost;  unsubscribe → do_not_contact
  */
 import { computeFinalLetterDueAt } from '@/lib/auditNurtureCopy'
@@ -25,9 +25,9 @@ export type LeadStatus = (typeof LEAD_STATUSES)[number]
 export const LEAD_STATUS_OPTIONS: Array<{ label: string; value: LeadStatus }> = [
   { label: 'New — follow-up series running', value: 'new' },
   { label: 'Replied — answer them', value: 'replied' },
-  { label: 'Offer sent — waiting (letter 5 after 7 silent days)', value: 'offer_sent' },
+  { label: 'Offer sent — waiting (final letter after 7 silent days)', value: 'offer_sent' },
   { label: 'In dialogue — no auto emails', value: 'in_dialog' },
-  { label: 'Silent — letter 5 sent', value: 'silent' },
+  { label: 'Silent — final letter sent', value: 'silent' },
   { label: 'Client', value: 'client' },
   { label: 'Declined', value: 'lost' },
   { label: 'No emails (opted out)', value: 'do_not_contact' },
@@ -51,8 +51,8 @@ function present(value: unknown): boolean {
 /**
  * Collection `beforeChange`: a status picked by hand in the admin.
  * - stamps `leadStatusAt`;
- * - «offer sent» schedules the final letter 5 (7 days, 09:00–10:59 Israel, not Saturday),
- *   unless letter 5 already went out; any other status cancels it;
+ * - «offer sent» schedules the final letter (7 days, 09:00–10:59 Israel, not Saturday),
+ *   unless the final letter already went out; any other status cancels it;
  * - any status but «new» stops a running series («Stopped by team»).
  * Only acts when `leadStatus` is in `data` and differs from the stored one.
  */
@@ -69,6 +69,8 @@ export function applyLeadStatusChange<T extends Record<string, unknown>>(
   const nowIso = new Date(nowMs).toISOString()
   const out: Record<string, unknown> = { ...data, leadStatusAt: next ? nowIso : null }
 
+  // `finalLetterAt` is stamped by every final letter (series end and «after talk»). The step check is
+  // only for the old 5-letter series; it must not be lowered to 3: stopped old series keep old steps.
   const finalAlreadySent =
     present(originalDoc?.finalLetterAt) || Number(originalDoc?.nurtureStep ?? 0) >= 5
   if (next === 'offer_sent' && !finalAlreadySent) {

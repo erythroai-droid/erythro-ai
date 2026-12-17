@@ -12,8 +12,8 @@
  *   LinkedIn · Facebook · Instagram · YouTube
  */
 
-const WHATSAPP_DISPLAY = '+972 50-530-8305'
-const WHATSAPP_URL = 'https://wa.me/972505308305'
+export const WHATSAPP_DISPLAY = '+972 50-530-8305'
+export const WHATSAPP_URL = 'https://wa.me/972505308305'
 
 const SOCIAL_LINKS = [
   { label: 'LinkedIn', href: 'https://www.linkedin.com/company/erythro-ai' },

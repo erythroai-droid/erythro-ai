@@ -14,7 +14,11 @@ import {
 } from '@/lib/mailSignature'
 
 export type NurtureLocale = 'en' | 'ru' | 'he'
-export type NurtureStep = 1 | 2 | 3 | 4 | 5
+/**
+ * 1 = findings + our numbers + small first job (analytics), 2 = Pro with the full SEO audit (₪390 / 72h),
+ * 3 = last letter: gift banners + «we can do it for you». Until 2026-12-17 the series had 5 letters.
+ */
+export type NurtureStep = 1 | 2 | 3
 export type NurturePillar = keyof AuditPillars
 
 /** Version of the opt-out checkbox text in the audit form (consent record on the submission). */
@@ -26,14 +30,14 @@ export function isAuditNurtureEnabled(): boolean {
   return v === '1' || v === 'true' || v === 'on'
 }
 
-/** Days after the series start (≈ report email) for steps 1…5. */
-export const NURTURE_STEP_DAYS: Record<NurtureStep, number> = { 1: 1, 2: 3, 3: 5, 4: 7, 5: 12 }
-export const NURTURE_LAST_STEP: NurtureStep = 5
-/** Lead status «offer sent»: this many days of silence → the final letter 5 (gift). */
+/** Days after the series start (≈ report email) for steps 1…3. */
+export const NURTURE_STEP_DAYS: Record<NurtureStep, number> = { 1: 1, 2: 3, 3: 7 }
+export const NURTURE_LAST_STEP: NurtureStep = 3
+/** Lead status «offer sent»: this many days of silence → the final letter (gift). */
 export const NURTURE_SILENCE_DAYS = 7
-/** How letter 5 reaches the client: email, or the team sends it by hand in WhatsApp. */
+/** How the final letter reaches the client: email, or the team sends it by hand in WhatsApp. */
 export type NurtureChannel = 'email' | 'whatsapp'
-/** Letter 5 opening: the series ran out (never talked) or the client went quiet after our answer. */
+/** Final letter opening: the series ran out (never talked) or the client went quiet after our answer. */
 export type NurtureFinalVariant = 'series' | 'after_talk'
 
 /** All scales at or above this → «site is in good shape» angle in letter 1. */
@@ -100,7 +104,7 @@ export function computeNurtureDueAt(input: {
   return computeDueAfterDays({ ...input, days: NURTURE_STEP_DAYS[input.step] })
 }
 
-/** Final letter 5 after «offer sent»: start + 7 days, same send window as the series. */
+/** Final letter after «offer sent»: start + 7 days, same send window as the series. */
 export function computeFinalLetterDueAt(input: { statusAtMs: number; seed: number; nowMs: number }): number {
   return computeDueAfterDays({
     startMs: input.statusAtMs,
@@ -142,6 +146,66 @@ export type NurtureAuditData = {
   mobilePerf: number | null
   /** Lighthouse mobile LCP display value, e.g. «9.1 s». */
   lcp: string | null
+  /** «Visibility in Google» block of the audit (customer searches, top-10); null when not run. */
+  search?: NurtureSearchData | null
+  /** Analytics / ad pixels found on the audited page; null when the audit has no list. */
+  tracking?: NurtureTrackingData | null
+}
+
+export type NurtureSearchData = {
+  /** Customer searches checked (brand searches excluded). */
+  checked: number
+  /** Of those, how many have the site in Google's top 10. */
+  inTop10: number
+}
+
+export type NurtureTrackingData = {
+  ga4: boolean
+  metaPixel: boolean
+  /** Microsoft Clarity or Hotjar. */
+  clickMap: boolean
+  /** Google Tag Manager: GA4 / pixels may sit inside it, so they are not called missing. */
+  gtm: boolean
+}
+
+/** `auditSummary.searchVisibility` (worker `pickSearchVisibility`) → letter 1 numbers. */
+export function nurtureSearchFromSummary(searchVisibility: unknown): NurtureSearchData | null {
+  if (!searchVisibility || typeof searchVisibility !== 'object') return null
+  const sv = searchVisibility as { status?: unknown; queries?: unknown }
+  if (sv.status != null && String(sv.status).toUpperCase() !== 'OK') return null
+  if (!Array.isArray(sv.queries)) return null
+  let checked = 0
+  let inTop10 = 0
+  for (const q of sv.queries as Array<{ brand?: unknown; position?: unknown }>) {
+    if (!q || q.brand) continue
+    checked++
+    const pos = Number(q.position)
+    if (q.position != null && Number.isFinite(pos) && pos >= 1 && pos <= 10) inTop10++
+  }
+  return checked > 0 ? { checked, inTop10 } : null
+}
+
+/** `auditSummary.detectedTechnologies` (names from the audit) → what the letter-1 offer is about. */
+export function nurtureTrackingFromTechnologies(list: unknown): NurtureTrackingData | null {
+  if (!Array.isArray(list)) return null
+  const names = new Set(list.map((v) => String(v)))
+  return {
+    ga4: names.has('Google Analytics 4'),
+    metaPixel: names.has('Meta Pixel'),
+    clickMap: names.has('Microsoft Clarity') || names.has('Hotjar'),
+    gtm: names.has('Google Tag Manager'),
+  }
+}
+
+type TrackingGap = 'ga4' | 'metaPixel' | 'clickMap'
+
+/** What we did not find. GA4 is not called missing behind GTM (it often loads from there). */
+function trackingGaps(t: NurtureTrackingData): TrackingGap[] {
+  const gaps: TrackingGap[] = []
+  if (!t.ga4 && !t.gtm) gaps.push('ga4')
+  if (!t.metaPixel) gaps.push('metaPixel')
+  if (!t.clickMap) gaps.push('clickMap')
+  return gaps
 }
 
 /** Business priority for ties: speed and forms cost inquiries first. */
@@ -177,7 +241,7 @@ function localizeLcp(lcp: string, locale: NurtureLocale): string {
   return `${num} s`
 }
 
-/* ------------------------------------------------------------------ portfolio lines (letter 2) */
+/* ------------------------------------------------------------------ portfolio lines (letter 1) */
 
 /**
  * Lab scores of our own projects, as published on the case pages (erythro.ai/portfolio/…, 2026-12-06).
@@ -238,11 +302,11 @@ const PORTFOLIO_LINES: PortfolioLine[] = [
   },
 ]
 
-/** Three lines: the one matching the weak scale first, then table order without repeats. */
-export function pickPortfolioLines(weak: NurturePillar | null): PortfolioLine[] {
+/** `count` lines (letter 1: two): the one matching the weak scale first, then table order without repeats. */
+export function pickPortfolioLines(weak: NurturePillar | null, count = 3): PortfolioLine[] {
   const first = weak ? PORTFOLIO_LINES.find((p) => p.first.includes(weak)) : undefined
   const rest = PORTFOLIO_LINES.filter((p) => p !== first && p.slug !== 'origin-coffee')
-  return [...(first ? [first] : []), ...rest].slice(0, 3)
+  return [...(first ? [first] : []), ...rest].slice(0, count)
 }
 
 /* ------------------------------------------------------------------ letter model */
@@ -257,10 +321,8 @@ export type NurtureLinks = {
   wa: string
   report: string | null
   unsubscribe: string
-  /** Pro ₪390 checkout (letters 3–4), null when the promo is over. */
+  /** Pro ₪390 checkout (letter 2), null when the promo is over. */
   pro: string | null
-  /** Pro promo end (letter 4 P.S.). */
-  proExpiresAtMs: number | null
   /** `/portfolio/{slug}` in the letter language. */
   caseUrl: (slug: string) => string
   /** Open-tracking pixel. */
@@ -273,11 +335,11 @@ export type NurtureLetterInput = {
   orderId: string
   audit: NurtureAuditData
   links: NurtureLinks
-  /** Letter 5 only: opening variant (default «series»). */
+  /** Final letter only: opening variant (default «series»). */
   variant?: NurtureFinalVariant
-  /** Letter 5 only: add the white-label partnership paragraph. */
+  /** Final letter only: add the white-label partnership paragraph. */
   partner?: boolean
-  /** Letter 5 only: «whatsapp» = text for the team to send by hand (no email links). */
+  /** Final letter only: «whatsapp» = text for the team to send by hand (no email links). */
   channel?: NurtureChannel
 }
 
@@ -296,28 +358,36 @@ type Copy = {
   pillarName: Record<NurturePillar, string>
   problem: Record<NurturePillar, (a: NurtureAuditData, weakScore: number) => string>
   firstStep: Record<NurturePillar, string>
-  weakLine: (key: NurturePillar, score: number, a: NurtureAuditData) => string
   waLabel: string
   reportLabel: string
   footer: (site: string) => string
   unsubscribe: string
-  date: (ms: number) => string
+  /** Letter 1: findings, SEO, our own numbers, a small first job (analytics + ad pixels). */
   s1: {
     subject: (site: string) => string
     intro: (site: string, score: number | null, weak: string, weakScore: number) => string
     introNoData: (site: string, score: number | null) => string
     good: (site: string, score: number | null) => string
     goodGrowth: (weak: string, weakScore: number, step: string) => string
+    /** SEO from the «Visibility in Google» block: customer searches, site in the top 10. */
+    seoSearch: (site: string, s: NurtureSearchData) => string
+    /** SEO without that block: the SEO scale. */
+    seoScore: (score: number) => string
+    portfolioIntro: string
+    tracking: {
+      /** Names of what was not found, in letter order. */
+      gapName: Record<TrackingGap, string>
+      missing: (site: string, names: string) => string
+      allSet: string
+      unknown: string
+    }
+    /** «a, b and c». */
+    joinList: (items: string[]) => string
     cta: (wa: MailLink) => MailPara
     report: (link: MailLink) => MailPara
   }
+  /** Letter 2: the full Pro audit with the expanded SEO audit, ₪390 for 72 hours. */
   s2: {
-    subject: string
-    intro: (site: string, weakLine: string | null) => string
-    after: string
-    cta: (site: string, wa: MailLink) => MailPara
-  }
-  s3: {
     subject: (site: string) => string
     lines: string[]
     optFree: (wa: MailLink) => MailPara
@@ -325,14 +395,11 @@ type Copy = {
     proLabel: string
     optProClosed: string
   }
-  s4: {
-    subject: string
-    lines: string[]
-    cta: (wa: MailLink) => MailPara
-    ps: (date: string, pro: MailLink) => MailPara
-  }
-  /** Last letter: gift set of ad banners (attached; sent only once they are uploaded). */
-  s5: {
+  /**
+   * Last letter: gift set of ad banners (attached; sent only once they are uploaded) and
+   * «we can do it for you». Also the «after talk» letter after «Offer sent» + 7 silent days.
+   */
+  s3: {
     subject: (site: string) => string
     /** Opening of the series letter (we never talked). */
     last: string
@@ -340,6 +407,8 @@ type Copy = {
     /** Opening after a conversation: they replied, got our answer and went quiet (7 days). */
     afterTalk: (site: string) => string
     formats: Record<NurtureChannel, string>
+    /** Series letter only: fixes, SEO, analytics or a new site — reply with one word. */
+    doForYou: string
     /** «Colleague / partner» lead: white-label reports under their brand. */
     partner: string
     contact: (wa: MailLink) => MailPara
@@ -388,28 +457,10 @@ const RU: Copy = {
     security: 'Первый шаг: попросить хостинг или разработчика включить защитные HTTPS-заголовки (HSTS, CSP).',
     ai: 'Первый шаг: страница FAQ с короткими прямыми ответами на вопросы клиентов.',
   },
-  weakLine: (key, score, a) => {
-    if (key === 'speed') {
-      const lcp = lcpOr(a, 'ru')
-      return `скорость на мобильном ${a.mobilePerf ?? score}/100${lcp ? `, главный экран грузится ${lcp}` : ''}`
-    }
-    const names: Record<NurturePillar, string> = {
-      speed: '',
-      leads: 'путь к заявке',
-      seo: 'техническое SEO',
-      security: 'безопасность',
-      ai: 'готовность к AI-поиску',
-    }
-    return `${names[key]} — ${score}/100`
-  },
   waLabel: 'напишите в WhatsApp',
   reportLabel: 'открыть',
   footer: (site) => `Вы получили это письмо, потому что заказали аудит ${site} на erythro.ai.`,
   unsubscribe: 'Отписаться',
-  date: (ms) => {
-    const p = zonedParts(ms)
-    return `${String(p.d).padStart(2, '0')}.${String(p.mo).padStart(2, '0')} в ${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}`
-  },
   s1: {
     subject: (site) => `${site}: что я бы исправил первым`,
     intro: (site, score, weak, weakScore) =>
@@ -420,31 +471,40 @@ const RU: Copy = {
       `Это Вадим из Erythro.ai. Наш AI-агент проверил ${site}: ${score ?? '—'}/100 — сайт в хорошем состоянии, это выше большинства сайтов, которые мы проверяем.`,
     goodGrowth: (weak, weakScore, step) =>
       `Самый заметный резерв для роста — ${weak} (${weakScore}/100). ${step}`,
+    seoSearch: (site, s) =>
+      s.inTop10 === 0
+        ? `SEO мы тоже проверяем. По ${s.checked} ${s.checked === 1 ? 'запросу' : 'запросам'}, по которым вас ищут клиенты, ${site} нет в первой десятке Google — эти клиенты видят конкурентов.`
+        : `SEO мы тоже проверяем. По запросам, по которым вас ищут клиенты, ${site} в первой десятке Google — ${s.inTop10} из ${s.checked}.`,
+    seoScore: (score) => `SEO мы тоже проверяем: оценка SEO в вашем отчёте — ${score}/100.`,
+    portfolioIntro:
+      'Для сравнения — наши сайты 2026 года, все с полноэкранной анимацией (замеры Google PageSpeed / Lighthouse):',
+    tracking: {
+      gapName: {
+        ga4: 'Google Analytics',
+        metaPixel: 'пиксель Meta (Facebook / Instagram)',
+        clickMap: 'карту кликов',
+      },
+      missing: (site, names) =>
+        `Небольшая работа, с которой можно начать: на главной странице ${site} мы не нашли ${names}. Без этих данных рекламу приходится настраивать вслепую. Подключим недостающее и настроим событие «заявка» — и вы увидите, откуда приходят клиенты и что они делают на сайте. По этим данным настраивается реклама. Это 1–2 дня.`,
+      allSet:
+        'Небольшая работа, с которой можно начать: аналитика на сайте уже стоит — проверим, что заявки в ней считаются правильно и передаются в Google Ads и Meta. Если события настроены не так, реклама оптимизируется не на те действия. Это 1–2 дня.',
+      unknown:
+        'Небольшая работа, с которой можно начать: подключим Google Analytics 4, пиксель Meta (Facebook / Instagram) и карту кликов Microsoft Clarity, настроим событие «заявка» — и вы увидите, откуда приходят клиенты и что они делают на сайте. По этим данным настраивается реклама. Это 1–2 дня.',
+    },
+    joinList: (items) =>
+      items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} и ${items[items.length - 1]}`,
     cta: (wa) => [
-      'Если хотите, напишу короткий разбор вашего отчёта: что исправить первым и сколько это займёт времени. Бесплатно и без обязательств — просто ответьте «разбор» на это письмо или ',
+      'Если хотите, напишу короткий разбор вашего отчёта: что исправить первым и сколько это займёт времени. Бесплатно и без обязательств — ответьте «разбор» на это письмо (или «аналитика», если хотите начать с неё) либо ',
       wa,
       '.',
     ],
     report: (link) => ['Ваш отчёт: ', link],
   },
   s2: {
-    subject: 'Какие показатели у сайтов, которые делаем мы',
-    intro: (site, weakLine) =>
-      weakLine
-        ? `В отчёте у ${site}: ${weakLine}. Для сравнения — наши сайты 2026 года (замеры Google PageSpeed / Lighthouse):`
-        : 'Для сравнения с вашим отчётом — наши сайты 2026 года (замеры Google PageSpeed / Lighthouse):',
-    after: 'Все они — с полноэкранной анимацией и всё равно в зелёной зоне.',
-    cta: (site, wa) => [
-      `Можно ли довести ${site} до таких цифр и что для этого нужно — напишу в коротком разборе. Ответьте «разбор» или `,
-      wa,
-      '.',
-    ],
-  },
-  s3: {
-    subject: (site) => `ChatGPT рекомендует ${site}?`,
+    subject: (site) => `Находят ли ${site} в Google и в AI-поиске?`,
     lines: [
-      'В бесплатном отчёте блок AI-видимости закрыт — а это вопрос, который всё чаще решает, кому позвонит клиент: кого назовёт ChatGPT, когда человек попросит посоветовать компанию вроде вашей.',
-      'Полный аудит Pro это проверяет: 60+ пунктов, обход до 10 страниц воронки, AI-видимость и готовность к AI-агентам, план правок, отчёт HTML + PDF.',
+      'Бесплатный отчёт — это короткая проверка: несколько запросов клиентов, а блок AI-видимости закрыт. А именно здесь решается, кому позвонит клиент: кого Google покажет в первой десятке и кого назовёт AI-ответ, когда человек ищет компанию вроде вашей.',
+      'Полный аудит Pro включает развёрнутый SEO-аудит: 15 запросов клиентов на каждом языке сайта, позиции в топ-20 Google, поиск по названию компании, кого советует AI-ответ Google и какие конкуренты стоят выше вас. Плюс 60+ пунктов проверки, обход до 10 страниц воронки, готовность к AI-агентам, план правок и отчёт HTML + PDF.',
       'Два варианта:',
     ],
     optFree: (wa) => [
@@ -456,20 +516,7 @@ const RU: Copy = {
     proLabel: 'оформить Pro',
     optProClosed: '2. Или заказать полный аудит Pro — напишите, пришлю ссылку.',
   },
-  s4: {
-    subject: 'Сделать это за вас?',
-    lines: [
-      'Многие после аудита говорят: «понятно, что исправлять, но некому».',
-      'Можем взять на себя: правки по вашему отчёту (скорость, формы, SEO, безопасность, AI-видимость) — или, если сайт устарел, новый сайт под ключ.',
-    ],
-    cta: (wa) => [
-      'Ответьте одним словом — «правки» или «новый сайт» — и я пришлю план по шагам со сроками и стоимостью. Или ',
-      wa,
-      '.',
-    ],
-    ps: (date, pro) => [`P.S. Цена ₪390 на полный аудит Pro действует до ${date}: `, pro],
-  },
-  s5: {
+  s3: {
     subject: (site) => `Подарок для ${site}: набор рекламных баннеров`,
     last: 'Это последнее письмо нашей рассылки.',
     neverTalked: (site) =>
@@ -480,6 +527,8 @@ const RU: Copy = {
       email: 'Баннеры во вложении, в трёх форматах: 16:9, 1:1 и 9:16 — для рекламы в соцсетях, сторис и на сайтах.',
       whatsapp: 'Баннеры прикрепляю ниже, в трёх форматах: 16:9, 1:1 и 9:16 — для рекламы в соцсетях, сторис и на сайтах.',
     },
+    doForYou:
+      'Многие после аудита говорят: «понятно, что исправлять, но некому». Можем взять это на себя: правки по отчёту (скорость, формы, безопасность, AI-видимость), SEO — от развёрнутого аудита до правок, установку аналитики и пикселей для рекламы или новый сайт под ключ. Ответьте одним словом — «правки», «SEO», «аналитика» или «новый сайт» — и я пришлю план по шагам со сроками и стоимостью.',
     partner:
       'И ещё одно. Если вы работаете с сайтами клиентов — маркетинг, разработка, обучение, — предлагаем партнёрство: наш AI-агент проверяет сайты ваших клиентов, а отчёты выходят под вашим брендом, с вашим логотипом и контактами. Интересно — ответьте «партнёрство».',
     contact: (wa) => [
@@ -527,29 +576,10 @@ const EN: Copy = {
     security: 'First step: ask your host or developer to enable HTTPS security headers (HSTS, CSP).',
     ai: 'First step: an FAQ page with short, direct answers to customer questions.',
   },
-  weakLine: (key, score, a) => {
-    if (key === 'speed') {
-      const lcp = lcpOr(a, 'en')
-      return `mobile speed ${a.mobilePerf ?? score}/100${lcp ? `, main screen loads in ${lcp}` : ''}`
-    }
-    const names: Record<NurturePillar, string> = {
-      speed: '',
-      leads: 'path to an inquiry',
-      seo: 'technical SEO',
-      security: 'security',
-      ai: 'AI search readiness',
-    }
-    return `${names[key]} ${score}/100`
-  },
   waLabel: 'message me on WhatsApp',
   reportLabel: 'open',
   footer: (site) => `You received this email because you requested an audit of ${site} on erythro.ai.`,
   unsubscribe: 'Unsubscribe',
-  date: (ms) => {
-    const p = zonedParts(ms)
-    const month = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short' }).format(new Date(ms))
-    return `${month} ${p.d}, ${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')} (Israel time)`
-  },
   s1: {
     subject: (site) => `${site}: what I would fix first`,
     intro: (site, score, weak, weakScore) =>
@@ -560,31 +590,40 @@ const EN: Copy = {
       `This is Vadym from Erythro.ai. Our AI agent checked ${site}: ${score ?? '—'}/100 — the site is in good shape, better than most sites we check.`,
     goodGrowth: (weak, weakScore, step) =>
       `The biggest room for growth is ${weak} (${weakScore}/100). ${step}`,
+    seoSearch: (site, s) =>
+      s.inTop10 === 0
+        ? `We check SEO too. For the ${s.checked} ${s.checked === 1 ? 'search' : 'searches'} your customers use to find a business like yours, ${site} is not on the first page of Google — those customers see your competitors instead.`
+        : `We check SEO too. For the searches your customers use, ${site} is on the first page of Google for ${s.inTop10} of ${s.checked}.`,
+    seoScore: (score) => `We check SEO too: the SEO score in your report is ${score}/100.`,
+    portfolioIntro:
+      'For comparison, here are our 2026 sites, all with full-screen animation (Google PageSpeed / Lighthouse):',
+    tracking: {
+      gapName: {
+        ga4: 'Google Analytics',
+        metaPixel: 'the Meta pixel (Facebook / Instagram)',
+        clickMap: 'a click map',
+      },
+      missing: (site, names) =>
+        `A small job to start with: we didn’t find ${names} on the ${site} home page. Without that data, ads are set up blind. We’ll add what’s missing and set up an “inquiry” event — so you see where your customers come from and what they do on the site. Ad campaigns are tuned on this data. It takes 1–2 days.`,
+      allSet:
+        'A small job to start with: your site already has analytics — we’ll check that inquiries are counted correctly and passed on to Google Ads and Meta. If the events are set up wrong, ads optimise for the wrong actions. It takes 1–2 days.',
+      unknown:
+        'A small job to start with: we’ll add Google Analytics 4, the Meta pixel (Facebook / Instagram) and a Microsoft Clarity click map, and set up an “inquiry” event — so you see where your customers come from and what they do on the site. Ad campaigns are tuned on this data. It takes 1–2 days.',
+    },
+    joinList: (items) =>
+      items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`,
     cta: (wa) => [
-      'If you like, I’ll write you a short review of your report: what to fix first and how long it takes. Free, no strings attached — just reply “review” to this email or ',
+      'If you like, I’ll write you a short review of your report: what to fix first and how long it takes. Free, no strings attached — just reply “review” to this email (or “analytics” if you’d like to start there), or ',
       wa,
       '.',
     ],
     report: (link) => ['Your report: ', link],
   },
   s2: {
-    subject: 'The numbers our own sites hit',
-    intro: (site, weakLine) =>
-      weakLine
-        ? `In the report, ${site} has ${weakLine}. For comparison, here are our 2026 sites (Google PageSpeed / Lighthouse):`
-        : 'To compare with your report, here are our 2026 sites (Google PageSpeed / Lighthouse):',
-    after: 'All of them run full-screen animation and still stay in the green.',
-    cta: (site, wa) => [
-      `Whether ${site} can reach numbers like these, and what it would take — I’ll put it in a short written review. Reply “review” or `,
-      wa,
-      '.',
-    ],
-  },
-  s3: {
-    subject: (site) => `Does ChatGPT recommend ${site}?`,
+    subject: (site) => `Do Google and AI search find ${site}?`,
     lines: [
-      'In the free report, the AI visibility section is locked — and it more and more often decides who a customer calls: which company ChatGPT names when someone asks it to recommend a business like yours.',
-      'The full Pro audit checks this: 60+ points, a crawl of up to 10 funnel pages, AI visibility and AI-agent readiness, a fix plan, and an HTML + PDF report.',
+      'The free report is a short check: a few customer searches, and the AI visibility section is locked. Yet this is exactly what decides who a customer calls: who Google shows on the first page and who the AI answer names when someone looks for a business like yours.',
+      'The full Pro audit includes an in-depth SEO audit: 15 customer searches in each language of your site, positions in Google’s top 20, searches for your company name, who Google’s AI answer recommends and which competitors rank above you. Plus 60+ checks, a crawl of up to 10 funnel pages, AI-agent readiness, a fix plan and an HTML + PDF report.',
       'Two options:',
     ],
     optFree: (wa) => [
@@ -596,20 +635,7 @@ const EN: Copy = {
     proLabel: 'order Pro',
     optProClosed: '2. Or order the full Pro audit — reply and I’ll send you a link.',
   },
-  s4: {
-    subject: 'Want us to do it for you?',
-    lines: [
-      'After an audit, many people tell us: “I know what to fix, but there is no one to do it.”',
-      'We can take it on: fixes from your report (speed, forms, SEO, security, AI visibility) — or, if the site is outdated, a new turnkey site.',
-    ],
-    cta: (wa) => [
-      'Reply with one word — “fixes” or “new site” — and I’ll send you a step-by-step plan with timing and cost. Or ',
-      wa,
-      '.',
-    ],
-    ps: (date, pro) => [`P.S. The ₪390 price for the full Pro audit holds until ${date}: `, pro],
-  },
-  s5: {
+  s3: {
     subject: (site) => `A gift for ${site}: a set of ad banners`,
     last: 'This is the last email in our series.',
     neverTalked: (site) =>
@@ -620,6 +646,8 @@ const EN: Copy = {
       email: 'The banners are attached in three formats — 16:9, 1:1 and 9:16 — for social media ads, stories and websites.',
       whatsapp: 'I’m attaching the banners below in three formats — 16:9, 1:1 and 9:16 — for social media ads, stories and websites.',
     },
+    doForYou:
+      'After an audit, many people tell us: “I know what to fix, but there is no one to do it.” We can take it on: fixes from your report (speed, forms, security, AI visibility), SEO — from an in-depth audit to the fixes, analytics and ad pixel setup, or a new turnkey site. Reply with one word — “fixes”, “SEO”, “analytics” or “new site” — and I’ll send you a step-by-step plan with timing and cost.',
     partner:
       'One more thing. If you work on your clients’ websites — marketing, development or training — we offer a partnership: our AI agent audits your clients’ sites, and the reports go out under your brand, with your logo and contact details. Interested? Just reply “partnership”.',
     contact: (wa) => [
@@ -668,28 +696,10 @@ const HE: Copy = {
     security: 'צעד ראשון: לבקש מחברת האחסון או מהמפתח להפעיל כותרות אבטחה של HTTPS (HSTS, CSP).',
     ai: 'צעד ראשון: עמוד שאלות נפוצות עם תשובות קצרות וישירות.',
   },
-  weakLine: (key, score, a) => {
-    if (key === 'speed') {
-      const lcp = lcpOr(a, 'he')
-      return `מהירות במובייל ${ltr(`${a.mobilePerf ?? score}/100`)}${lcp ? `, והמסך הראשי נטען תוך ${lcp}` : ''}`
-    }
-    const names: Record<NurturePillar, string> = {
-      speed: '',
-      leads: 'הדרך לפנייה',
-      seo: 'SEO טכני',
-      security: 'אבטחה',
-      ai: 'מוכנות לחיפוש AI',
-    }
-    return `${names[key]} ${ltr(`${score}/100`)}`
-  },
   waLabel: 'כתבו לי ב-WhatsApp',
   reportLabel: 'פתיחה',
   footer: (site) => `קיבלתם את המייל כי הזמנתם ביקורת ל-${site} ב-erythro.ai.`,
   unsubscribe: 'הסרה מרשימת התפוצה',
-  date: (ms) => {
-    const p = zonedParts(ms)
-    return `${String(p.d).padStart(2, '0')}.${String(p.mo).padStart(2, '0')} בשעה ${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}`
-  },
   s1: {
     subject: (site) => `${site}: מה הייתי מתקן קודם`,
     intro: (site, score, weak, weakScore) =>
@@ -700,31 +710,44 @@ const HE: Copy = {
       `כאן ודים מ-Erythro.ai. סוכן ה-AI שלנו בדק את ${site}: ${ltr(`${score ?? '—'}/100`)} — האתר במצב טוב, טוב יותר מרוב האתרים שאנחנו בודקים.`,
     goodGrowth: (weak, weakScore, step) =>
       `המקום הגדול ביותר לצמיחה הוא ${weak} ${ltr(`(${weakScore}/100)`)}. ${step}`,
+    seoSearch: (site, s) =>
+      s.inTop10 === 0
+        ? `אנחנו בודקים גם SEO. ${s.checked === 1 ? 'בחיפוש שבו' : `ב-${s.checked} חיפושים שבהם`} לקוחות מחפשים עסק כמו שלכם, ${site} לא מופיע בעשירייה הראשונה של גוגל — הלקוחות האלה רואים את המתחרים.`
+        : `אנחנו בודקים גם SEO. בחיפושים שבהם לקוחות מחפשים אתכם, ${site} מופיע בעשירייה הראשונה של גוגל ב-${s.inTop10} מתוך ${s.checked}.`,
+    seoScore: (score) => `אנחנו בודקים גם SEO: ציון ה-SEO בדוח שלכם הוא ${ltr(`${score}/100`)}.`,
+    portfolioIntro:
+      'להשוואה — האתרים שלנו מ-2026, כולם עם אנימציה במסך מלא (מדידות Google PageSpeed / Lighthouse):',
+    tracking: {
+      gapName: {
+        ga4: 'Google Analytics',
+        metaPixel: 'פיקסל של Meta (פייסבוק / אינסטגרם)',
+        clickMap: 'מפת קליקים',
+      },
+      missing: (site, names) =>
+        `עבודה קטנה שאפשר להתחיל ממנה: בעמוד הבית של ${site} לא מצאנו ${names}. בלי הנתונים האלה מגדירים פרסום בעיניים עצומות. נתקין את מה שחסר ונגדיר אירוע "פנייה" — ותראו מאיפה מגיעים הלקוחות ומה הם עושים באתר. לפי הנתונים האלה מכוונים את הקמפיינים. זה לוקח 1–2 ימים.`,
+      allSet:
+        'עבודה קטנה שאפשר להתחיל ממנה: באתר כבר מותקנת אנליטיקה — נבדוק שהפניות נספרות נכון ומועברות ל-Google Ads ול-Meta. אם האירועים מוגדרים לא נכון, הפרסום עושה אופטימיזציה לפעולות הלא נכונות. זה לוקח 1–2 ימים.',
+      unknown:
+        'עבודה קטנה שאפשר להתחיל ממנה: נתקין Google Analytics 4, פיקסל של Meta (פייסבוק / אינסטגרם) ומפת קליקים של Microsoft Clarity, ונגדיר אירוע "פנייה" — ותראו מאיפה מגיעים הלקוחות ומה הם עושים באתר. לפי הנתונים האלה מכוונים את הקמפיינים. זה לוקח 1–2 ימים.',
+    },
+    // Hebrew «and» is a prefix: «ו» before a Hebrew word, «ו-» before a Latin one.
+    joinList: (items) => {
+      if (items.length <= 1) return items[0] ?? ''
+      const last = items[items.length - 1]!
+      return `${items.slice(0, -1).join(', ')} ${/^[A-Za-z]/.test(last) ? 'ו-' : 'ו'}${last}`
+    },
     cta: (wa) => [
-      'אם תרצו, אכתוב לכם סקירה קצרה של הדוח: מה לתקן קודם וכמה זמן זה ייקח. בחינם וללא התחייבות — פשוט השיבו "סקירה" למייל הזה או ',
+      'אם תרצו, אכתוב לכם סקירה קצרה של הדוח: מה לתקן קודם וכמה זמן זה ייקח. בחינם וללא התחייבות — פשוט השיבו "סקירה" למייל הזה (או "אנליטיקה", אם תרצו להתחיל ממנה) או ',
       wa,
       '.',
     ],
     report: (link) => ['הדוח שלכם: ', link],
   },
   s2: {
-    subject: 'אילו מדדים יש לאתרים שאנחנו בונים',
-    intro: (site, weakLine) =>
-      weakLine
-        ? `בדוח, ל-${site} יש ${weakLine}. להשוואה — האתרים שלנו מ-2026 (מדידות Google PageSpeed / Lighthouse):`
-        : 'להשוואה עם הדוח שלכם — האתרים שלנו מ-2026 (מדידות Google PageSpeed / Lighthouse):',
-    after: 'כולם עם אנימציה במסך מלא, ועדיין באזור הירוק.',
-    cta: (site, wa) => [
-      `האם אפשר להביא את ${site} למספרים כאלה ומה צריך בשביל זה — אכתוב לכם בסקירה קצרה. השיבו "סקירה" או `,
-      wa,
-      '.',
-    ],
-  },
-  s3: {
-    subject: (site) => `ChatGPT ממליץ על ${site}?`,
+    subject: (site) => `גוגל וחיפוש ה-AI מוצאים את ${site}?`,
     lines: [
-      'בדוח החינמי, חלק הנראות ב-AI נעול — וזו שאלה שיותר ויותר מכריעה למי הלקוח יתקשר: איזו חברה ChatGPT ימליץ עליה כשמבקשים ממנו המלצה על עסק כמו שלכם.',
-      'ביקורת Pro המלאה בודקת את זה: 60+ בדיקות, סריקה של עד 10 דפי משפך, נראות ב-AI ומוכנות לסוכני AI, תוכנית תיקונים ודוח HTML + PDF.',
+      'הדוח החינמי הוא בדיקה קצרה: כמה חיפושים של לקוחות, וחלק הנראות ב-AI נעול. ובדיוק כאן נקבע למי הלקוח יתקשר: את מי גוגל יציג בעשירייה הראשונה ועל מי תמליץ תשובת ה-AI, כשמחפשים עסק כמו שלכם.',
+      'ביקורת Pro המלאה כוללת ביקורת SEO מורחבת: 15 חיפושים של לקוחות בכל שפה של האתר, מיקומים ב-20 התוצאות הראשונות בגוגל, חיפוש לפי שם החברה, על מי ממליצה תשובת ה-AI של גוגל ואילו מתחרים מדורגים מעליכם. ובנוסף 60+ בדיקות, סריקה של עד 10 דפי משפך, מוכנות לסוכני AI, תוכנית תיקונים ודוח HTML + PDF.',
       'שתי אפשרויות:',
     ],
     optFree: (wa) => [
@@ -736,20 +759,7 @@ const HE: Copy = {
     proLabel: 'להזמנת Pro',
     optProClosed: '2. או להזמין את ביקורת Pro המלאה — השיבו ואשלח קישור.',
   },
-  s4: {
-    subject: 'שנעשה את זה בשבילכם?',
-    lines: [
-      'אחרי ביקורת, רבים אומרים לנו: "ברור מה לתקן, אבל אין מי שיעשה את זה".',
-      'אנחנו יכולים לקחת את זה על עצמנו: תיקונים לפי הדוח (מהירות, טפסים, SEO, אבטחה, נראות ב-AI) — או, אם האתר מיושן, אתר חדש מקצה לקצה.',
-    ],
-    cta: (wa) => [
-      'השיבו במילה אחת — "תיקונים" או "אתר חדש" — ואשלח לכם תוכנית שלב אחר שלב, עם לוחות זמנים ומחיר. או ',
-      wa,
-      '.',
-    ],
-    ps: (date, pro) => [`נ.ב. המחיר ₪390 לביקורת Pro המלאה בתוקף עד ${date}: `, pro],
-  },
-  s5: {
+  s3: {
     subject: (site) => `מתנה עבור ${site}: סט באנרים לפרסום`,
     last: 'זה המייל האחרון בסדרה שלנו.',
     neverTalked: (site) =>
@@ -760,6 +770,8 @@ const HE: Copy = {
       email: `הבאנרים מצורפים בשלושה פורמטים — ${ltr('16:9')}, ${ltr('1:1')} ו-${ltr('9:16')} — לפרסום ברשתות החברתיות, בסטוריז ובאתרים.`,
       whatsapp: `מצרף כאן את הבאנרים בשלושה פורמטים — ${ltr('16:9')}, ${ltr('1:1')} ו-${ltr('9:16')} — לפרסום ברשתות החברתיות, בסטוריז ובאתרים.`,
     },
+    doForYou:
+      'אחרי ביקורת, רבים אומרים לנו: "ברור מה לתקן, אבל אין מי שיעשה את זה". אנחנו יכולים לקחת את זה על עצמנו: תיקונים לפי הדוח (מהירות, טפסים, אבטחה, נראות ב-AI), SEO — מביקורת מורחבת ועד התיקונים, התקנת אנליטיקה ופיקסלים לפרסום, או אתר חדש מקצה לקצה. השיבו במילה אחת — "תיקונים", "SEO", "אנליטיקה" או "אתר חדש" — ואשלח לכם תוכנית שלב אחר שלב, עם לוחות זמנים ומחיר.',
     partner:
       'ועוד דבר אחד. אם אתם עובדים עם אתרים של לקוחות — שיווק, פיתוח או הדרכה — אנחנו מציעים שותפות: סוכן ה-AI שלנו בודק את האתרים של הלקוחות שלכם, והדוחות יוצאים תחת המותג שלכם, עם הלוגו ופרטי הקשר שלכם. מעניין אתכם? השיבו "שותפות".',
     contact: (wa) => [
@@ -814,65 +826,67 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
         paras.push([c.s1.intro(site, audit.score, c.pillarName[weak.key], weak.score)])
         paras.push([`${c.problem[weak.key](audit, weak.score)} ${c.firstStep[weak.key]}`])
       }
+      // SEO: the «Visibility in Google» numbers, else the SEO scale (not repeated when it is the weak one).
+      const seoScore = audit.pillars?.seo
+      if (audit.search) {
+        paras.push([c.s1.seoSearch(site, audit.search)])
+      } else if (seoScore != null && Number.isFinite(seoScore) && weak?.key !== 'seo') {
+        paras.push([c.s1.seoScore(seoScore)])
+      }
+      // Our own numbers (was letter 2): two case lines, the one for the weak scale first.
+      const portfolio: MailPart[] = [c.s1.portfolioIntro]
+      for (const line of pickPortfolioLines(weak?.key ?? null, 2)) {
+        portfolio.push('\n— ', { href: links.caseUrl(line.slug), label: line.name }, `: ${line.metrics[locale]}`)
+      }
+      paras.push(portfolio)
+      // A small first job: analytics + ad pixels, by what the audit found on the page.
+      const tracking = audit.tracking
+      if (!tracking) {
+        paras.push([c.s1.tracking.unknown])
+      } else {
+        const gaps = trackingGaps(tracking)
+        paras.push([
+          gaps.length
+            ? c.s1.tracking.missing(site, c.s1.joinList(gaps.map((g) => c.s1.tracking.gapName[g])))
+            : c.s1.tracking.allSet,
+        ])
+      }
       paras.push(c.s1.cta(wa))
       paras.push(signaturePara(locale, links.wa))
       if (links.report) paras.push(c.s1.report({ href: links.report, label: c.reportLabel }))
       return paras
     }
     case 2: {
-      const lines = pickPortfolioLines(weak?.key ?? null)
-      const paras: MailPara[] = [
-        [c.hello],
-        [c.s2.intro(site, weak ? c.weakLine(weak.key, weak.score, audit) : null)],
-      ]
-      const list: MailPart[] = []
-      lines.forEach((line, i) => {
-        if (i > 0) list.push('\n')
-        list.push('— ', { href: links.caseUrl(line.slug), label: line.name }, `: ${line.metrics[locale]}`)
-      })
-      paras.push(list)
-      paras.push([c.s2.after])
-      paras.push(c.s2.cta(site, wa))
-      paras.push(signaturePara(locale, links.wa))
-      return paras
-    }
-    case 3: {
-      const paras: MailPara[] = [[c.hello], ...c.s3.lines.map((l) => [l])]
-      paras.push(c.s3.optFree(wa))
+      const paras: MailPara[] = [[c.hello], ...c.s2.lines.map((l) => [l])]
+      paras.push(c.s2.optFree(wa))
       paras.push(
-        links.pro ? c.s3.optPro({ href: links.pro, label: c.s3.proLabel }) : [c.s3.optProClosed],
+        links.pro ? c.s2.optPro({ href: links.pro, label: c.s2.proLabel }) : [c.s2.optProClosed],
       )
       paras.push(signaturePara(locale, links.wa))
       return paras
     }
-    case 4: {
-      const paras: MailPara[] = [[c.hello], ...c.s4.lines.map((l) => [l])]
-      paras.push(c.s4.cta(wa))
-      paras.push(signaturePara(locale, links.wa))
-      if (links.pro && links.proExpiresAtMs != null) {
-        paras.push(c.s4.ps(c.date(links.proExpiresAtMs), { href: links.pro, label: c.s3.proLabel }))
-      }
-      return paras
-    }
-    case 5:
+    case 3:
     default: {
       const channel = input.channel ?? 'email'
+      const afterTalk = input.variant === 'after_talk'
       const paras: MailPara[] = [[c.hello]]
-      if (input.variant === 'after_talk') {
-        paras.push([c.s5.afterTalk(site)])
+      if (afterTalk) {
+        paras.push([c.s3.afterTalk(site)])
       } else {
-        if (channel === 'email') paras.push([c.s5.last])
-        paras.push([c.s5.neverTalked(site)])
+        if (channel === 'email') paras.push([c.s3.last])
+        paras.push([c.s3.neverTalked(site)])
       }
-      paras.push([c.s5.formats[channel]])
-      if (input.partner) paras.push([c.s5.partner])
+      paras.push([c.s3.formats[channel]])
+      // Series letter: the «we can do it for you» offer (was letter 4). After a talk they already have our offer.
+      if (!afterTalk) paras.push([c.s3.doForYou])
+      if (input.partner) paras.push([c.s3.partner])
       if (channel === 'email') {
         const phone = locale === 'he' ? ltr(NURTURE_WHATSAPP_DISPLAY) : NURTURE_WHATSAPP_DISPLAY
-        paras.push(c.s5.contact({ href: links.wa, label: phone }))
+        paras.push(c.s3.contact({ href: links.wa, label: phone }))
       } else {
-        paras.push([c.s5.contactWa])
+        paras.push([c.s3.contactWa])
       }
-      paras.push([c.s5.thanks])
+      paras.push([c.s3.thanks])
       paras.push(channel === 'email' ? signaturePara(locale, links.wa) : [c.signer])
       return paras
     }
@@ -885,14 +899,10 @@ function subjectOf(input: NurtureLetterInput, c: Copy): string {
     case 1:
       return c.s1.subject(site)
     case 2:
-      return c.s2.subject
+      return c.s2.subject(site)
     case 3:
-      return c.s3.subject(site)
-    case 4:
-      return c.s4.subject
-    case 5:
     default:
-      return c.s5.subject(site)
+      return c.s3.subject(site)
   }
 }
 

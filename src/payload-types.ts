@@ -1153,7 +1153,7 @@ export interface ContactSubmission {
    */
   mailNoticeVersion?: string | null;
   /**
-   * Set by hand. «Offer sent» after you answered the client: if they stay silent 7 days, letter 5 (gift banners) goes out; if they write again, it becomes «In dialogue». Any status but «New» stops the series.
+   * Set by hand. «Offer sent» after you answered the client: if they stay silent 7 days, the final letter (gift banners) goes out; if they write again, it becomes «In dialogue». Any status but «New» stops the series.
    */
   leadStatus?:
     | ('new' | 'replied' | 'offer_sent' | 'in_dialog' | 'silent' | 'client' | 'lost' | 'do_not_contact')

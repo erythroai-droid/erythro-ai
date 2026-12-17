@@ -1,5 +1,5 @@
 /**
- * Gift ad banners for nurture letter 5. Made by hand and uploaded to R2:
+ * Gift ad banners for the last nurture letter (3; was 5 until 2026-12-17). Made by hand and uploaded to R2:
  *   bucket R2_BUCKET (default erythro-audit-reports) → nurture-banners/{orderId}/
  * One image per format; the format is part of the file name: `16x9.jpg`, `1x1.png`, `9x16.webp`
  * (also `16-9`, `16_9`, `16:9`, `16×9`). Letter 5 is sent only when all three are there.
