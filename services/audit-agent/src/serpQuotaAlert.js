@@ -10,6 +10,10 @@
  *     plus at once when the level drops (below 60 → below 20 → 0);
  *   - searches ran out (status QUOTA_EXHAUSTED) → "🛑" every time for paid tiers
  *     (the report went out without the block — rebuild after top-up), once a day for Free.
+ *
+ * Plus `maybeSendSearchBlockFailureAlert`: the block failed (status ERROR — e.g. Gemini timed out
+ * on every retry, AUD-297) or was skipped for a broken setup (no key). The client report just
+ * leaves the block out, so the team learns about it only from this email.
  */
 
 import fs from 'node:fs/promises'
@@ -109,6 +113,12 @@ export async function maybeSendSerpQuotaAlert(input) {
     'Тариф: https://serpapi.com/manage-api-key',
   ].join('\n')
 
+  await sendTeamMail({ to, pass, subject: `[audit] ${head}`, text, orderId })
+  await writeState({ day, level: decision.level })
+  return { sent: true, level: decision.level }
+}
+
+async function sendTeamMail({ to, pass, subject, text, orderId }) {
   const port = Number(process.env.SMTP_PORT || 465)
   const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST?.trim() || 'smtp.hostinger.com',
@@ -119,11 +129,63 @@ export async function maybeSendSerpQuotaAlert(input) {
   await transporter.sendMail({
     from: `"Erythro.ai audit agent" <${MAILBOX}>`,
     to,
-    subject: `[audit] ${head}`,
+    subject,
     text,
     envelope: { from: MAILBOX, to: [to] },
     headers: { 'Auto-Submitted': 'auto-generated', 'X-Erythro-Audit-Order-Id': orderId },
   })
-  await writeState({ day, level: decision.level })
-  return { sent: true, level: decision.level }
+}
+
+/** Planned skips that need no email: switched off, a bad URL, quota (has its own alert). */
+const QUIET_SKIP_REASONS = ['bad target url']
+
+/**
+ * Whether the block failed in a way the team must hear about. Pure — exported for tests.
+ * @param {{ status?: string, reason?: string|null } | null | undefined} sv
+ * @returns {{ reason: string } | null}
+ */
+export function decideBlockFailureAlert(sv) {
+  if (!sv || typeof sv !== 'object') return null
+  const status = String(sv.status || '').toUpperCase()
+  const reason = String(sv.reason || '').trim()
+  if (status === 'ERROR') return { reason: reason || 'unknown error' }
+  if (status === 'SKIPPED' && !QUIET_SKIP_REASONS.includes(reason)) return { reason: reason || 'skipped' }
+  return null
+}
+
+/**
+ * Team email when the search visibility block is missing from a report for a technical reason.
+ * Every such audit gets its own email: each one is a report that went out without the block.
+ * @param {{ searchVisibility?: object, orderId?: string|number, targetUrl?: string, planSlug?: string }} input
+ */
+export async function maybeSendSearchBlockFailureAlert(input) {
+  const sv = input.searchVisibility
+  const decision = decideBlockFailureAlert(sv)
+  if (!decision) return { sent: false, reason: 'not needed' }
+
+  const to = process.env.SEARCH_VISIBILITY_ALERT_TO?.trim() || DEFAULT_TO
+  if (to.toLowerCase() === 'off') return { sent: false, reason: 'alerts off' }
+  const pass = process.env.SMTP_PASS?.trim()
+  if (!pass) return { sent: false, reason: 'SMTP_PASS not set' }
+
+  const orderId = input.orderId != null ? formatAuditOrderId(input.orderId) : '—'
+  const tier = sv.tier || input.planSlug || '—'
+  const paid = sv.tier === 'DIAGNOSTIC' || sv.tier === 'PRO'
+  const head = `⚠️ Блок «Видимость в Google» не собран — ${orderId}`
+  const text = [
+    head,
+    '',
+    `Аудит: ${orderId} · ${input.targetUrl || '—'} · тариф аудита ${tier}`,
+    `Причина: ${decision.reason}`,
+    `Статус блока: ${sv.status || '—'}`,
+    '',
+    'Клиент ничего не видит: отчёт ушёл без этого блока, письмо 1 — без строки про выдачу Google.',
+    paid
+      ? 'Платный заказ: проверить выдачу вручную (scripts/search-visibility-check.mjs) и пересобрать отчёт из админки.'
+      : 'Если клиент важен — проверить выдачу вручную: scripts/search-visibility-check.mjs.',
+    'Подробности: search_visibility.query_generation в audit_data.json контейнера (перезаписывается следующим аудитом).',
+  ].join('\n')
+
+  await sendTeamMail({ to, pass, subject: `[audit] ${head}`, text, orderId })
+  return { sent: true, reason: decision.reason }
 }

@@ -144,7 +144,9 @@ final class SearchVisibility {
         String brand = budget.brand() ? (String) gen.get("brand") : null;
         if (brand != null) out.put("brand", brand);
         if (queriesByLang == null || queriesByLang.values().stream().allMatch(List::isEmpty)) {
-            return skip(out, "SKIPPED", "no queries generated");
+            // A failure, not a planned skip: the worker emails the team (the client report just leaves the block out)
+            Object genError = gen.get("meta") instanceof Map<?, ?> gm ? gm.get("error") : null;
+            return skip(out, "ERROR", "no queries generated" + (genError != null ? ": " + genError : ""));
         }
 
         // 2. SERP checks
@@ -361,51 +363,105 @@ final class SearchVisibility {
                 Site: %s
                 %s
                 """.formatted(market.location(), langSpec.toString().trim(), targetUrl, ctx);
+        // Gemini sometimes hangs past the timeout (AUD-297: HttpTimeoutException after 45 s, block lost).
+        // Retry on timeout / network error / 429 / 5xx / empty answer; a bad key (other 4xx) fails at once.
+        final int[] timeoutsSec = {45, 60, 75};
+        final long[] backoffMs = {0, 2_000, 5_000};
+        String body;
         try {
-            Map<String, Object> body = Map.of(
+            body = mapper.writeValueAsString(Map.of(
                     "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
                     "generationConfig", Map.of(
                             "responseMimeType", "application/json",
-                            "thinkingConfig", Map.of("thinkingLevel", "low")));
-            HttpRequest req = HttpRequest.newBuilder()
-                    .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
-                            + model + ":generateContent?key=" + apiKey))
-                    .timeout(Duration.ofSeconds(45))
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
-                    .build();
-            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
-            meta.put("http_status", res.statusCode());
-            if (res.statusCode() != 200) {
-                meta.put("error", clip(res.body(), 300));
-                return result;
-            }
-            JsonNode root = mapper.readTree(res.body());
-            meta.put("total_tokens", root.path("usageMetadata").path("totalTokenCount").asInt(0));
-            String text = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
-            JsonNode parsed = mapper.readTree(stripFence(text));
-            String brand = parsed.path("brand").asText("").trim();
-            if (!brand.isEmpty() && brand.length() <= 80) result.put("brand", brand);
-            String label = site.split("\\.")[0].toLowerCase(Locale.ROOT);
-            Map<String, List<String>> queries = new LinkedHashMap<>();
-            for (String l : languages) {
-                LinkedHashSet<String> qs = new LinkedHashSet<>();
-                for (JsonNode q : parsed.path("queries").path(l)) {
-                    String s = q.asText("").replaceAll("\\s+", " ").trim();
-                    String low = s.toLowerCase(Locale.ROOT);
-                    if (s.length() < 3 || s.length() > 80) continue;
-                    if (low.contains(site) || (label.length() >= 4 && low.contains(label))) continue;
-                    if (!brand.isEmpty() && low.contains(brand.toLowerCase(Locale.ROOT))) continue;
-                    qs.add(s);
-                    if (qs.size() >= n) break;
-                }
-                queries.put(l, new ArrayList<>(qs));
-            }
-            result.put("queries", queries);
+                            "thinkingConfig", Map.of("thinkingLevel", "low"))));
         } catch (Exception e) {
             meta.put("error", e.getClass().getSimpleName() + ": " + clip(e.getMessage(), 200));
+            return result;
         }
+        List<String> attemptErrors = new ArrayList<>();
+        for (int attempt = 0; attempt < timeoutsSec.length; attempt++) {
+            if (backoffMs[attempt] > 0) {
+                try {
+                    Thread.sleep(backoffMs[attempt]);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            meta.put("attempts", attempt + 1);
+            String error;
+            boolean retryable = true;
+            try {
+                HttpRequest req = HttpRequest.newBuilder()
+                        .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
+                                + model + ":generateContent?key=" + apiKey))
+                        .timeout(Duration.ofSeconds(timeoutsSec[attempt]))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build();
+                HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+                int code = res.statusCode();
+                meta.put("http_status", code);
+                if (code == 200) {
+                    Map<String, List<String>> queries = parseQueries(mapper, res.body(), site, languages, n, result, meta);
+                    if (queries.values().stream().anyMatch(q -> !q.isEmpty())) {
+                        result.put("queries", queries);
+                        meta.remove("error");
+                        if (!attemptErrors.isEmpty()) meta.put("attempt_errors", attemptErrors);
+                        return result;
+                    }
+                    error = "no usable queries in answer";
+                } else {
+                    error = "HTTP " + code + ": " + clip(res.body(), 240);
+                    retryable = code == 429 || code >= 500;
+                }
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                error = "InterruptedException";
+                retryable = false;
+            } catch (Exception e) {
+                error = e.getClass().getSimpleName() + ": " + clip(e.getMessage(), 200);
+            }
+            // The error goes to audit_data and the team email: never let the API key from the URL through
+            error = error.replaceAll("key=[^&\\s\"']+", "key=***");
+            attemptErrors.add(error);
+            meta.put("error", error);
+            System.out.println("  [!] Gemini (запросы), попытка " + (attempt + 1) + ": " + error);
+            if (!retryable) break;
+        }
+        if (attemptErrors.size() > 1) meta.put("attempt_errors", attemptErrors);
         return result;
+    }
+
+    /** Queries per language from one Gemini answer; drops brand / domain mentions. Sets "brand" on result. */
+    private static Map<String, List<String>> parseQueries(ObjectMapper mapper, String responseBody, String site,
+                                                          List<String> languages, int n,
+                                                          Map<String, Object> result, Map<String, Object> meta)
+            throws Exception {
+        JsonNode root = mapper.readTree(responseBody);
+        meta.put("total_tokens", root.path("usageMetadata").path("totalTokenCount").asInt(0));
+        String text = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+        Map<String, List<String>> queries = new LinkedHashMap<>();
+        for (String l : languages) queries.put(l, new ArrayList<>());
+        if (text.isBlank()) return queries;
+        JsonNode parsed = mapper.readTree(stripFence(text));
+        String brand = parsed.path("brand").asText("").trim();
+        if (!brand.isEmpty() && brand.length() <= 80) result.put("brand", brand);
+        String label = site.split("\\.")[0].toLowerCase(Locale.ROOT);
+        for (String l : languages) {
+            LinkedHashSet<String> qs = new LinkedHashSet<>();
+            for (JsonNode q : parsed.path("queries").path(l)) {
+                String s = q.asText("").replaceAll("\\s+", " ").trim();
+                String low = s.toLowerCase(Locale.ROOT);
+                if (s.length() < 3 || s.length() > 80) continue;
+                if (low.contains(site) || (label.length() >= 4 && low.contains(label))) continue;
+                if (!brand.isEmpty() && low.contains(brand.toLowerCase(Locale.ROOT))) continue;
+                qs.add(s);
+                if (qs.size() >= n) break;
+            }
+            queries.put(l, new ArrayList<>(qs));
+        }
+        return queries;
     }
 
     private static String stripFence(String text) {

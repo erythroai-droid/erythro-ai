@@ -226,6 +226,20 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-207 — Google visibility block silently lost on a Gemini timeout; «Good» green like «Excellent» on the client view
+
+**Status:** Fixed in branch `fix/report-sv-retry-colours` (worktree `C:/dev/erythro-ai-report-fix`), not merged, worker not redeployed. Checked in a local `next dev` (no database) on the `?sample=1` client view: AUD-297 numbers — RU 1280 px, RU and HE 375 px, filters, no horizontal scroll; after the 95/80/60 thresholds — boundary scores 79 / 80 / 59 / 95 / 94 → Внимание / Хорошо / Критично / Отлично / Хорошо, tile «79/100 Внимание» orange, ring 88 % yellow. `node --check` of the two worker files. On the user's command: tsc — 120 errors, the same list as `main`; vitest `revenueLeak`, `auditNurture`, `leadStatus` 52/52; `decideBlockFailureAlert` 10/10 cases on node; ESLint — no errors, same messages as `main`; `mvn -o compile` ✓. No real audit run, no real team email sent.
+**Tags:** `audit`, `report`, `client-view`, `search-visibility`, `gemini`
+**Seen:** report 297 (erythro.ai, Free RU, 2026-12-17), MI-023 … MI-025. No «Google visibility» block in the client view or the HTML report. `audit_summary.searchVisibility`: `status SKIPPED`, `reason "no queries generated"`; `audit_data.json` in the worker container: `query_generation.error = "HttpTimeoutException: request timed out"` (`gemini-3.6-flash`, 45 s). Nobody was told: the client view hides any status but `OK`, the team got no email, letter 1 lost its Google line. On the same page «Хорошо» was yellow on the ring (zones 95/85/76) but green, like «Отлично», on the score tile and the five scales (`lightFor` 80/60); speed 82 was «Хорошо — скорость хорошая» next to «LCP 3.8 s, people leave after ~2.5 s».
+
+**Cause:** (1) `SearchVisibility.generateQueries` made one Gemini call with a 45 s timeout and no retry; a failure became a quiet `SKIPPED`, the error stayed only in the container's `audit_data.json` (overwritten by the next audit). (2) `CalcReport.tsx` used two status scales: `zoneOf` for the ring and stage bars, `lightFor` / `scoreLabelKey` (3 colours, «good» = «excellent» = green) for the tile, scales, checklist and their texts.
+
+**Fix:** (1) Gemini query generation: up to 3 attempts (45 / 60 / 75 s, pauses 2 s and 5 s) on timeout, network error, 429, 5xx or an answer with no usable queries; other 4xx (bad key) fail at once; `query_generation.attempts` / `attempt_errors` recorded. A failure is `status ERROR`, `reason "no queries generated: <error>"`. `serpQuotaAlert.js` → `maybeSendSearchBlockFailureAlert`: email to team@ for every audit whose block is `ERROR` or `SKIPPED` (not «bad target url», not DISABLED / QUOTA_EXHAUSTED, which has its own email). The client report stays silent — the block is just left out (user's decision: no «check failed» text for clients). (2) One scale for the whole client view, thresholds set by the user: `zoneLabel(score)` = `zoneOf` → 95–100 «Отлично» green · 80–94 «Хорошо» yellow `#e6b400` · 60–79 «Внимание» orange · below 60 «Критично» red — ring, stage bars, score tile (new tone `good`), scales, segments, checklist, filters (+ «Отлично») and the scale texts (`zoneOf` was 95/85/76). Security «critical» text no longer claims browser warnings.
+
+**Prevent:** an external call that builds a report block retries and, if it still fails, tells the team; the client never sees the failure. One status word = one colour = one threshold set per page.
+
+---
+
 ## PIT-206 — Client view and audit report disagree: two overall scores, «SEO & Visibility» vs «AI Visibility», «3/3» AI tile, widget form as a lead form
 
 **Status:** Fixed 2026-12-17, live — PR #570 → `main` `3b5a5b6`, Vercel site deploy checked on the live AUD-295 client view (81/100, new scale names, tiles 0/3 and 0/2, Diagnostic / Pro links, no technical-report link); VPS worker redeployed from an LF archive of `3b5a5b6` (md5 68/68 = `main`). Before merge: tsc (no new errors), vitest 48/48, `node --check`, `mvn -o compile`. Checked in a local `next dev` (no database) on the `?sample=1` client view with AUD-295 numbers, EN / RU / HE, 1280 px and 375 px. The collector rule was checked in a browser on dr-man.co.il.
@@ -3327,4 +3341,5 @@ The full Pro run (10 funnel URLs, 3 locales, PSI, Gemini) then completes locally
 - [ ] Messenger links: `wa.link/`, `whatsapp://`, `whatsapp.com` count as WhatsApp in all collector snippets and `leadPathFromData`; `tel:` / `mailto:` are lead channels, not instant ones (PIT-200)
 - [ ] WhatsApp widgets drawn by a script (GetButton.io, Joinchat…) count as an instant channel: `findMessengerWidgets()` by config/markup, not only `<a href>` links (PIT-205)
 - [ ] Client view and audit report: the overall score uses the worker weights (`overallScoreFromPillars`); scale names say what they measure (Technical SEO, AI search readiness), counter tiles show how the site does (PIT-206)
+- [ ] Report blocks from external calls (Gemini, SerpApi): retry, and on failure email team@ — the client report just leaves the block out; one status scale per page (`zoneOf` / `zoneLabel`, PIT-207)
 - [ ] Google Tag Manager in technologies only with a container id: `gtm.js`, `GTM-…` in HTML or a `GTM-` key in `window.google_tag_manager`; gtag.js alone is GA4 / Ads (PIT-204)

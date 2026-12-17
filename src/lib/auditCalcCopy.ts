@@ -268,9 +268,9 @@ export const auditCalcCopy = {
     },
     security: {
       red: {
-        en: 'Gaps in security and stability: risk of browser warnings, spam bots and downtime.',
-        ru: 'Пробелы в безопасности и стабильности: риск предупреждений браузера, спам-ботов и простоя.',
-        he: 'פערים באבטחה וביציבות: סיכון להתראות דפדפן, בוטים של ספאם והשבתות.',
+        en: 'Noticeable gaps in security and stability: several basic protections are missing.',
+        ru: 'Заметные пробелы в безопасности и стабильности: не хватает нескольких базовых мер защиты.',
+        he: 'פערים ניכרים באבטחה וביציבות: חסרים כמה אמצעי הגנה בסיסיים.',
       },
       yellow: {
         en: 'Basic protection is there, some hardening is missing.',

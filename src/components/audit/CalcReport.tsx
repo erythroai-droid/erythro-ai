@@ -18,15 +18,12 @@ import {
   REVENUE_SLIDER,
   computeLeak,
   leakBreakdown,
-  lightFor,
   lostClientsPerMonth,
   overallScoreFromPillars,
   revenueToSlider,
-  scoreLabelKey,
   sliderToRevenue,
   sprintPriceIls,
   type AuditPillars,
-  type LightLevel,
   type ScoreLabelKey,
 } from '@/lib/revenueLeak'
 import { stageIssueText } from '@/lib/calcStageIssues'
@@ -1266,16 +1263,23 @@ const RING_R = 50
 const RING_C = 2 * Math.PI * RING_R
 
 /**
- * Four traffic-light zones for ring / stage bars (audit LP).
- * 95–100 excellent (green) · 85–94 good (yellow) · 76–84 attention (orange) · ≤75 critical (red).
- * Different from `lightFor` (60/80) used on diagnostic scales — keep them separate.
+ * Four traffic-light zones — the one status scale of the whole report page: ring, stage bars,
+ * score tile, diagnostic scales and checklist (AUD-297: «Хорошо» was yellow on the ring but green
+ * like «Отлично» on the scales, which used `lightFor` 80/60).
+ * 95–100 excellent (green) · 80–94 good (yellow) · 60–79 attention (orange) · below 60 critical (red).
  */
 type ReportZone = 'excellent' | 'good' | 'warn' | 'bad'
 function zoneOf(v: number): ReportZone {
   if (v >= 95) return 'excellent'
-  if (v >= 85) return 'good'
-  if (v >= 76) return 'warn'
+  if (v >= 80) return 'good'
+  if (v >= 60) return 'warn'
   return 'bad'
+}
+
+/** Zone → label / copy key: excellent «Отлично» · green «Хорошо» · yellow «Внимание» · red «Критично». */
+const ZONE_LABEL: Record<ReportZone, ScoreLabelKey> = { excellent: 'excellent', good: 'green', warn: 'yellow', bad: 'red' }
+function zoneLabel(v: number): ScoreLabelKey {
+  return ZONE_LABEL[zoneOf(v)]
 }
 
 /** First screen, full-bleed under the top bar: the loss in big numbers, 100 visitors as dots, top leaks, key stats. */
@@ -1325,7 +1329,7 @@ function LossHero({
   const upside = kept > 0 ? Math.round((lostPct / kept) * 100) : 0
   const scoreLevelFill: Record<ScoreLabelKey, { bg: string; text: string }> = {
     excellent: { bg: '#22bf16', text: '#ffffff' },
-    green: { bg: '#22bf16', text: '#ffffff' },
+    green: { bg: '#e6b400', text: '#1e1e1e' },
     yellow: { bg: '#ff7900', text: '#ffffff' },
     red: { bg: '#e52421', text: '#ffffff' },
   }
@@ -1333,13 +1337,13 @@ function LossHero({
   const badgeGain = { bg: '#22bf16', text: '#ffffff' } as const
   const badgeWarn = { bg: '#ff7900', text: '#ffffff' } as const
   /**
-   * Tone drives LTR order: green → orange → red (problems last).
+   * Tone drives LTR order: green → yellow → orange → red (problems last).
    * Score joins the group of its badge colour. HE mirrors via dir=rtl.
    */
-  type StatTone = 'gain' | 'warn' | 'loss'
-  const TONE_RANK: Record<StatTone, number> = { gain: 0, warn: 1, loss: 2 }
+  type StatTone = 'gain' | 'good' | 'warn' | 'loss'
+  const TONE_RANK: Record<StatTone, number> = { gain: 0, good: 1, warn: 2, loss: 3 }
   const scoreTone: StatTone =
-    scoreLevel === 'red' ? 'loss' : scoreLevel === 'yellow' ? 'warn' : 'gain'
+    scoreLevel === 'red' ? 'loss' : scoreLevel === 'yellow' ? 'warn' : scoreLevel === 'green' ? 'good' : 'gain'
   type StatTile = {
     value: string
     label: string
@@ -2242,7 +2246,7 @@ export function CalcResult({
   const targetSite = websiteUrl || (domain.startsWith('http') ? domain : `https://${domain}`)
   const pagespeedUrl = `https://pagespeed.web.dev/analysis?url=${encodeURIComponent(targetSite)}`
 
-  const overallLevel = scoreLabelKey(overall, losses.total)
+  const overallLevel = zoneLabel(overall)
 
   const diagnosticScales = [
     {
@@ -2250,35 +2254,35 @@ export function CalcResult({
       label: tCalc(copy.scaleSpeed, locale),
       score: pillars.speed,
       loss: losses.speed,
-      impact: tCalc(copy.areaImpact.speed[scoreLabelKey(pillars.speed, losses.speed)], locale),
+      impact: tCalc(copy.areaImpact.speed[zoneLabel(pillars.speed)], locale),
     },
     {
       key: 'leads',
       label: tCalc(copy.scaleLeads, locale),
       score: pillars.leads,
       loss: losses.forms,
-      impact: tCalc(copy.areaImpact.forms[scoreLabelKey(pillars.leads, losses.forms)], locale),
+      impact: tCalc(copy.areaImpact.forms[zoneLabel(pillars.leads)], locale),
     },
     {
       key: 'seo',
       label: tCalc(copy.scaleSeo, locale),
       score: pillars.seo,
       loss: losses.seo,
-      impact: tCalc(copy.scaleImpact.seo[scoreLabelKey(pillars.seo, losses.seo)], locale),
+      impact: tCalc(copy.scaleImpact.seo[zoneLabel(pillars.seo)], locale),
     },
     {
       key: 'security',
       label: tCalc(copy.scaleSecurity, locale),
       score: pillars.security,
       loss: losses.security,
-      impact: tCalc(copy.areaImpact.security[scoreLabelKey(pillars.security, losses.security)], locale),
+      impact: tCalc(copy.areaImpact.security[zoneLabel(pillars.security)], locale),
     },
     {
       key: 'ai',
       label: tCalc(copy.scaleAi, locale),
       score: pillars.ai,
       loss: losses.ai,
-      impact: tCalc(copy.scaleImpact.ai[scoreLabelKey(pillars.ai, losses.ai)], locale),
+      impact: tCalc(copy.scaleImpact.ai[zoneLabel(pillars.ai)], locale),
     },
   ] as const
 
@@ -2473,15 +2477,16 @@ function TopRow({
   )
 }
 
-type CheckFilter = 'all' | LightLevel
+type CheckFilter = 'all' | ScoreLabelKey
 
 /** Report section (audit HTML report ".card"): light grey card, thin border, 60px padding on desktop. */
 const REPORT_CARD = 'rounded-[10px] border-[0.75px] border-[#e0e0e0] bg-[#f8f8f8] px-5 py-8 sm:p-10 lg:p-[60px]'
 /** Report badge: small caps in a thin bordered box (Inter, not mono: the site has one font). */
 const REPORT_CHIP = 'inline-flex items-center whitespace-nowrap rounded-[4px] border px-2 py-[3px] text-[11px] font-medium uppercase leading-4 tracking-[0.04em] sm:text-xs'
-/** Report status colours: green, orange, red (badges, segments, check tags). */
-const REPORT_LEVEL: Record<LightLevel, { bar: string; chip: string }> = {
-  green: { bar: '#22bf16', chip: 'border-[#cfeccb] bg-[#eef9ec] text-[#1d7a12]' },
+/** Report status colours by label (badges, segments, check tags) — the same four zones as the ring. */
+const REPORT_LEVEL: Record<ScoreLabelKey, { bar: string; chip: string }> = {
+  excellent: { bar: '#22bf16', chip: 'border-[#cfeccb] bg-[#eef9ec] text-[#1d7a12]' },
+  green: { bar: '#e6b400', chip: 'border-[#f3e1a0] bg-[#fff7d6] text-[#6e5200]' },
   yellow: { bar: '#ff7900', chip: 'border-[#f8dcc0] bg-[#fff6ec] text-[#9a4a00]' },
   red: { bar: '#e52421', chip: 'border-[#fca5a5] bg-[#fff1f0] text-[#b91c1c]' },
 }
@@ -2497,7 +2502,7 @@ function ReportH2({ children }: { children: React.ReactNode }) {
 }
 
 /** Four report segments filled in the status colour. */
-function ReportSegs({ score, level }: { score: number; level: LightLevel }) {
+function ReportSegs({ score, level }: { score: number; level: ScoreLabelKey }) {
   const on = segsOn(score)
   return (
     <div className="grid grid-cols-4 gap-1.5" aria-hidden>
@@ -2675,17 +2680,18 @@ function TechReport({
   const copy = useCalcCopy()
   const { lilac: LILAC, coral: CORAL, signedLoss = true } = useCalcPalette()
   const [filter, setFilter] = useState<CheckFilter>('all')
-  const shown = scales.filter((s) => filter === 'all' || lightFor(s.score) === filter)
+  const shown = scales.filter((s) => filter === 'all' || zoneLabel(s.score) === filter)
   const filters: { key: CheckFilter; label: string }[] = [
     { key: 'all', label: tCalc(copy.filterAll, locale) },
+    { key: 'excellent', label: tCalc(copy.levelLabel.excellent, locale) },
     { key: 'green', label: tCalc(copy.levelLabel.green, locale) },
     { key: 'yellow', label: tCalc(copy.levelLabel.yellow, locale) },
     { key: 'red', label: tCalc(copy.levelLabel.red, locale) },
   ]
   const lossWord = tCalc(copy.step4TechLoss, locale)
   const protoStats = [
-    { value: 'Free', label: tCalc(copy.step4TechChecks, locale), bar: REPORT_LEVEL.green.bar },
-    { value: `${overall}`, label: tCalc(copy.protoScore, locale), bar: REPORT_LEVEL[lightFor(overall)].bar },
+    { value: 'Free', label: tCalc(copy.step4TechChecks, locale), bar: REPORT_LEVEL.excellent.bar },
+    { value: `${overall}`, label: tCalc(copy.protoScore, locale), bar: REPORT_LEVEL[zoneLabel(overall)].bar },
     { value: '5', label: tCalc(copy.step4TechAreas, locale), bar: REPORT_LEVEL.yellow.bar },
     { value: domain, label: tCalc(copy.step4TechSite, locale), bar: REPORT_LEVEL.red.bar },
   ]
@@ -2705,8 +2711,8 @@ function TechReport({
           <span className="text-xs uppercase tracking-[0.04em] text-[#64748b]">{tCalc(copy.step4TechScalesTag, locale)}</span>
         </div>
         {scales.map((s, i) => {
-          const labelKey = scoreLabelKey(s.score, s.loss)
-          const level = lightFor(s.score)
+          const labelKey = zoneLabel(s.score)
+          const level = labelKey
           const last = i === scales.length - 1
           const left = i % 2 === 0
           return (
@@ -2775,8 +2781,8 @@ function TechReport({
         <div className="flex flex-col gap-2.5">
           {shown.length === 0 ? <p className="m-0 text-base text-[#6b6254]">{tCalc(copy.noItems, locale)}</p> : null}
           {shown.map((s) => {
-            const labelKey = scoreLabelKey(s.score, s.loss)
-            const level = lightFor(s.score)
+            const labelKey = zoneLabel(s.score)
+            const level = labelKey
             return (
               <details key={s.key} className="group/row rounded-[10px] border border-[#e0e0e0] bg-white">
                 <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-4 sm:gap-4 sm:px-6 [&::-webkit-details-marker]:hidden">
