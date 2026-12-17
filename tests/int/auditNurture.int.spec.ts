@@ -7,7 +7,10 @@ import {
   NURTURE_FIRST_LETTER_DELAY_MS,
   NURTURE_STEP_GAP,
   NURTURE_LAST_STEP,
+  NURTURE_OFFERS,
+  NURTURE_PRICED_OFFER_SINCE_MS,
   nurtureNotBefore,
+  pickNurtureOffer,
   nurtureSearchFromSummary,
   nurtureTrackingFromTechnologies,
   pickPortfolioLines,
@@ -206,6 +209,56 @@ describe('auditNurture copy', () => {
     const gtm = { audit: { ...BASE_AUDIT, tracking: { ga4: false, metaPixel: false, clickMap: true, gtm: true } } }
     expect(letter(1, 'en', gtm).text).toContain('we didn’t find the Meta pixel (Facebook / Instagram) on')
     expect(letter(1, 'he', gtm).text).toContain('לא מצאנו פיקסל של Meta')
+  })
+
+  it('priced first job: picked by the weakest scale', () => {
+    // BASE_AUDIT: weakest = AI (43).
+    expect(pickNurtureOffer(BASE_AUDIT)).toBe('ai')
+    const withPillars = (p: Partial<typeof BASE_AUDIT.pillars>, extra: Partial<typeof BASE_AUDIT> = {}) => ({
+      ...BASE_AUDIT,
+      ...extra,
+      pillars: { ...BASE_AUDIT.pillars, ...p },
+    })
+    expect(pickNurtureOffer(withPillars({ speed: 20 }, { mobilePerf: 35 }))).toBe('speed')
+    // Already fast on mobile (≥ 75) → speed job not offered.
+    expect(pickNurtureOffer(withPillars({ speed: 20 }, { mobilePerf: 80 }))).toBe('analytics')
+    expect(pickNurtureOffer(withPillars({ leads: 10 }))).toBe('leads')
+    expect(pickNurtureOffer(withPillars({ seo: 10 }))).toBe('analytics')
+    expect(pickNurtureOffer(withPillars({ security: 10 }))).toBe('analytics')
+    expect(pickNurtureOffer({ ...BASE_AUDIT, pillars: { speed: 90, leads: 88, seo: 95, security: 100, ai: 85 } })).toBe('analytics')
+    expect(pickNurtureOffer({ ...BASE_AUDIT, pillars: null })).toBe('analytics')
+    expect(NURTURE_OFFERS.leads).toMatchObject({ priceIls: 790, days: 1 })
+    expect(NURTURE_PRICED_OFFER_SINCE_MS).toBe(Date.UTC(2026, 11, 18))
+  })
+
+  it('letter 1 with the priced offer: job, price, pay-for-result, «начинаем» / «разбор»', () => {
+    const ru = letter(1, 'ru', { offer: 'ai' }).text
+    expect(ru).toContain('подготовим сайт к AI-поиску')
+    expect(ru).toContain('Срок — 3 рабочих дня, цена — ₪1 990 (без НДС).')
+    expect(ru).toContain('Платите только за результат, предоплаты нет.')
+    expect(ru).toContain('хотя бы на 15 пунктов')
+    expect(ru).toContain('Ответьте «начинаем»')
+    expect(ru).toContain('ответьте «разбор»')
+    expect(ru).not.toContain('«аналитика»')
+    // Analytics keeps the «what we did not find» text, then the price.
+    const tracking = { ga4: true, metaPixel: false, clickMap: false, gtm: false }
+    const an = letter(1, 'ru', { offer: 'analytics', audit: { ...BASE_AUDIT, tracking } }).text
+    expect(an).toContain('мы не нашли пиксель Meta (Facebook / Instagram) и карту кликов')
+    expect(an).toContain('Срок — 2 рабочих дня, цена — ₪1 490 (без НДС).')
+    expect(an).not.toContain('Это 1–2 дня')
+    expect(letter(1, 'ru', { offer: 'leads' }).text).toContain('Срок — 1 рабочий день, цена — ₪790 (без НДС).')
+    const en = letter(1, 'en', { offer: 'speed' }).text
+    expect(en).toContain('It takes 3 working days and costs ₪1,890 (excl. VAT).')
+    expect(en).toContain('Reply “start”')
+    expect(en).toContain('at least 30% faster')
+    const he = letter(1, 'he', { offer: 'analytics' }).text
+    expect(he).toContain('זה לוקח יומיים ועולה')
+    expect(he).toContain('1,490')
+    expect(he).toContain('השיבו "מתחילים"')
+    // No offer → the old letter: duration, no price.
+    const old = letter(1, 'ru', { audit: { ...BASE_AUDIT, tracking } }).text
+    expect(old).toContain('Это 1–2 дня.')
+    expect(old).not.toContain('₪')
   })
 
   it('audit summary → search and tracking data', () => {

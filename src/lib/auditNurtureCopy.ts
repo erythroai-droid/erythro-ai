@@ -263,6 +263,57 @@ export function isGoodShape(pillars: AuditPillars | null): boolean {
   return weak != null && weak.score >= NURTURE_GOOD_SCORE
 }
 
+/* ------------------------------------------------------------------ letter 1: priced first job */
+
+/**
+ * Small first jobs from the approved price list (`docs/reports/quick-wins-pricing-2026-12.md`, 2026-12-17):
+ * price in ₪ without VAT, working days. Paid only after the «after» check passes; no prepayment.
+ * Job 5 (language version) is not picked automatically — the audit has no signal for it.
+ */
+export type NurtureOffer = 'analytics' | 'speed' | 'leads' | 'ai'
+
+export const NURTURE_OFFERS: Record<NurtureOffer, { priceIls: number; days: number; teamName: string }> = {
+  analytics: { priceIls: 1490, days: 2, teamName: 'Аналитика для рекламы' },
+  speed: { priceIls: 1890, days: 3, teamName: 'Быстрая главная на телефоне' },
+  leads: { priceIls: 790, days: 1, teamName: 'Быстрая заявка' },
+  ai: { priceIls: 1990, days: 3, teamName: 'Готовность к AI-поиску' },
+}
+
+/**
+ * Leads enrolled from this moment get the priced offer in letter 1 (decision 2026-12-18: new leads only;
+ * AUD-286…295 keep the old letter).
+ */
+export const NURTURE_PRICED_OFFER_SINCE_MS = Date.UTC(2026, 11, 18, 0, 0)
+
+/** Mobile score from which a speed job shows no visible gain (price list: not offered at ≥ 75). */
+const SPEED_OFFER_MAX_PERF = 75
+
+/**
+ * One job by the weakest scale: speed → fast home page (unless the site is already fast), path to inquiry →
+ * fast inquiry, AI → AI readiness; SEO, security, good shape or no data → analytics for ads.
+ */
+export function pickNurtureOffer(audit: NurtureAuditData): NurtureOffer {
+  const weak = weakestPillar(audit.pillars)
+  if (!weak || isGoodShape(audit.pillars)) return 'analytics'
+  switch (weak.key) {
+    case 'speed': {
+      const perf = audit.mobilePerf ?? weak.score
+      return perf < SPEED_OFFER_MAX_PERF ? 'speed' : 'analytics'
+    }
+    case 'leads':
+      return 'leads'
+    case 'ai':
+      return 'ai'
+    default:
+      return 'analytics'
+  }
+}
+
+function formatIls(value: number, locale: NurtureLocale): string {
+  const n = String(value).replace(/\B(?=(\d{3})+(?!\d))/g, locale === 'ru' ? ' ' : ',')
+  return `₪${n}`
+}
+
 /** RU/HE use a decimal comma / plain seconds word; «9.1 s» → «9,1 с». */
 function localizeLcp(lcp: string, locale: NurtureLocale): string {
   const m = /([\d.,]+)\s*(m?s)\b/i.exec(lcp)
@@ -377,6 +428,8 @@ export type NurtureLetterInput = {
   partner?: boolean
   /** Final letter only: «whatsapp» = text for the team to send by hand (no email links). */
   channel?: NurtureChannel
+  /** Letter 1 only: the priced first job (`pickNurtureOffer`); null / absent = the old letter without a price. */
+  offer?: NurtureOffer | null
 }
 
 export type NurtureLetter = {
@@ -416,10 +469,22 @@ type Copy = {
       missing: (site: string, names: string) => string
       allSet: string
       unknown: string
+      /** Old letter (no price): how long the analytics job takes. */
+      duration: string
     }
     /** «a, b and c». */
     joinList: (items: string[]) => string
     cta: (wa: MailLink) => MailPara
+    /** Priced first job (leads enrolled since `NURTURE_PRICED_OFFER_SINCE_MS`). */
+    offer: {
+      /** What we do; analytics uses the `tracking` texts instead. */
+      what: Record<Exclude<NurtureOffer, 'analytics'>, string>
+      /** «3 days, ₪1 890 (excl. VAT).» */
+      terms: (days: number, price: string) => string
+      /** Pay only for the result: the before / after check for this job. */
+      guarantee: Record<NurtureOffer, string>
+      cta: (wa: MailLink) => MailPara
+    }
     report: (link: MailLink) => MailPara
   }
   /** Letter 2: the full Pro audit with the expanded SEO audit, ₪390 for 72 hours. */
@@ -521,11 +586,12 @@ const RU: Copy = {
         clickMap: 'карту кликов',
       },
       missing: (site, names) =>
-        `Небольшая работа, с которой можно начать: на главной странице ${site} мы не нашли ${names}. Без этих данных рекламу приходится настраивать вслепую. Подключим недостающее и настроим событие «заявка» — и вы увидите, откуда приходят клиенты и что они делают на сайте. По этим данным настраивается реклама. Это 1–2 дня.`,
+        `Небольшая работа, с которой можно начать: на главной странице ${site} мы не нашли ${names}. Без этих данных рекламу приходится настраивать вслепую. Подключим недостающее и настроим событие «заявка» — и вы увидите, откуда приходят клиенты и что они делают на сайте. По этим данным настраивается реклама.`,
       allSet:
-        'Небольшая работа, с которой можно начать: аналитика на сайте уже стоит — проверим, что заявки в ней считаются правильно и передаются в Google Ads и Meta. Если события настроены не так, реклама оптимизируется не на те действия. Это 1–2 дня.',
+        'Небольшая работа, с которой можно начать: аналитика на сайте уже стоит — проверим, что заявки в ней считаются правильно и передаются в Google Ads и Meta. Если события настроены не так, реклама оптимизируется не на те действия.',
       unknown:
-        'Небольшая работа, с которой можно начать: подключим Google Analytics 4, пиксель Meta (Facebook / Instagram) и карту кликов Microsoft Clarity, настроим событие «заявка» — и вы увидите, откуда приходят клиенты и что они делают на сайте. По этим данным настраивается реклама. Это 1–2 дня.',
+        'Небольшая работа, с которой можно начать: подключим Google Analytics 4, пиксель Meta (Facebook / Instagram) и карту кликов Microsoft Clarity, настроим событие «заявка» — и вы увидите, откуда приходят клиенты и что они делают на сайте. По этим данным настраивается реклама.',
+      duration: 'Это 1–2 дня.',
     },
     joinList: (items) =>
       items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} и ${items[items.length - 1]}`,
@@ -534,6 +600,25 @@ const RU: Copy = {
       wa,
       '.',
     ],
+    offer: {
+      what: {
+        speed: 'Небольшая работа, с которой можно начать: ускорим главную страницу на телефоне — сожмём картинки и переведём их в WebP, уберём лишние скрипты и плагины, настроим кэш и шрифты.',
+        leads: 'Небольшая работа, с которой можно начать: поставим на первый экран кнопку WhatsApp с готовым текстом и короткую форму (имя + телефон), а заявки будут приходить вам на почту или в WhatsApp меньше чем за минуту.',
+        ai: 'Небольшая работа, с которой можно начать: подготовим сайт к AI-поиску — файл llms.txt, разметка компании и FAQ, блоки с прямыми ответами на вопросы клиентов (до 5 страниц), открытый доступ для AI-ботов.',
+      },
+      terms: (days, price) => `Срок — ${days} ${days === 1 ? 'рабочий день' : 'рабочих дня'}, цена — ${price} (без НДС).`,
+      guarantee: {
+        analytics: 'Платите только за результат, предоплаты нет. Когда закончим, отправим тестовую заявку: она должна появиться в Google Analytics и в пикселе Meta, а визит — в карте кликов. Не видно — вы ничего не платите.',
+        speed: 'Платите только за результат, предоплаты нет. До начала замерим главную в Google PageSpeed, после работы — тем же способом. Если балл на телефоне не вырастет хотя бы на 15 пунктов или загрузка не станет на 30% быстрее, вы ничего не платите.',
+        leads: 'Платите только за результат, предоплаты нет. Когда закончим, проверим с телефона: кнопка и форма видны без прокрутки, тестовая заявка приходит к вам меньше чем за минуту. Не работает — вы ничего не платите.',
+        ai: 'Платите только за результат, предоплаты нет. До и после работы повторим наш аудит: если оценка готовности к AI-поиску не вырастет хотя бы на 15 пунктов, вы ничего не платите. Честно: попадание в ответы ChatGPT не может обещать никто, но без этой основы его точно не будет.',
+      },
+      cta: (wa) => [
+        'Ответьте «начинаем» — сначала бесплатно проверю сайт и пришлю короткое соглашение: что делаем, как меряем результат, срок и цену. Если увижу, что результата не будет, скажу честно и браться не стану. Хотите сначала разобраться — напишу бесплатный разбор отчёта: ответьте «разбор» или ',
+        wa,
+        '.',
+      ],
+    },
     report: (link) => ['Ваш отчёт: ', link],
   },
   s2: {
@@ -640,11 +725,12 @@ const EN: Copy = {
         clickMap: 'a click map',
       },
       missing: (site, names) =>
-        `A small job to start with: we didn’t find ${names} on the ${site} home page. Without that data, ads are set up blind. We’ll add what’s missing and set up an “inquiry” event — so you see where your customers come from and what they do on the site. Ad campaigns are tuned on this data. It takes 1–2 days.`,
+        `A small job to start with: we didn’t find ${names} on the ${site} home page. Without that data, ads are set up blind. We’ll add what’s missing and set up an “inquiry” event — so you see where your customers come from and what they do on the site. Ad campaigns are tuned on this data.`,
       allSet:
-        'A small job to start with: your site already has analytics — we’ll check that inquiries are counted correctly and passed on to Google Ads and Meta. If the events are set up wrong, ads optimise for the wrong actions. It takes 1–2 days.',
+        'A small job to start with: your site already has analytics — we’ll check that inquiries are counted correctly and passed on to Google Ads and Meta. If the events are set up wrong, ads optimise for the wrong actions.',
       unknown:
-        'A small job to start with: we’ll add Google Analytics 4, the Meta pixel (Facebook / Instagram) and a Microsoft Clarity click map, and set up an “inquiry” event — so you see where your customers come from and what they do on the site. Ad campaigns are tuned on this data. It takes 1–2 days.',
+        'A small job to start with: we’ll add Google Analytics 4, the Meta pixel (Facebook / Instagram) and a Microsoft Clarity click map, and set up an “inquiry” event — so you see where your customers come from and what they do on the site. Ad campaigns are tuned on this data.',
+      duration: 'It takes 1–2 days.',
     },
     joinList: (items) =>
       items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`,
@@ -653,6 +739,25 @@ const EN: Copy = {
       wa,
       '.',
     ],
+    offer: {
+      what: {
+        speed: 'A small job to start with: we’ll speed up your home page on mobile — compress the images and convert them to WebP, remove unneeded scripts and plugins, and set up caching and fonts.',
+        leads: 'A small job to start with: we’ll put a WhatsApp button with a ready message and a short form (name + phone) on the first screen, and inquiries will reach your email or WhatsApp in under a minute.',
+        ai: 'A small job to start with: we’ll get the site ready for AI search — an llms.txt file, company and FAQ markup, blocks with direct answers to customer questions (up to 5 pages), and open access for AI bots.',
+      },
+      terms: (days, price) => `It takes ${days} working ${days === 1 ? 'day' : 'days'} and costs ${price} (excl. VAT).`,
+      guarantee: {
+        analytics: 'You pay only for the result, with no prepayment. When we’re done, we’ll send a test inquiry: it must show up in Google Analytics and the Meta pixel, and the visit in the click map. If it doesn’t, you pay nothing.',
+        speed: 'You pay only for the result, with no prepayment. Before we start, we’ll measure your home page in Google PageSpeed, and again the same way afterwards. If the mobile score doesn’t rise by at least 15 points, or the page doesn’t load at least 30% faster, you pay nothing.',
+        leads: 'You pay only for the result, with no prepayment. When we’re done, we’ll check from a phone: the button and the form are visible without scrolling, and a test inquiry reaches you in under a minute. If it doesn’t work, you pay nothing.',
+        ai: 'You pay only for the result, with no prepayment. We’ll rerun our audit before and after: if the AI-search readiness score doesn’t rise by at least 15 points, you pay nothing. To be honest, no one can promise that ChatGPT will cite you, but without this groundwork it won’t.',
+      },
+      cta: (wa) => [
+        'Reply “start” — first I’ll check the site for free and send you a short agreement: what we do, how we measure the result, timing and price. If I see the result isn’t achievable, I’ll say so honestly and won’t take the job. If you’d like to look into it first, I’ll write you a free review of your report: reply “review” or ',
+        wa,
+        '.',
+      ],
+    },
     report: (link) => ['Your report: ', link],
   },
   s2: {
@@ -760,11 +865,12 @@ const HE: Copy = {
         clickMap: 'מפת קליקים',
       },
       missing: (site, names) =>
-        `עבודה קטנה שאפשר להתחיל ממנה: בעמוד הבית של ${site} לא מצאנו ${names}. בלי הנתונים האלה מגדירים פרסום בעיניים עצומות. נתקין את מה שחסר ונגדיר אירוע "פנייה" — ותראו מאיפה מגיעים הלקוחות ומה הם עושים באתר. לפי הנתונים האלה מכוונים את הקמפיינים. זה לוקח 1–2 ימים.`,
+        `עבודה קטנה שאפשר להתחיל ממנה: בעמוד הבית של ${site} לא מצאנו ${names}. בלי הנתונים האלה מגדירים פרסום בעיניים עצומות. נתקין את מה שחסר ונגדיר אירוע "פנייה" — ותראו מאיפה מגיעים הלקוחות ומה הם עושים באתר. לפי הנתונים האלה מכוונים את הקמפיינים.`,
       allSet:
-        'עבודה קטנה שאפשר להתחיל ממנה: באתר כבר מותקנת אנליטיקה — נבדוק שהפניות נספרות נכון ומועברות ל-Google Ads ול-Meta. אם האירועים מוגדרים לא נכון, הפרסום עושה אופטימיזציה לפעולות הלא נכונות. זה לוקח 1–2 ימים.',
+        'עבודה קטנה שאפשר להתחיל ממנה: באתר כבר מותקנת אנליטיקה — נבדוק שהפניות נספרות נכון ומועברות ל-Google Ads ול-Meta. אם האירועים מוגדרים לא נכון, הפרסום עושה אופטימיזציה לפעולות הלא נכונות.',
       unknown:
-        'עבודה קטנה שאפשר להתחיל ממנה: נתקין Google Analytics 4, פיקסל של Meta (פייסבוק / אינסטגרם) ומפת קליקים של Microsoft Clarity, ונגדיר אירוע "פנייה" — ותראו מאיפה מגיעים הלקוחות ומה הם עושים באתר. לפי הנתונים האלה מכוונים את הקמפיינים. זה לוקח 1–2 ימים.',
+        'עבודה קטנה שאפשר להתחיל ממנה: נתקין Google Analytics 4, פיקסל של Meta (פייסבוק / אינסטגרם) ומפת קליקים של Microsoft Clarity, ונגדיר אירוע "פנייה" — ותראו מאיפה מגיעים הלקוחות ומה הם עושים באתר. לפי הנתונים האלה מכוונים את הקמפיינים.',
+      duration: 'זה לוקח 1–2 ימים.',
     },
     // Hebrew «and» is a prefix: «ו» before a Hebrew word, «ו-» before a Latin one.
     joinList: (items) => {
@@ -777,6 +883,26 @@ const HE: Copy = {
       wa,
       '.',
     ],
+    offer: {
+      what: {
+        speed: 'עבודה קטנה שאפשר להתחיל ממנה: נאיץ את עמוד הבית בטלפון — נדחוס את התמונות ונמיר אותן ל-WebP, נסיר סקריפטים ותוספים מיותרים, ונגדיר מטמון (cache) וגופנים.',
+        leads: 'עבודה קטנה שאפשר להתחיל ממנה: נציב במסך הראשון כפתור WhatsApp עם הודעה מוכנה וטופס קצר (שם + טלפון), והפניות יגיעו אליכם למייל או ל-WhatsApp תוך פחות מדקה.',
+        ai: 'עבודה קטנה שאפשר להתחיל ממנה: נכין את האתר לחיפוש AI — קובץ llms.txt, סימון מובנה של החברה ושל השאלות הנפוצות, בלוקים עם תשובות ישירות לשאלות של לקוחות (עד 5 דפים), וגישה פתוחה לבוטים של AI.',
+      },
+      terms: (days, price) =>
+        `${days === 1 ? 'זה לוקח יום עבודה אחד' : days === 2 ? 'זה לוקח יומיים' : `זה לוקח ${days} ימי עבודה`} ועולה ${ltr(price)} (לא כולל מע״מ).`,
+      guarantee: {
+        analytics: 'משלמים רק על תוצאה, בלי תשלום מראש. בסיום נשלח פנייה לבדיקה: היא צריכה להופיע ב-Google Analytics ובפיקסל של Meta, והביקור — במפת הקליקים. אם לא — לא משלמים כלום.',
+        speed: `משלמים רק על תוצאה, בלי תשלום מראש. לפני שמתחילים נמדוד את עמוד הבית ב-Google PageSpeed, ואחרי העבודה — באותה דרך. אם הציון במובייל לא יעלה לפחות ב-15 נקודות, או שהטעינה לא תהיה מהירה לפחות ב-${ltr('30%')}, לא משלמים כלום.`,
+        leads: 'משלמים רק על תוצאה, בלי תשלום מראש. בסיום נבדוק מהטלפון: הכפתור והטופס נראים בלי גלילה, ופנייה לבדיקה מגיעה אליכם תוך פחות מדקה. לא עובד — לא משלמים כלום.',
+        ai: 'משלמים רק על תוצאה, בלי תשלום מראש. נריץ את הביקורת שלנו לפני ואחרי: אם ציון המוכנות לחיפוש AI לא יעלה לפחות ב-15 נקודות, לא משלמים כלום. בכנות: אף אחד לא יכול להבטיח ש-ChatGPT ימליץ עליכם, אבל בלי הבסיס הזה זה לא יקרה.',
+      },
+      cta: (wa) => [
+        'השיבו "מתחילים" — קודם אבדוק את האתר בחינם ואשלח הסכם קצר: מה עושים, איך מודדים את התוצאה, זמנים ומחיר. אם אראה שלא תהיה תוצאה, אגיד בכנות ולא אקח את העבודה. רוצים קודם להבין? אכתוב לכם סקירה חינמית של הדוח: השיבו "סקירה" או ',
+        wa,
+        '.',
+      ],
+    },
     report: (link) => ['הדוח שלכם: ', link],
   },
   s2: {
@@ -875,19 +1001,26 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
         portfolio.push('\n— ', { href: links.caseUrl(line.slug), label: line.name }, `: ${line.metrics[locale]}`)
       }
       paras.push(portfolio)
-      // A small first job: analytics + ad pixels, by what the audit found on the page.
+      // A small first job. Analytics + ad pixels are described by what the audit found on the page.
       const tracking = audit.tracking
-      if (!tracking) {
-        paras.push([c.s1.tracking.unknown])
+      const gaps = tracking ? trackingGaps(tracking) : null
+      const analyticsText = !gaps
+        ? c.s1.tracking.unknown
+        : gaps.length
+          ? c.s1.tracking.missing(site, c.s1.joinList(gaps.map((g) => c.s1.tracking.gapName[g])))
+          : c.s1.tracking.allSet
+      const offer = input.offer
+      if (!offer) {
+        // Old letter (leads enrolled before the priced offer): no price, free review first.
+        paras.push([`${analyticsText} ${c.s1.tracking.duration}`])
+        paras.push(c.s1.cta(wa))
       } else {
-        const gaps = trackingGaps(tracking)
-        paras.push([
-          gaps.length
-            ? c.s1.tracking.missing(site, c.s1.joinList(gaps.map((g) => c.s1.tracking.gapName[g])))
-            : c.s1.tracking.allSet,
-        ])
+        const job = NURTURE_OFFERS[offer]
+        const what = offer === 'analytics' ? analyticsText : c.s1.offer.what[offer]
+        paras.push([`${what} ${c.s1.offer.terms(job.days, formatIls(job.priceIls, locale))}`])
+        paras.push([c.s1.offer.guarantee[offer]])
+        paras.push(c.s1.offer.cta(wa))
       }
-      paras.push(c.s1.cta(wa))
       paras.push(signaturePara(locale, links.wa))
       if (links.report) paras.push(c.s1.report({ href: links.report, label: c.reportLabel }))
       return paras

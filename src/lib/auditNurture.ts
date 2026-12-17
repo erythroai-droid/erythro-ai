@@ -24,12 +24,16 @@ import {
   computeNurtureDueAt,
   isAuditNurtureEnabled,
   NURTURE_LAST_STEP,
+  NURTURE_OFFERS,
+  NURTURE_PRICED_OFFER_SINCE_MS,
   nurtureLetterPlainBody,
   nurtureSearchFromSummary,
   nurtureTrackingFromTechnologies,
   nurtureWhatsAppUrl,
+  pickNurtureOffer,
   type NurtureAuditData,
   type NurtureLocale,
+  type NurtureOffer,
   type NurtureStep,
 } from '@/lib/auditNurtureCopy'
 import { isLeadStatus, leadStatusStopsSeries, type LeadStatus } from '@/lib/leadStatus'
@@ -161,6 +165,18 @@ function clientReportUrl(row: NurtureRow, locale: NurtureLocale): string | null 
   const href = resolveClientReportHref(row.id, row.report_access_token, row.report_url)
   if (!href) return null
   return href.startsWith('/') ? `${resolveSiteUrl()}${withAuditReportLang(href, locale)}` : href
+}
+
+/** Priced first job in letter 1: only leads enrolled since the cutoff (older ones keep the letter without a price). */
+function nurtureOfferFor(row: NurtureRow): NurtureOffer | null {
+  const started = toMs(row.nurture_started_at)
+  if (started == null || started < NURTURE_PRICED_OFFER_SINCE_MS) return null
+  return pickNurtureOffer(auditDataOf(row))
+}
+
+/** The offer the client has already seen (letter 1 sent) — for the team's «hot lead» note. */
+function offerShownTo(row: NurtureRow): NurtureOffer | null {
+  return (row.nurture_step ?? 0) >= 1 ? nurtureOfferFor(row) : null
 }
 
 function auditDataOf(row: NurtureRow): NurtureAuditData {
@@ -347,6 +363,8 @@ export async function notifyTeamHotLead(input: {
   /** `report_wa` — WhatsApp button on the landing report screen. */
   reason: 'clicked' | 'replied' | 'report_wa'
   step: number | null
+  /** Priced job from letter 1 the client has seen («начинаем» = yes to it). */
+  offer?: NurtureOffer | null
 }): Promise<void> {
   const orderId = formatSubmissionTicketId('audit', input.id) || `#${input.id}`
   const what =
@@ -361,6 +379,11 @@ export async function notifyTeamHotLead(input: {
   const text = [
     `Заявка ${orderId} (${input.site}, ${input.email}, язык ${input.locale}) ${what}.`,
     'Цепочка писем остановлена. На лендинге обещан ответ до 2 часов.',
+    ...(input.offer
+      ? [
+          `В письме 1 предложено: «${NURTURE_OFFERS[input.offer].teamName}» — ₪${NURTURE_OFFERS[input.offer].priceIls} без НДС, ${NURTURE_OFFERS[input.offer].days} дн., оплата только после замера «после». Ответ «начинаем» = согласие: проверить сайт и прислать соглашение (пороги успеха — docs/reports/quick-wins-pricing-2026-12.md).`,
+        ]
+      : []),
     `Админка: ${admin}`,
   ].join('\n\n')
   const html = text
@@ -562,7 +585,7 @@ export async function trySendNurtureStep(
   const replied = await clientRepliedSince(email, new Date(startedMs))
   if (replied) {
     if (await stopNurture(payload, id, 'replied')) {
-      await notifyTeamHotLead({ id, email, site: audit.site, locale, reason: 'replied', step: current })
+      await notifyTeamHotLead({ id, email, site: audit.site, locale, reason: 'replied', step: current, offer: offerShownTo(row) })
     }
     return { ok: true, status: 'stopped', reason: 'replied' }
   }
@@ -580,7 +603,8 @@ export async function trySendNurtureStep(
     pixel: buildMailOpenPixelUrl(id, `nurture_${step}` as MailOpenKind),
   }
   const partner = Boolean(row.partner_fit)
-  const letter = buildNurtureLetter({ step, locale, orderId, audit, links, partner })
+  const offer = step === 1 ? nurtureOfferFor(row) : null
+  const letter = buildNurtureLetter({ step, locale, orderId, audit, links, partner, offer })
 
   if (!(await claimNurtureSend(payload, id, current))) {
     return { ok: true, status: 'already_sent', reason: 'send_in_progress_or_done' }
@@ -1158,6 +1182,7 @@ export async function handleNurtureClick(input: {
     locale,
     reason: 'clicked' as const,
     step: input.step,
+    offer: offerShownTo(row),
   }
   if (await stopNurture(payload, input.submissionId, 'clicked')) {
     await notifyTeamHotLead(hot)
@@ -1199,6 +1224,7 @@ export async function handleReportWhatsAppClick(
     locale: rowLocale(row),
     reason: 'report_wa' as const,
     step: row.nurture_step,
+    offer: offerShownTo(row),
   }
   if (await stopNurture(payload, submissionId, 'clicked')) {
     await notifyTeamHotLead(hot)
