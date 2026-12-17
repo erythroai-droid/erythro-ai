@@ -77,7 +77,7 @@ export const ContactSubmissions: CollectionConfig = {
         }
         return data
       },
-      // Lead status picked by hand: stamp the time, schedule / cancel the final letter 5,
+      // Lead status picked by hand: stamp the time, schedule / cancel the final letter,
       // stop a running series (src/lib/leadStatus.ts).
       ({ data, originalDoc }) => applyLeadStatusChange(data, originalDoc),
     ],
@@ -563,7 +563,7 @@ export const ContactSubmissions: CollectionConfig = {
               options: LEAD_STATUS_OPTIONS,
               admin: {
                 description:
-                  'Set by hand. «Offer sent» after you answered the client: if they stay silent 7 days, letter 5 (gift banners) goes out; if they write again, it becomes «In dialogue». Any status but «New» stops the series.',
+                  'Set by hand. «Offer sent» after you answered the client: if they stay silent 7 days, the final letter (gift banners) goes out; if they write again, it becomes «In dialogue». Any status but «New» stops the series.',
                 condition: auditOnly,
                 position: 'sidebar',
               },

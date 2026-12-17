@@ -1,5 +1,5 @@
 /**
- * Render all follow-up series letters (5 steps × EN/RU/HE) into one HTML page for review.
+ * Render all follow-up series letters (3 steps × EN/RU/HE, plus the «after talk» final letter) into one HTML page for review.
  * Pure: no DB, no SMTP. Sample audit = mustang.erythro.ai local run (score 58, NOW.md 2026-12-05).
  *
  *   pnpm exec tsx scripts/preview-audit-nurture.ts <out.html>
@@ -8,16 +8,22 @@ import { writeFileSync } from 'node:fs'
 import { buildNurtureLetter, type NurtureStep } from '../src/lib/auditNurtureCopy'
 
 const out = process.argv[2] || 'audit-nurture-preview.html'
-const steps: NurtureStep[] = [1, 2, 3, 4, 5]
+const steps: Array<{ step: NurtureStep; variant?: 'after_talk' }> = [
+  { step: 1 },
+  { step: 2 },
+  { step: 3 },
+  { step: 3, variant: 'after_talk' },
+]
 const locales = ['ru', 'en', 'he'] as const
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 const blocks: string[] = []
-for (const step of steps) {
+for (const { step, variant } of steps) {
   for (const locale of locales) {
     const l = buildNurtureLetter({
       step,
+      variant,
       locale,
       orderId: 'AUD-301',
       audit: {
@@ -26,13 +32,14 @@ for (const step of steps) {
         pillars: { speed: 63, leads: 45, seo: 65, security: 65, ai: 43 },
         mobilePerf: 63,
         lcp: '9.1 s',
+        search: { checked: 3, inTop10: 0 },
+        tracking: { ga4: true, metaPixel: false, clickMap: false, gtm: false },
       },
       links: {
         wa: 'https://erythro.ai/api/mail/go?t=preview',
         report: 'https://erythro.ai/audit/report/301?k=preview',
         unsubscribe: 'https://erythro.ai/unsubscribe?t=preview',
         pro: 'https://erythro.ai/order/audit-pro-ads?t=preview',
-        proExpiresAtMs: Date.now() + 26 * 3600_000,
         caseUrl: (slug) => `https://erythro.ai/portfolio/${slug}`,
         pixel: null,
       },
@@ -40,7 +47,7 @@ for (const step of steps) {
     const body = l.html.replace(/^[\s\S]*<body[^>]*>/, '').replace(/<\/body>[\s\S]*$/, '')
     blocks.push(`<section style="border:1px solid #ddd;border-radius:8px;margin:0 0 24px;background:#fff;">
 <div style="padding:10px 16px;border-bottom:1px solid #eee;font:13px/1.5 Arial,sans-serif;color:#555;">
-<b>Письмо ${step} · ${locale.toUpperCase()}</b><br>От: ${esc(l.fromName)} &lt;team@erythro.ai&gt;<br>Тема: <b>${esc(l.subject)}</b></div>
+<b>Письмо ${step}${variant ? ' (после разговора)' : ''} · ${locale.toUpperCase()}</b><br>От: ${esc(l.fromName)} &lt;team@erythro.ai&gt;<br>Тема: <b>${esc(l.subject)}</b></div>
 ${body}</section>`)
   }
 }

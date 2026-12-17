@@ -1,5 +1,5 @@
 /**
- * Free audit → follow-up series (5 letters / 12 days) → free report review.
+ * Free audit → follow-up series (3 letters / 7 days; 5 letters / 12 days until 2026-12-17) → free report review.
  * Design: docs/architecture/audit-nurture-funnel.md. Copy + schedule: `auditNurtureCopy.ts`.
  *
  * The site runs the series itself (no audit-agent change): the reconcile cron enrolls fresh
@@ -26,6 +26,8 @@ import {
   NURTURE_LAST_STEP,
   nurtureLetterPlainBody,
   nurtureNotBefore,
+  nurtureSearchFromSummary,
+  nurtureTrackingFromTechnologies,
   nurtureWhatsAppUrl,
   type NurtureAuditData,
   type NurtureLocale,
@@ -63,7 +65,8 @@ export type NurtureStopReason =
   | 'finished'
   | 'skipped'
 
-/** Pro ₪390 promo inside the series: letter 3 opens it for this long. */
+/** Pro ₪390 promo inside the series: this letter opens it for `NURTURE_PRO_PROMO_MS`. */
+export const NURTURE_PRO_STEP: NurtureStep = 2
 export const NURTURE_PRO_PROMO_MS = 72 * 60 * 60 * 1000
 /** Only audits whose report is this fresh are enrolled (no letters to old leads at rollout). */
 export const NURTURE_ENROLL_MAX_AGE_HOURS = 48
@@ -171,7 +174,13 @@ function auditDataOf(row: NurtureRow): NurtureAuditData {
     pillars: pillarsFromAuditSummary(summary),
     mobilePerf: pagespeed?.mobile?.performance ?? null,
     lcp: pagespeed?.mobile?.lcp ?? null,
+    search: nurtureSearchFromSummary(summaryField(summary, 'searchVisibility')),
+    tracking: nurtureTrackingFromTechnologies(summaryField(summary, 'detectedTechnologies')),
   }
+}
+
+function summaryField(summary: unknown, key: string): unknown {
+  return summary && typeof summary === 'object' ? (summary as Record<string, unknown>)[key] : undefined
 }
 
 /* ------------------------------------------------------------------ stop */
@@ -254,7 +263,7 @@ export async function stopNurtureForEmail(email: string, reason: NurtureStopReas
     returning id
   `)
   if (reason === 'unsubscribed') {
-    // No more emails at all. «Offer sent» keeps its status: letter 5 then goes to the team
+    // No more emails at all. «Offer sent» keeps its status: the final letter then goes to the team
     // for WhatsApp instead of the client's mailbox.
     await payload.db.drizzle.execute(sql`
       update contact_submissions
@@ -531,9 +540,9 @@ export async function trySendNurtureStep(
   const audit = auditDataOf(row)
   const orderId = formatSubmissionTicketId('audit', id) || `#${id}`
 
-  // Letter 5 is a gift of hand-made banners: never sent without them (even with `force`).
+  // The last letter is a gift of hand-made banners: never sent without them (even with `force`).
   let attachments: NurtureBanner[] = []
-  if (step === 5) {
+  if (step === NURTURE_LAST_STEP) {
     const found = await findNurtureBanners(orderId)
     if (found.status !== 'ready') {
       const retryAt = nextFullHourMs(Date.now())
@@ -560,21 +569,15 @@ export async function trySendNurtureStep(
     return { ok: true, status: 'stopped', reason: 'replied' }
   }
 
-  // Pro ₪390 promo: opened by letter 3 (72h), reused by the letter 4 P.S. while still valid.
+  // Pro ₪390 promo: opened by letter 2 for 72 hours (over before the last letter).
   const nowMs = Date.now()
-  const existingProExp = toMs(row.pro_offer_expires_at)
-  const proExpiresAtMs =
-    step === 3 ? nowMs + NURTURE_PRO_PROMO_MS : existingProExp != null && existingProExp > nowMs + 2 * 3600_000 ? existingProExp : null
+  const proExpiresAtMs = step === NURTURE_PRO_STEP ? nowMs + NURTURE_PRO_PROMO_MS : null
   const site = resolveSiteUrl()
   const links = {
     wa: buildMailClickUrl(id, step, 'wa'),
     report: clientReportUrl(row, locale),
     unsubscribe: buildMailUnsubscribeUrl(email, locale),
-    pro:
-      (step === 3 || step === 4) && proExpiresAtMs != null
-        ? buildProOfferCheckoutUrl(locale, id, proExpiresAtMs)
-        : null,
-    proExpiresAtMs,
+    pro: proExpiresAtMs != null ? buildProOfferCheckoutUrl(locale, id, proExpiresAtMs) : null,
     caseUrl: (slug: string) => siteUrlInLocale(site, `/portfolio/${slug}`, locale),
     pixel: buildMailOpenPixelUrl(id, `nurture_${step}` as MailOpenKind),
   }
@@ -647,13 +650,13 @@ export async function trySendNurtureStep(
                            then 'silent' else lead_status end,
         lead_status_at = case when ${finished ? 1 : 0} = 1 and coalesce(lead_status, 'new') = 'new'
                               then now() else lead_status_at end,
-        pro_offer_expires_at = coalesce(${step === 3 && proExpiresAtMs != null ? new Date(proExpiresAtMs).toISOString() : null}::timestamptz, pro_offer_expires_at),
+        pro_offer_expires_at = coalesce(${proExpiresAtMs != null ? new Date(proExpiresAtMs).toISOString() : null}::timestamptz, pro_offer_expires_at),
         updated_at = now()
     where id = ${id}
   `)
 
-  // Letter 4 sent → the team has until letter 5 to make and upload the gift banners.
-  if (step === 4 && nextDue) {
+  // The letter before the last one sent → the team has until the last letter to make and upload the gift banners.
+  if (step === NURTURE_LAST_STEP - 1 && nextDue) {
     await notifyTeamBanners({
       id,
       email,
@@ -667,13 +670,13 @@ export async function trySendNurtureStep(
   return { ok: true, status: 'sent', step }
 }
 
-/* ------------------------------------------------------------------ letter 5 banners */
+/* ------------------------------------------------------------------ last letter banners */
 
 function bannerAttachments(banners: NurtureBanner[]) {
   return banners.map((b) => ({ filename: b.filename, content: b.content, contentType: b.contentType }))
 }
 
-/** Start of the next hour + 1 min: a waiting letter 5 is re-checked once an hour. */
+/** Start of the next hour + 1 min: a waiting last letter is re-checked once an hour. */
 function nextFullHourMs(nowMs: number): number {
   const hour = 3600_000
   return Math.floor(nowMs / hour) * hour + hour + 60_000
@@ -696,11 +699,11 @@ async function notifyTeamBanners(input: {
   site: string
   locale: NurtureLocale
   orderId: string
-  /** Letter 5 planned time (task after letter 4); null = already due (daily reminder). */
+  /** Last letter planned time (task after letter 2); null = already due (daily reminder). */
   dueMs: number | null
-  /** Why letter 5 is waiting (reminder only). */
+  /** Why the last letter is waiting (reminder only). */
   reason: string | null
-  /** «after_talk» = letter 5 after «Offer sent» + 7 silent days (task text differs). */
+  /** «after_talk» = the final letter after «Offer sent» + 7 silent days (task text differs). */
   context?: 'series' | 'after_talk'
 }): Promise<void> {
   const folder = nurtureBannerFolder(input.orderId)
@@ -718,15 +721,15 @@ async function notifyTeamBanners(input: {
       : null
   const subject =
     input.dueMs != null
-      ? `🎨 Баннеры для ${input.orderId}: ${input.site} — письмо 5 ${when}`
-      : `⏰ Письмо 5 ждёт баннеры: ${input.orderId}, ${input.site}`
+      ? `🎨 Баннеры для ${input.orderId}: ${input.site} — последнее письмо ${when}`
+      : `⏰ Последнее письмо ждёт баннеры: ${input.orderId}, ${input.site}`
   const text = [
     `Заявка ${input.orderId} (${input.site}, ${input.email}, язык ${input.locale}).`,
     input.dueMs != null
       ? input.context === 'after_talk'
-        ? `Статус «Offer sent»: если клиент промолчит 7 дней, ${when} (Израиль) уйдёт письмо 5 — подарок: набор рекламных баннеров по тематике сайта. Если клиент напишет раньше, письмо отменится само. Без баннеров письмо не уйдёт.`
-        : `Письмо 4 ушло. Письмо 5 — подарок: набор рекламных баннеров по тематике сайта. По графику ${when} (Израиль). Без баннеров письмо не уйдёт.`
-      : `Письмо 5 пора отправлять, но баннеров нет (${input.reason ?? 'нет файлов'}). Письмо ждёт; напоминание раз в день. Если подарок не нужен — смените статус лида или остановите серию в админке.`,
+        ? `Статус «Offer sent»: если клиент промолчит 7 дней, ${when} (Израиль) уйдёт последнее письмо — подарок: набор рекламных баннеров по тематике сайта. Если клиент напишет раньше, письмо отменится само. Без баннеров письмо не уйдёт.`
+        : `Письмо ${NURTURE_LAST_STEP - 1} ушло. Последнее письмо (№${NURTURE_LAST_STEP}) — подарок: набор рекламных баннеров по тематике сайта. По графику ${when} (Израиль). Без баннеров письмо не уйдёт.`
+      : `Последнее письмо пора отправлять, но баннеров нет (${input.reason ?? 'нет файлов'}). Письмо ждёт; напоминание раз в день. Если подарок не нужен — смените статус лида или остановите серию в админке.`,
     `Нужно 3 картинки (JPG, PNG или WebP), формат в имени файла: 16x9, 1x1, 9x16 — например 16x9.jpg, 1x1.jpg, 9x16.jpg.`,
     `Загрузить: Cloudflare R2 → бакет ${bucket} → папка ${folder}`,
     'Когда все три файла на месте, письмо уйдёт клиенту вложением в течение часа (не раньше даты по графику).',
@@ -801,7 +804,7 @@ async function sendNurtureTeamCopy(input: {
   }
 }
 
-/* ------------------------------------------------------------------ final letter 5 after «offer sent» */
+/* ------------------------------------------------------------------ final letter after «offer sent» */
 
 /** WhatsApp chat link to the client with the gift text prefilled (Israeli 05… → 9725…). */
 function clientWhatsAppLink(phone: string | null, text: string): string | null {
@@ -824,7 +827,7 @@ function noteHtml(text: string): string {
 
 /**
  * Admin set «Offer sent» (collection afterChange): task for the team to make the gift banners
- * before the planned letter 5. Best-effort.
+ * before the planned final letter. Best-effort.
  */
 export async function notifyFinalLetterScheduled(doc: Record<string, unknown>): Promise<void> {
   const id = Number(doc.id)
@@ -857,13 +860,13 @@ export async function notifyFinalLetterScheduled(doc: Record<string, unknown>): 
   })
 }
 
-/** «The client wrote again after our offer»: letter 5 is cancelled. Best-effort. */
+/** «The client wrote again after our offer»: the final letter is cancelled. Best-effort. */
 async function notifyTeamWroteAgain(input: { id: number; email: string; site: string }): Promise<void> {
   const orderId = formatSubmissionTicketId('audit', input.id) || `#${input.id}`
   const admin = `${resolveSiteUrl()}${serverAdminRoute()}/collections/contact-submissions/${input.id}`
   const text = [
     `Заявка ${orderId} (${input.site}, ${input.email}): клиент снова написал после нашего предложения — ответ в INBOX team@.`,
-    'Статус лида → «In dialogue», письмо 5 отменено.',
+    'Статус лида → «In dialogue», последнее письмо (подарок) отменено.',
     `Админка: ${admin}`,
   ].join('\n\n')
   try {
@@ -878,7 +881,7 @@ async function notifyTeamWroteAgain(input: { id: number; email: string; site: st
 }
 
 /**
- * The client cannot be emailed (no address, opted out or unsubscribed): letter 5 goes to the
+ * The client cannot be emailed (no address, opted out or unsubscribed): the final letter goes to the
  * team with the banners attached and a ready WhatsApp text. Throws on failure (send is retried).
  */
 async function sendTeamWhatsAppGift(input: {
@@ -900,7 +903,7 @@ async function sendTeamWhatsAppGift(input: {
       : '1. Откройте чат с клиентом в WhatsApp (телефона в заявке нет — найдите переписку).',
     '2. Прикрепите три баннера из вложений этого письма.',
     `3. Текст сообщения:\n\n${input.text}`,
-    'Статус лида уже «Silent — letter 5 sent». Если клиент ответит — смените статус в админке.',
+    'Статус лида уже «Silent — final letter sent». Если клиент ответит — смените статус в админке.',
     `Админка: ${admin}`,
   ].join('\n\n')
   await sendViaTeamSmtp(
@@ -931,7 +934,7 @@ async function claimFinalSend(payload: Payload, id: number): Promise<boolean> {
 }
 
 /**
- * Letter 5 after «Offer sent» + 7 silent days: gift banners, «our offer still stands», and the
+ * Final letter after «Offer sent» + 7 silent days: gift banners, «our offer still stands», and the
  * partnership paragraph for colleagues. Email when allowed, otherwise handed to the team for
  * WhatsApp. Cancelled if the client wrote again or ordered.
  */
@@ -981,7 +984,7 @@ export async function trySendFinalLetter(submissionId: number | string): Promise
     if (isBannerReminderHour(Date.now())) {
       await notifyTeamBanners({ id, email, site: audit.site, locale, orderId, dueMs: null, reason, context: 'after_talk' })
     }
-    return { ok: true, status: 'waiting_banners', step: 5, reason }
+    return { ok: true, status: 'waiting_banners', step: NURTURE_LAST_STEP, reason }
   }
   const attachments = found.banners
 
@@ -993,15 +996,14 @@ export async function trySendFinalLetter(submissionId: number | string): Promise
   const site = resolveSiteUrl()
   const partner = Boolean(row.partner_fit)
   const links = {
-    wa: buildMailClickUrl(id, 5, 'wa'),
+    wa: buildMailClickUrl(id, NURTURE_LAST_STEP, 'wa'),
     report: clientReportUrl(row, locale),
     unsubscribe: hasEmail ? buildMailUnsubscribeUrl(email, locale) : site,
     pro: null,
-    proExpiresAtMs: null,
     caseUrl: (slug: string) => siteUrlInLocale(site, `/portfolio/${slug}`, locale),
-    pixel: buildMailOpenPixelUrl(id, 'nurture_5' as MailOpenKind),
+    pixel: buildMailOpenPixelUrl(id, `nurture_${NURTURE_LAST_STEP}` as MailOpenKind),
   }
-  const base = { step: 5 as NurtureStep, locale, orderId, audit, partner, variant: 'after_talk' as const }
+  const base = { step: NURTURE_LAST_STEP, locale, orderId, audit, partner, variant: 'after_talk' as const }
   const channel = canEmail ? 'email' : 'whatsapp'
   try {
     if (canEmail) {
@@ -1019,7 +1021,7 @@ export async function trySendFinalLetter(submissionId: number | string): Promise
       )
       await sendNurtureTeamCopy({
         clientEmail: email,
-        step: 5,
+        step: NURTURE_LAST_STEP,
         orderId,
         site: audit.site,
         letter: buildNurtureLetter({
@@ -1060,7 +1062,7 @@ export async function trySendFinalLetter(submissionId: number | string): Promise
         updated_at = now()
     where id = ${id}
   `)
-  return { ok: true, status: 'sent', step: 5, reason: channel }
+  return { ok: true, status: 'sent', step: NURTURE_LAST_STEP, reason: channel }
 }
 
 /** Cron: enroll fresh audits, then send every due letter (bounded per run). */
@@ -1093,7 +1095,7 @@ export async function runAuditNurture(limit = 20): Promise<{
     })
   }
 
-  // Letter 5 after «Offer sent» + 7 silent days.
+  // Final letter after «Offer sent» + 7 silent days.
   const finalRes = await payload.db.drizzle.execute(sql`
     select id from contact_submissions
     where final_letter_due_at is not null
@@ -1152,7 +1154,8 @@ export async function handleNurtureClick(input: {
   }
   if (await stopNurture(payload, input.submissionId, 'clicked')) {
     await notifyTeamHotLead(hot)
-  } else if (input.step === 5 && row.final_letter_at && row.lead_status === 'silent') {
+  } else if (input.step >= NURTURE_LAST_STEP && row.final_letter_at && row.lead_status === 'silent') {
+    // (step 5 = the final letter of the old 5-letter series, links in it keep working)
     // Click in the final letter after «Offer sent»: the series is long stopped — still a hot lead.
     await setLeadStatus(payload, input.submissionId, 'replied')
     await notifyTeamHotLead(hot)

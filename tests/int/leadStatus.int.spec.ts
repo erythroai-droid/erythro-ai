@@ -87,9 +87,9 @@ describe('computeFinalLetterDueAt', () => {
   })
 })
 
-describe('letter 5 variants', () => {
+describe('final letter variants', () => {
   const base: NurtureLetterInput = {
-    step: 5,
+    step: 3,
     locale: 'ru',
     orderId: 'AUD-1',
     audit: { site: 'example.co.il', score: 71, pillars: null, mobilePerf: null, lcp: null },
@@ -98,7 +98,6 @@ describe('letter 5 variants', () => {
       report: null,
       unsubscribe: 'https://erythro.ai/unsubscribe',
       pro: null,
-      proExpiresAtMs: null,
       caseUrl: (slug) => `https://erythro.ai/portfolio/${slug}`,
       pixel: null,
     },
@@ -128,7 +127,7 @@ describe('letter 5 variants', () => {
 
   it('no letter of the series proposes a call', () => {
     for (const locale of ['ru', 'en', 'he'] as const) {
-      for (const step of [1, 2, 3, 4, 5] as const) {
+      for (const step of [1, 2, 3] as const) {
         const text = buildNurtureLetter({ ...base, locale, step }).text
         expect(text).not.toMatch(/созвон|15 минут|short call|15-minute|15 minutes|שיחה קצרה|15 דקות/)
       }
