@@ -5,7 +5,7 @@ import {
   updateContactSubmission,
 } from './payload.js'
 import { sendClientAuditEmail, sendTeamBlockedAlert } from './mail.js'
-import { maybeSendSerpQuotaAlert } from './serpQuotaAlert.js'
+import { maybeSendSearchBlockFailureAlert, maybeSendSerpQuotaAlert } from './serpQuotaAlert.js'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { detectBotChallenge } from './botChallenge.js'
@@ -348,6 +348,16 @@ export async function runAuditJob(job) {
     })
       .then((r) => r.sent && console.log(`[audit] submission=${submissionId} SerpApi quota alert sent (${r.level})`))
       .catch((err) => console.warn('[audit] SerpApi quota alert failed:', err?.message || err))
+
+    // Block failed (e.g. Gemini timed out on every retry): the client report leaves it out, the team gets an email
+    maybeSendSearchBlockFailureAlert({
+      searchVisibility: result.summary?.searchVisibility,
+      orderId: submissionId,
+      targetUrl,
+      planSlug,
+    })
+      .then((r) => r.sent && console.log(`[audit] submission=${submissionId} search block failure alert sent (${r.reason})`))
+      .catch((err) => console.warn('[audit] search block failure alert failed:', err?.message || err))
 
     const key = `audits/${submissionId}/${Date.now()}-${result.tierFolder}.html`
     const uploaded = await uploadReportObject({
