@@ -30,8 +30,19 @@ export function isAuditNurtureEnabled(): boolean {
   return v === '1' || v === 'true' || v === 'on'
 }
 
-/** Days after the series start (≈ report email) for steps 1…3. */
-export const NURTURE_STEP_DAYS: Record<NurtureStep, number> = { 1: 1, 2: 3, 3: 7 }
+/**
+ * Schedule (2026-12-18, was days 1 / 3 / 7 from the report):
+ * - letter 1 — 45 min after the report email (enrollment ≈ report time), any hour, any day:
+ *   the client has just asked for the audit and is still reading it;
+ * - letter 2 — the first morning window (09:00–11:59 Israel) at least 8 h after letter 1;
+ * - letter 3 — the morning window two Israel calendar days after letter 2 (and ≥ 20 h after it).
+ * Letters 2–3 never go on Saturday (→ Sunday).
+ */
+export const NURTURE_FIRST_LETTER_DELAY_MS = 45 * 60_000
+export const NURTURE_STEP_GAP: Record<2 | 3, { dayOffset: number; minGapMs: number }> = {
+  2: { dayOffset: 0, minGapMs: 8 * 60 * 60 * 1000 },
+  3: { dayOffset: 2, minGapMs: 20 * 60 * 60 * 1000 },
+}
 export const NURTURE_LAST_STEP: NurtureStep = 3
 /** Lead status «offer sent»: this many days of silence → the final letter (gift). */
 export const NURTURE_SILENCE_DAYS = 7
@@ -90,21 +101,46 @@ function israelTimeToUtc(y: number, mo: number, d: number, h: number, mi: number
   return guess - offset
 }
 
+/** Series morning window (letters 2–3): 09:00–11:59 Israel time. */
+const SERIES_WINDOW_MINUTES = 180
+
 /**
- * When a series letter is due: the Israel calendar day `start + N days`, at 09:00–10:59 Israel
- * time (stable minute per lead), never on Saturday (→ Sunday), never earlier than `notBefore`.
- * Friday mornings are fine: the quiet time is Friday 14:00 – Saturday 20:00.
+ * When a series letter is due (see `NURTURE_STEP_GAP`).
+ * - Step 1: `startMs` (enrollment ≈ report email) + 45 min, any hour.
+ * - Steps 2–3: from `prevSentMs` (the previous letter), in the morning window 09:00–11:59 Israel
+ *   time: a stable minute per lead, moved later inside the window when the gap requires it;
+ *   never on Saturday (→ Sunday). Friday mornings are fine: the quiet time is Friday 14:00 – Saturday 20:00.
+ * Never earlier than `nowMs` + 30 min (cron delays never fire a letter in a burst).
  */
 export function computeNurtureDueAt(input: {
-  startMs: number
   step: NurtureStep
+  /** Series start (≈ report email); used for step 1. */
+  startMs: number
+  /** When the previous letter went out; used for steps 2–3 (falls back to `startMs`). */
+  prevSentMs?: number | null
   seed: number
-  notBeforeMs: number
+  nowMs: number
 }): number {
-  return computeDueAfterDays({ ...input, days: NURTURE_STEP_DAYS[input.step] })
+  const soon = input.nowMs + 30 * 60_000
+  if (input.step === 1) return Math.max(input.startMs + NURTURE_FIRST_LETTER_DELAY_MS, soon)
+  const gap = NURTURE_STEP_GAP[input.step]
+  const prev = input.prevSentMs ?? input.startMs
+  const notBefore = Math.max(soon, prev + gap.minGapMs)
+  const minuteInWindow = Math.abs(Math.trunc(input.seed)) % SERIES_WINDOW_MINUTES
+  const base = zonedParts(prev)
+  let day = Date.UTC(base.y, base.mo - 1, base.d) + gap.dayOffset * DAY_MS
+  for (let i = 0; i < 21; i++) {
+    const cal = new Date(day)
+    const windowStart = israelTimeToUtc(cal.getUTCFullYear(), cal.getUTCMonth() + 1, cal.getUTCDate(), WINDOW_START_HOUR, 0)
+    const windowEnd = windowStart + SERIES_WINDOW_MINUTES * 60_000
+    const at = Math.max(windowStart + minuteInWindow * 60_000, notBefore)
+    if (zonedParts(windowStart).weekday !== 'Sat' && at < windowEnd) return at
+    day += DAY_MS
+  }
+  return notBefore
 }
 
-/** Final letter after «offer sent»: start + 7 days, same send window as the series. */
+/** Final letter after «offer sent»: start + 7 days, 09:00–10:59 Israel, never on Saturday. */
 export function computeFinalLetterDueAt(input: { statusAtMs: number; seed: number; nowMs: number }): number {
   return computeDueAfterDays({
     startMs: input.statusAtMs,

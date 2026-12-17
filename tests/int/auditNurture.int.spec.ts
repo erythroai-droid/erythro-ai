@@ -4,7 +4,8 @@ import {
   computeNurtureDueAt,
   isAuditNurtureEnabled,
   isGoodShape,
-  NURTURE_STEP_DAYS,
+  NURTURE_FIRST_LETTER_DELAY_MS,
+  NURTURE_STEP_GAP,
   NURTURE_LAST_STEP,
   nurtureNotBefore,
   nurtureSearchFromSummary,
@@ -71,40 +72,74 @@ describe('auditNurture schedule', () => {
     vi.unstubAllEnvs()
   })
 
-  it('lands in the 09:00–10:59 Israel window, never on Saturday', () => {
-    // Every start hour over two weeks × every step.
+  it('letter 1: 45 min after the report, at any hour and on any day', () => {
     const start0 = Date.UTC(2026, 11, 1, 0, 0)
     for (let h = 0; h < 14 * 24; h += 5) {
       const startMs = start0 + h * HOUR
-      for (const step of [1, 2, 3] as NurtureStep[]) {
-        const due = computeNurtureDueAt({ startMs, step, seed: h * 7, notBeforeMs: startMs })
+      expect(computeNurtureDueAt({ step: 1, startMs, seed: h, nowMs: startMs })).toBe(
+        startMs + NURTURE_FIRST_LETTER_DELAY_MS,
+      )
+    }
+    // Late enrollment (cron outage): never earlier than now + 30 min.
+    const late = Date.UTC(2026, 11, 8, 12, 0)
+    expect(computeNurtureDueAt({ step: 1, startMs: late - 5 * HOUR, seed: 1, nowMs: late })).toBe(late + 30 * 60_000)
+  })
+
+  it('letters 2–3: 09:00–11:59 Israel, never Saturday, gaps 8 h / 20 h; whole series within 4 days', () => {
+    const start0 = Date.UTC(2026, 11, 1, 0, 0)
+    for (let h = 0; h < 14 * 24; h += 3) {
+      const startMs = start0 + h * HOUR
+      const seed = h * 7
+      const l1 = computeNurtureDueAt({ step: 1, startMs, seed, nowMs: startMs })
+      const l2 = computeNurtureDueAt({ step: 2, startMs, prevSentMs: l1, seed, nowMs: l1 })
+      const l3 = computeNurtureDueAt({ step: 3, startMs, prevSentMs: l2, seed, nowMs: l2 })
+      for (const due of [l2, l3]) {
         const p = israel(due)
         expect(p.weekday).not.toBe('Sat')
-        expect(p.hour === 9 || p.hour === 10).toBe(true)
-        expect(due).toBeGreaterThan(startMs)
-        // Never later than the planned day + 2 (Saturday skip only).
-        expect(due - startMs).toBeLessThan((NURTURE_STEP_DAYS[step] + 2) * 24 * HOUR)
+        expect(p.hour >= 9 && p.hour <= 11).toBe(true)
       }
+      expect(l2 - l1).toBeGreaterThanOrEqual(NURTURE_STEP_GAP[2].minGapMs)
+      expect(l3 - l2).toBeGreaterThanOrEqual(NURTURE_STEP_GAP[3].minGapMs)
+      // Saturday skip can add a day; otherwise ≤ 3 days from the report.
+      expect(l3 - startMs).toBeLessThan(4 * 24 * HOUR + 12 * HOUR)
     }
   })
 
-  it('Friday start: step 1 would fall on Saturday → moved to Sunday', () => {
-    // Fri 2026-12-04 12:00 Israel (10:00 UTC) + 1 day = Saturday → Sunday.
-    const due = computeNurtureDueAt({
-      startMs: Date.UTC(2026, 11, 4, 10, 0),
-      step: 1,
-      seed: 0,
-      notBeforeMs: Date.UTC(2026, 11, 4, 10, 30),
-    })
-    expect(israel(due).weekday).toBe('Sun')
+  it('examples: afternoon, late night and Friday reports', () => {
+    // Tue 2026-12-08 14:00 Israel (12:00 UTC): letter 1 14:45, letter 2 Wed morning, letter 3 Fri morning.
+    const tue = Date.UTC(2026, 11, 8, 12, 0)
+    const a1 = computeNurtureDueAt({ step: 1, startMs: tue, seed: 0, nowMs: tue })
+    const a2 = computeNurtureDueAt({ step: 2, startMs: tue, prevSentMs: a1, seed: 0, nowMs: a1 })
+    const a3 = computeNurtureDueAt({ step: 3, startMs: tue, prevSentMs: a2, seed: 0, nowMs: a2 })
+    expect(israel(a1)).toMatchObject({ weekday: 'Tue', hour: 14, minute: 45 })
+    expect(israel(a2)).toMatchObject({ weekday: 'Wed', hour: 9, minute: 0 })
+    expect(israel(a3)).toMatchObject({ weekday: 'Fri', hour: 9, minute: 0 })
+
+    // Tue 23:30 Israel: letter 1 at 00:15 Wed, letter 2 the same Wed morning (≥ 8 h later).
+    const night = Date.UTC(2026, 11, 8, 21, 30)
+    const b1 = computeNurtureDueAt({ step: 1, startMs: night, seed: 0, nowMs: night })
+    const b2 = computeNurtureDueAt({ step: 2, startMs: night, prevSentMs: b1, seed: 0, nowMs: b1 })
+    expect(israel(b1)).toMatchObject({ weekday: 'Wed', hour: 0, minute: 15 })
+    expect(israel(b2)).toMatchObject({ weekday: 'Wed', hour: 9 })
+
+    // 02:00 report: the 8 h gap ends at 10:45 inside the window → sent at 10:45, not a day later.
+    const early = Date.UTC(2026, 11, 9, 0, 0) // Wed 02:00 Israel
+    const c1 = computeNurtureDueAt({ step: 1, startMs: early, seed: 0, nowMs: early })
+    const c2 = computeNurtureDueAt({ step: 2, startMs: early, prevSentMs: c1, seed: 0, nowMs: c1 })
+    expect(israel(c2)).toMatchObject({ weekday: 'Wed', hour: 10, minute: 45 })
+
+    // Thu 2026-12-10 15:00 Israel: letter 2 Fri morning, letter 3 Sat → Sunday.
+    const thu = Date.UTC(2026, 11, 10, 13, 0)
+    const d1 = computeNurtureDueAt({ step: 1, startMs: thu, seed: 0, nowMs: thu })
+    const d2 = computeNurtureDueAt({ step: 2, startMs: thu, prevSentMs: d1, seed: 0, nowMs: d1 })
+    const d3 = computeNurtureDueAt({ step: 3, startMs: thu, prevSentMs: d2, seed: 0, nowMs: d2 })
+    expect(israel(d2).weekday).toBe('Fri')
+    expect(israel(d3).weekday).toBe('Sun')
   })
 
-  it('respects notBefore and the 20h gap after the last letter', () => {
-    const now = Date.UTC(2026, 11, 8, 7, 30) // Tue 09:30 Israel
-    const notBefore = nurtureNotBefore(now, now)
-    expect(notBefore).toBe(now + 20 * HOUR)
-    const due = computeNurtureDueAt({ startMs: now - 3 * 24 * HOUR, step: 2, seed: 5, notBeforeMs: notBefore })
-    expect(due).toBeGreaterThanOrEqual(notBefore)
+  it('old helper still keeps the 20 h gap (final letter after «Offer sent»)', () => {
+    const now = Date.UTC(2026, 11, 8, 7, 30)
+    expect(nurtureNotBefore(now, now)).toBe(now + 20 * HOUR)
   })
 })
 
@@ -124,9 +159,10 @@ describe('auditNurture copy', () => {
     expect(pickPortfolioLines('speed', 2).map((l) => l.slug)).toEqual(['rosso-garage', 'ora-60a'])
   })
 
-  it('series is 3 letters over 7 days', () => {
+  it('series is 3 letters: +45 min, next morning, two days later', () => {
     expect(NURTURE_LAST_STEP).toBe(3)
-    expect(NURTURE_STEP_DAYS).toEqual({ 1: 1, 2: 3, 3: 7 })
+    expect(NURTURE_FIRST_LETTER_DELAY_MS).toBe(45 * 60_000)
+    expect(NURTURE_STEP_GAP[3].dayOffset).toBe(2)
   })
 
   it('no client name; signer and From follow the letter language', () => {

@@ -1,5 +1,5 @@
 /**
- * Free audit → follow-up series (3 letters / 7 days; 5 letters / 12 days until 2026-12-17) → free report review.
+ * Free audit → follow-up series (3 letters / 3 days since 2026-12-18; 7 days before; 5 letters / 12 days until 2026-12-17) → free report review.
  * Design: docs/architecture/audit-nurture-funnel.md. Copy + schedule: `auditNurtureCopy.ts`.
  *
  * The site runs the series itself (no audit-agent change): the reconcile cron enrolls fresh
@@ -25,7 +25,6 @@ import {
   isAuditNurtureEnabled,
   NURTURE_LAST_STEP,
   nurtureLetterPlainBody,
-  nurtureNotBefore,
   nurtureSearchFromSummary,
   nurtureTrackingFromTechnologies,
   nurtureWhatsAppUrl,
@@ -345,16 +344,20 @@ export async function notifyTeamHotLead(input: {
   email: string
   site: string
   locale: NurtureLocale
-  reason: 'clicked' | 'replied'
+  /** `report_wa` — WhatsApp button on the landing report screen. */
+  reason: 'clicked' | 'replied' | 'report_wa'
   step: number | null
 }): Promise<void> {
   const orderId = formatSubmissionTicketId('audit', input.id) || `#${input.id}`
   const what =
     input.reason === 'clicked'
       ? `нажал «Разбор в WhatsApp» в письме ${input.step ?? '?'} — проверьте WhatsApp`
-      : `ответил на письмо цепочки — ответ в INBOX team@`
+      : input.reason === 'report_wa'
+        ? 'нажал WhatsApp на экране отчёта — проверьте WhatsApp'
+        : `ответил на письмо цепочки — ответ в INBOX team@`
   const admin = `${resolveSiteUrl()}${serverAdminRoute()}/collections/contact-submissions/${input.id}`
-  const subject = `🔥 Горячий лид ${orderId}: ${input.site} — ${input.reason === 'clicked' ? 'клик «разбор»' : 'ответ'}`
+  const label = input.reason === 'clicked' ? 'клик «разбор»' : input.reason === 'report_wa' ? 'WhatsApp с отчёта' : 'ответ'
+  const subject = `🔥 Горячий лид ${orderId}: ${input.site} — ${label}`
   const text = [
     `Заявка ${orderId} (${input.site}, ${input.email}, язык ${input.locale}) ${what}.`,
     'Цепочка писем остановлена. На лендинге обещан ответ до 2 часов.',
@@ -414,12 +417,7 @@ export async function enrollNurtureCandidates(limit = 25): Promise<{
     if (!isUsableEmail(email)) stop = 'skipped'
     else if (row.mail_opt_out || (await isMailUnsubscribed(email))) stop = 'unsubscribed'
 
-    const due = computeNurtureDueAt({
-      startMs: now,
-      step: 1,
-      seed: id,
-      notBeforeMs: nurtureNotBefore(now, null),
-    })
+    const due = computeNurtureDueAt({ step: 1, startMs: now, seed: id, nowMs: now })
     const enrollStatus: LeadStatus | null =
       stop === 'unsubscribed' ? 'do_not_contact' : stop ? null : 'new'
     await payload.db.drizzle.execute(sql`
@@ -630,10 +628,11 @@ export async function trySendNurtureStep(
     ? null
     : new Date(
         computeNurtureDueAt({
-          startMs: startedMs,
           step: (step + 1) as NurtureStep,
+          startMs: startedMs,
+          prevSentMs: sentAt,
           seed: id,
-          notBeforeMs: nurtureNotBefore(sentAt, sentAt),
+          nowMs: sentAt,
         }),
       ).toISOString()
   await payload.db.drizzle.execute(sql`
@@ -655,15 +654,23 @@ export async function trySendNurtureStep(
     where id = ${id}
   `)
 
-  // The letter before the last one sent → the team has until the last letter to make and upload the gift banners.
-  if (step === NURTURE_LAST_STEP - 1 && nextDue) {
+  // Letter 1 sent (≈ 45 min after the report) → task for the team: the gift banners for the last
+  // letter, ~2 days ahead. Planned date = letter 2 due → letter 3 two days later (it waits for the banners anyway).
+  if (step === 1 && nextDue) {
+    const lastDueMs = computeNurtureDueAt({
+      step: NURTURE_LAST_STEP,
+      startMs: startedMs,
+      prevSentMs: Date.parse(nextDue),
+      seed: id,
+      nowMs: sentAt,
+    })
     await notifyTeamBanners({
       id,
       email,
       site: audit.site,
       locale,
       orderId,
-      dueMs: Date.parse(nextDue),
+      dueMs: lastDueMs,
       reason: null,
     })
   }
@@ -699,7 +706,7 @@ async function notifyTeamBanners(input: {
   site: string
   locale: NurtureLocale
   orderId: string
-  /** Last letter planned time (task after letter 2); null = already due (daily reminder). */
+  /** Last letter planned time (task after letter 1); null = already due (daily reminder). */
   dueMs: number | null
   /** Why the last letter is waiting (reminder only). */
   reason: string | null
@@ -1161,4 +1168,46 @@ export async function handleNurtureClick(input: {
     await notifyTeamHotLead(hot)
   }
   return target
+}
+
+/* ------------------------------------------------------------------ report screen WhatsApp */
+
+/**
+ * WhatsApp button on the landing report screen (`/api/audit/report-wa-click`, key already checked):
+ * the client is writing to us — stop the series (or keep it from starting) and alert the team once.
+ * Free audits only. A click after the series ended («Silent») is a hot lead again.
+ * Returns what happened (for the route's log only).
+ */
+export async function handleReportWhatsAppClick(
+  submissionId: number,
+): Promise<'stopped' | 'hot_again' | 'ignored'> {
+  const payload = await getPayload({ config })
+  const free = await payload.db.drizzle.execute(sql`
+    select id from contact_submissions
+    where id = ${submissionId} and source = 'audit'
+      and lower(coalesce(plan_slug, '')) in ('', 'audit-free', 'free')
+    limit 1
+  `)
+  if (!rowsOf(free).length) return 'ignored'
+  const row = await loadRow(payload, submissionId)
+  if (!row) return 'ignored'
+
+  const hot = {
+    id: submissionId,
+    email: row.email?.trim() || '',
+    site: auditDataOf(row).site,
+    locale: rowLocale(row),
+    reason: 'report_wa' as const,
+    step: row.nurture_step,
+  }
+  if (await stopNurture(payload, submissionId, 'clicked')) {
+    await notifyTeamHotLead(hot)
+    return 'stopped'
+  }
+  if (row.lead_status === 'silent') {
+    await setLeadStatus(payload, submissionId, 'replied')
+    await notifyTeamHotLead(hot)
+    return 'hot_again'
+  }
+  return 'ignored'
 }
