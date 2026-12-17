@@ -71,11 +71,11 @@ export function SearchVisibilityCard({ locale, sv }: { locale: string; sv: Searc
       label: T('AI-ответов Google, где ваш сайт среди источников', 'Google AI answers that list your site as a source', 'תשובות AI של גוגל שבהן האתר שלכם בין המקורות'),
     })
   } else if (withAi.length) {
-    // Sources unknown: count the searches where the AI answer pushes the links down, worded as such
+    // Sources unknown: count the searches where Google answers with AI before the links
     tiles.push({
       num: withAi.length,
       of: n,
-      label: T('запросов, где AI-ответ Google стоит над ссылками', 'searches where a Google AI answer pushes the links down', 'חיפושים שבהם תשובת AI של גוגל דוחקת את הקישורים למטה'),
+      label: T('запросов, где Google сначала отвечает сам (AI)', 'searches where Google answers first with AI', 'חיפושים שבהם גוגל עונה קודם בעצמו (AI)'),
     })
   }
 
@@ -93,9 +93,9 @@ export function SearchVisibilityCard({ locale, sv }: { locale: string; sv: Searc
   if (withAi.length) {
     points.push(
       T(
-        `Над выдачей AI-ответ Google в ${withAi.length} из ${n} запросов — его клиент читает раньше ссылок.`,
-        `A Google AI answer sits above the results in ${withAi.length} of ${n} searches — customers read it before any link.`,
-        `תשובת AI של גוגל מופיעה מעל התוצאות ב-${withAi.length} מתוך ${n} חיפושים — הלקוח קורא אותה לפני כל קישור.`,
+        `В ${withAi.length} из ${n} запросов Google сначала показывает свой AI-ответ, а ссылки на сайты — ниже. Клиент видит этот ответ раньше любого сайта.`,
+        `In ${withAi.length} of ${n} searches Google shows its own AI answer first, with links to sites below it. Customers see that answer before any site.`,
+        `ב-${withAi.length} מתוך ${n} חיפושים גוגל מציג קודם תשובת AI משלו, והקישורים לאתרים מתחתיה. הלקוח רואה את התשובה הזו לפני כל אתר.`,
       ),
     )
   }
