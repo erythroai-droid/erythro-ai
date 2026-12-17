@@ -1142,7 +1142,7 @@ function renderSearchVisibilitySection(lang, tier) {
   if (aiListed.length) {
     tiles.push(tile(`${aiCites}<small>/${aiListed.length}</small>`, T('AI-ответов Google, где ваш сайт среди источников', 'Google AI answers that list your site as a source', 'תשובות AI של גוגל שבהן האתר שלכם בין המקורות')));
   } else if (withAi.length) {
-    tiles.push(tile(`${withAi.length}<small>/${n}</small>`, T('запросов, где AI-ответ Google стоит над ссылками', 'searches where a Google AI answer pushes the links down', 'חיפושים שבהם תשובת AI של גוגל דוחקת את הקישורים למטה')));
+    tiles.push(tile(`${withAi.length}<small>/${n}</small>`, T('запросов, где Google сначала отвечает сам (AI)', 'searches where Google answers first with AI', 'חיפושים שבהם גוגל עונה קודם בעצמו (AI)')));
   }
 
   // findings in plain words
@@ -1151,7 +1151,7 @@ function renderSearchVisibilitySection(lang, tier) {
     ? T(`Ни по одному из ${n} запросов сайта нет в первой ${depth === 10 ? 'десятке' : 'двадцатке'} Google.`, `The site is not in Google's top ${depth} for any of the ${n} searches.`, `האתר לא נמצא בטופ ${depth} של גוגל באף אחד מ-${n} החיפושים.`)
     : T(`Сайт в топ-${depth} Google по ${inTop} из ${n} запросов.`, `The site is in Google's top ${depth} for ${inTop} of ${n} searches.`, `האתר בטופ ${depth} של גוגל ב-${inTop} מתוך ${n} חיפושים.`));
   if (withAi.length) {
-    points.push(T(`Над выдачей AI-ответ Google в ${withAi.length} из ${n} запросов — его клиент читает раньше ссылок.`, `A Google AI answer sits above the results in ${withAi.length} of ${n} searches — customers read it before any link.`, `תשובת AI של גוגל מופיעה מעל התוצאות ב-${withAi.length} מתוך ${n} חיפושים — הלקוח קורא אותה לפני כל קישור.`));
+    points.push(T(`В ${withAi.length} из ${n} запросов Google сначала показывает свой AI-ответ, а ссылки на сайты — ниже. Клиент видит этот ответ раньше любого сайта.`, `In ${withAi.length} of ${n} searches Google shows its own AI answer first, with links to sites below it. Customers see that answer before any site.`, `ב-${withAi.length} מתוך ${n} חיפושים גוגל מציג קודם תשובת AI משלו, והקישורים לאתרים מתחתיה. הלקוח רואה את התשובה הזו לפני כל אתר.`));
   }
   if (tier === 'free' && aiListed.length) {
     const r = aiListed[0];
