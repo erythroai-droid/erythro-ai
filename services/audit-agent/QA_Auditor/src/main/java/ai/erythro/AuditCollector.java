@@ -277,13 +277,22 @@ public class AuditCollector {
                 return hidden || offScreen || ariaHidden || trapName.test(name);
             };
 
-            // A site search box is not a lead form: counting it gave AUD-222 "form OK" and a fake honeypot
+            // A site search box or a widget field is not a lead form: counting it gave AUD-222 "form OK" and a fake
+            // honeypot, AUD-295 a "form without contact fields" that was the online dictionary of an accessibility widget
             const isSearchForm = (form) => {
+                const hint = /search|dictionary|lookup|חיפוש|חפש|поиск|найти/i;
+                const bag = (el) => [el.getAttribute('id'), el.getAttribute('class'), el.getAttribute('name'),
+                    el.getAttribute('placeholder'), el.getAttribute('aria-label'), el.getAttribute('action')]
+                    .filter(Boolean).join(' ');
+                const inputs = Array.from(form.querySelectorAll(
+                    'input:not([type="hidden"]):not([type="submit"]):not([type="button"])'));
                 const marked = form.getAttribute('role') === 'search'
-                    || form.querySelector('input[type="search"], input[name="s"], input[name="q"], input[name="search"]');
+                    || form.querySelector('input[type="search"], input[name="s"], input[name="q"], input[name="search"]')
+                    || hint.test(bag(form)) || inputs.some(f => hint.test(bag(f)));
+                const contact = form.querySelector('input[type="email"], input[type="tel"], textarea');
                 const textFields = form.querySelectorAll(
                     'input:not([type="hidden"]):not([type="submit"]):not([type="button"]), textarea').length;
-                return !!marked && textFields <= 2;
+                return !!marked && !contact && textFields <= 2;
             };
             /*IS_ENTRY_FORM*/
             /*MESSENGER_WIDGETS*/
@@ -795,12 +804,21 @@ public class AuditCollector {
             const title = (document.title || '').trim();
             const h1 = Array.from(document.querySelectorAll('h1'))
                 .map(h => h.innerText.trim()).filter(Boolean);
+            // Same rule as the homepage probe: search boxes and widget fields (dictionary, lookup) are not forms
             const formList = Array.from(document.querySelectorAll('form')).filter(form => {
+                const hint = /search|dictionary|lookup|חיפוש|חפש|поиск|найти/i;
+                const bag = (el) => [el.getAttribute('id'), el.getAttribute('class'), el.getAttribute('name'),
+                    el.getAttribute('placeholder'), el.getAttribute('aria-label'), el.getAttribute('action')]
+                    .filter(Boolean).join(' ');
+                const inputs = Array.from(form.querySelectorAll(
+                    'input:not([type="hidden"]):not([type="submit"]):not([type="button"])'));
                 const marked = form.getAttribute('role') === 'search'
-                    || form.querySelector('input[type="search"], input[name="s"], input[name="q"], input[name="search"]');
+                    || form.querySelector('input[type="search"], input[name="s"], input[name="q"], input[name="search"]')
+                    || hint.test(bag(form)) || inputs.some(f => hint.test(bag(f)));
+                const contact = form.querySelector('input[type="email"], input[type="tel"], textarea');
                 const textFields = form.querySelectorAll(
                     'input:not([type="hidden"]):not([type="submit"]):not([type="button"]), textarea').length;
-                return !(marked && textFields <= 2);
+                return !(marked && !contact && textFields <= 2);
             });
             const forms = formList.length;
             /*IS_ENTRY_FORM*/

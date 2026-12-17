@@ -8,6 +8,7 @@ import {
   leakingAreaCount,
   lightFor,
   monthlyRevenueOf,
+  overallScoreFromPillars,
   parseMoneyInput,
   parsePillars,
   pillarsFromAuditSummary,
@@ -219,5 +220,15 @@ describe('parseMoneyInput', () => {
   it('rejects empty and non-positive input', () => {
     expect(parseMoneyInput('')).toBe(0)
     expect(parseMoneyInput('abc')).toBe(0)
+  })
+})
+
+describe('overallScoreFromPillars', () => {
+  it('matches the worker overall score (AUD-295: 81, not the 78 plain average)', () => {
+    expect(overallScoreFromPillars({ speed: 84, leads: 85, seo: 100, security: 65, ai: 57 })).toBe(81)
+  })
+
+  it('matches the static sample report score', () => {
+    expect(overallScoreFromPillars({ speed: 66, leads: 90, seo: 94, security: 100, ai: 100 })).toBe(87)
   })
 })

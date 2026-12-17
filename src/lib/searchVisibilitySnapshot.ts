@@ -14,8 +14,13 @@ export type SearchVisibilityRow = {
   depthChecked: number
   aiOverview: boolean
   aiCitesSite: boolean
-  /** Domains the Google AI answer cites; empty when unknown. */
+  /** Domains the Google AI answer cites; empty when unknown or hidden by the tier. */
   aiReferences: string[]
+  /**
+   * The audit knows the AI answer's sources for this search (before the tier hides them), so `aiCitesSite` is a fact.
+   * Optional for snapshots made before this field.
+   */
+  aiSourcesKnown?: boolean
   /** Paid tiers only. */
   top3: string[]
 }
@@ -77,6 +82,7 @@ function parseRow(raw: unknown, paid: boolean): { row: SearchVisibilityRow; bran
     aiReferences: domainList(r.aiReferences, 5),
     top3: paid ? domainList(r.top3, 3) : [],
   }
+  row.aiSourcesKnown = row.aiOverview && row.aiReferences.length > 0
   return { row, brand: Boolean(r.brand) }
 }
 

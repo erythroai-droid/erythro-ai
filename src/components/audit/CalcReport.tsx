@@ -20,6 +20,7 @@ import {
   leakBreakdown,
   lightFor,
   lostClientsPerMonth,
+  overallScoreFromPillars,
   revenueToSlider,
   scoreLabelKey,
   sliderToRevenue,
@@ -32,6 +33,7 @@ import { stageIssueText } from '@/lib/calcStageIssues'
 import { hasPagespeedData, type PagespeedSnapshot } from '@/lib/pagespeedSnapshot'
 import type { SearchVisibilitySnapshot } from '@/lib/searchVisibilitySnapshot'
 import { SearchVisibilityCard } from '@/components/audit/SearchVisibilityCard'
+import { mainSiteUrlWithLang } from '@/lib/auditLp'
 
 /**
  * Calculator LP, design 2: every block follows the audit report template (light theme):
@@ -2106,7 +2108,6 @@ export function CalcResult({
   revenue,
   clients,
   approximate,
-  reportHref,
   waHref,
   onWaText,
 }: {
@@ -2119,7 +2120,6 @@ export function CalcResult({
   revenue: number | null
   clients: number | null
   approximate: boolean
-  reportHref: string | null
   waHref: string | null
   onWaText: (text: string) => void
 }) {
@@ -2130,7 +2130,7 @@ export function CalcResult({
   const techId = useId()
   const negligible = breakdown.total < LEAK_NEGLIGIBLE_BELOW
   const areas = areaScores(pillars)
-  const overall = Math.round(Object.values(areas).reduce((a, b) => a + b, 0) / 4)
+  const overall = overallScoreFromPillars(pillars)
 
   // Coherent integer loss model: every row in the report and the 5 diagnostic scales
   // sum up strictly and mathematically to the exact same total.
@@ -2264,7 +2264,7 @@ export function CalcResult({
       label: tCalc(copy.scaleSeo, locale),
       score: pillars.seo,
       loss: losses.seo,
-      impact: tCalc(copy.areaImpact.visibility[scoreLabelKey(pillars.seo, losses.seo)], locale),
+      impact: tCalc(copy.scaleImpact.seo[scoreLabelKey(pillars.seo, losses.seo)], locale),
     },
     {
       key: 'security',
@@ -2278,7 +2278,7 @@ export function CalcResult({
       label: tCalc(copy.scaleAi, locale),
       score: pillars.ai,
       loss: losses.ai,
-      impact: tCalc(copy.areaImpact.visibility[scoreLabelKey(pillars.ai, losses.ai)], locale),
+      impact: tCalc(copy.scaleImpact.ai[scoreLabelKey(pillars.ai, losses.ai)], locale),
     },
   ] as const
 
@@ -2435,7 +2435,6 @@ export function CalcResult({
                 domain={domain}
                 overall={overall}
                 approximate={approximate}
-                reportHref={reportHref}
               />
             </div>
           </div>
@@ -2664,7 +2663,6 @@ function TechReport({
   domain,
   overall,
   approximate,
-  reportHref,
 }: {
   locale: string
   scales: readonly TechScale[]
@@ -2673,7 +2671,6 @@ function TechReport({
   domain: string
   overall: number
   approximate: boolean
-  reportHref: string | null
 }) {
   const copy = useCalcCopy()
   const { lilac: LILAC, coral: CORAL, signedLoss = true } = useCalcPalette()
@@ -2693,9 +2690,11 @@ function TechReport({
     { value: domain, label: tCalc(copy.step4TechSite, locale), bar: REPORT_LEVEL.red.bar },
   ]
   const showCwv = hasPagespeedData(pagespeed)
-  const reportLinkFull = tCalc(copy.openReport, locale)
-  const reportLinkCut = reportLinkFull.lastIndexOf(' ') + 1
-  const reportLinkText = { head: reportLinkFull.slice(0, reportLinkCut), last: reportLinkFull.slice(reportLinkCut) }
+  // Paid tiers as links to their order pages (the client view no longer links to the technical Free report)
+  const deeper = [
+    { slug: 'audit-diagnostic', link: copy.deeperDiagLink, text: copy.deeperDiag },
+    { slug: 'audit-pro', link: copy.deeperProLink, text: copy.deeperPro },
+  ]
 
   return (
     <div className="mt-8 flex flex-col gap-4 sm:mt-10 sm:gap-5">
@@ -2825,25 +2824,26 @@ function TechReport({
             </li>
           ))}
         </ul>
-        {reportHref ? (
-          <p className="m-0 mt-6 text-sm leading-[1.5] sm:mt-7">
-            <a
-              href={reportHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#6b6254] underline decoration-[#cfcfcf] underline-offset-4 transition-colors hover:text-[#1e1e1e] hover:decoration-current"
-            >
-              {reportLinkText.head}
-              {/* Last word and the icon stay together, so the icon never wraps alone */}
-              <span className="whitespace-nowrap">
-                {reportLinkText.last}
-                <svg className="ms-1.5 inline-block size-3.5 align-[-0.15em] rtl:-scale-x-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" />
-                </svg>
-              </span>
-            </a>
-          </p>
-        ) : null}
+        <div className="mt-6 flex flex-col gap-2 border-t border-[#e0e0e0] pt-5 sm:mt-7">
+          <p className="m-0 text-[15px] font-medium leading-[1.5] text-[#1e1e1e] sm:text-base">{tCalc(copy.deeperTitle, locale)}</p>
+          {deeper.map((d) => {
+            const [before, after = ''] = tCalc(d.text, locale).split('{link}')
+            return (
+              <p key={d.slug} className="m-0 text-sm leading-[1.5] text-[#475569] sm:text-[15px]">
+                {before}
+                <a
+                  href={mainSiteUrlWithLang(`/order/${d.slug}`, locale)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-[#1e1e1e] underline decoration-[#cfcfcf] underline-offset-4 transition-colors hover:decoration-current"
+                >
+                  {tCalc(d.link, locale)}
+                </a>
+                {after}
+              </p>
+            )
+          })}
+        </div>
       </section>
     </div>
   )
@@ -2869,10 +2869,12 @@ function FixSprintHero({
   waHref: string | null
 }) {
   const copy = useCalcCopy()
-  const { lilac: LILAC, coral: CORAL } = useCalcPalette()
+  const { lilac: LILAC, coral: CORAL, signedLoss = true } = useCalcPalette()
   const leaking = stages.filter((s) => s.loss > 0)
   const kept = 100 - lostPct
-  const upside = kept > 0 ? Math.round((lostPct / kept) * 100) : 0
+  // Audit LP: the same "+N% of visitors back" as the first screen and the per-stage lines (sum of stage shares);
+  // the calculator keeps the relative uplift against what reaches the form today.
+  const upside = !signedLoss ? lostPct : kept > 0 ? Math.round((lostPct / kept) * 100) : 0
   // What closing a stage brings back: money per month when revenue is known, else the share of visitors
   const backValue = (s: FunnelStage) => (s.money > 0 ? formatIls(s.money, locale) : `${s.loss}%`)
   const backTail = (s: FunnelStage) => tCalc(s.money > 0 ? copy.step4HeroPerMonth : copy.step4FixBackPctTail, locale)

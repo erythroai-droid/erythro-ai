@@ -1080,14 +1080,14 @@ export const auditCalcCopy = {
     he: 'קשה למצוא את האתר בגוגל ובתשובות AI — לקוחות חדשים פשוט לא מגיעים אליכם.',
   } satisfies Localized,
   step4Stage1IssueMetrics: {
-    en: 'Search on phones {seoM}/100, on desktop {seoD}/100; AI visibility {ai}/100. About {loss}% of demand never reaches the site.',
-    ru: 'Поиск на телефоне {seoM}/100, на компьютере {seoD}/100; видимость в AI {ai}/100. Около {loss}% спроса до сайта не доходит.',
-    he: 'חיפוש בטלפון {seoM}/100, במחשב {seoD}/100; נראות ב-AI {ai}/100. כ-{loss}% מהביקוש לא מגיע לאתר.',
+    en: 'Technical SEO {seoM}/100 on phones and {seoD}/100 on desktop; AI search readiness {ai}/100. About {loss}% of demand never reaches the site.',
+    ru: 'Техническое SEO: {seoM}/100 на телефоне и {seoD}/100 на компьютере; готовность к AI-поиску {ai}/100. Около {loss}% спроса до сайта не доходит.',
+    he: 'SEO טכני: {seoM}/100 בטלפון ו-{seoD}/100 במחשב; מוכנות לחיפוש AI {ai}/100. כ-{loss}% מהביקוש לא מגיע לאתר.',
   } satisfies Localized,
   step4Stage1IssueScore: {
-    en: 'Search {seo}/100 and AI {ai}/100 — about {loss}% of demand never finds the site.',
-    ru: 'Поиск {seo}/100 и AI {ai}/100 — около {loss}% спроса сайт не находит.',
-    he: 'חיפוש {seo}/100 ו-AI {ai}/100 — כ-{loss}% מהביקוש לא מוצא את האתר.',
+    en: 'Technical SEO {seo}/100 and AI search readiness {ai}/100 — about {loss}% of demand never finds the site.',
+    ru: 'Техническое SEO {seo}/100 и готовность к AI-поиску {ai}/100 — около {loss}% спроса сайт не находит.',
+    he: 'SEO טכני {seo}/100 ומוכנות לחיפוש AI {ai}/100 — כ-{loss}% מהביקוש לא מוצא את האתר.',
   } satisfies Localized,
   step4Stage1LossText: {
     en: 'Lost search & AI potential',
@@ -1173,9 +1173,9 @@ export const auditCalcCopy = {
     he: 'העמוד מרגיש לא יציב, או שהדפדפן עלול להציג אזהרת אבטחה — גולשים עוזבים לפני שיש אמון.',
   } satisfies Localized,
   step4Stage3IssueScore: {
-    en: 'Trust and safety {score}/100 — about {loss}% of the loss. The site may feel unreliable or trigger a browser warning.',
-    ru: 'Доверие и безопасность {score}/100 — около {loss}% потерь. Сайт может казаться ненадёжным или вызвать предупреждение браузера.',
-    he: 'אמון ובטיחות {score}/100 — כ-{loss}% מהאובדן. האתר עלול להרגיש לא אמין או להפעיל אזהרת דפדפן.',
+    en: 'Trust and safety {score}/100 — about {loss}% of the loss: some of the site’s protection settings are missing. Visitors do not see them directly, but they weaken trust and leave the site more exposed.',
+    ru: 'Доверие и безопасность {score}/100 — около {loss}% потерь: часть защитных настроек сайта не включена. Посетитель их не видит, но они снижают доверие и оставляют сайт уязвимее.',
+    he: 'אמון ובטיחות {score}/100 — כ-{loss}% מהאובדן: חלק מהגדרות ההגנה של האתר לא מופעלות. המבקר לא רואה אותן ישירות, אבל הן פוגעות באמון ומשאירות את האתר חשוף יותר.',
   } satisfies Localized,
   step4Stage3LossText: {
     en: 'Lost to trust concerns',
@@ -1214,9 +1214,9 @@ export const auditCalcCopy = {
     he: 'בטלפון הכפתור לא מגיב, שדה הטלפון מקשה על ההקלדה, או שהטופס נתקע בשליחה — בדיוק כשהלקוח מוכן לפנות.',
   } satisfies Localized,
   step4Stage4IssueScore: {
-    en: 'Forms and inquiries {score}/100 — about {loss}% drop at the finish: a stuck button, awkward phone field, or a form that will not send.',
-    ru: 'Формы и заявки {score}/100 — около {loss}% срыва на финише: кнопка не срабатывает, поле телефона мешает или форма не отправляется.',
-    he: 'טפסים ופניות {score}/100 — כ-{loss}% נשירה בקו הסיום: כפתור שלא מגיב, שדה טלפון מפריע או טופס שלא נשלח.',
+    en: 'Forms and inquiries {score}/100 — about {loss}% drop at the finish: the way from the button to a sent inquiry can be shorter and clearer.',
+    ru: 'Формы и заявки {score}/100 — около {loss}% срыва на финише: путь от кнопки до отправленной заявки можно сделать короче и понятнее.',
+    he: 'טפסים ופניות {score}/100 — כ-{loss}% נשירה בקו הסיום: אפשר לקצר ולהבהיר את הדרך מהכפתור ועד לפנייה שנשלחה.',
   } satisfies Localized,
   step4Stage4LossText: {
     en: 'Lost checkout inquiries',
@@ -1459,22 +1459,85 @@ export const auditCalcCopy = {
   } satisfies Localized,
   scaleSpeed: { en: 'Speed & Mobile UX', ru: 'Скорость и мобильный UX', he: 'מהירות ו-UX למובייל' } satisfies Localized,
   scaleLeads: { en: 'Lead gen & Forms', ru: 'Лиды и формы', he: 'לידים וטפסים' } satisfies Localized,
-  scaleSeo: { en: 'SEO & Visibility', ru: 'SEO и видимость', he: 'SEO ונראות' } satisfies Localized,
+  scaleSeo: { en: 'Technical SEO', ru: 'Техническое SEO', he: 'SEO טכני' } satisfies Localized,
   scaleSecurity: {
     en: 'Security & Stability',
     ru: 'Безопасность и стабильность',
     he: 'אבטחה ויציבות',
   } satisfies Localized,
   scaleAi: {
-    en: 'AI Visibility',
-    ru: 'AI Visibility',
-    he: 'נראות AI',
+    en: 'AI search readiness',
+    ru: 'Готовность к AI-поиску',
+    he: 'מוכנות לחיפוש AI',
   } satisfies Localized,
-  /** Quiet link to the Free HTML audit (technical version, not Pro), so it does not compete with the WhatsApp CTA. */
-  openReport: {
-    en: 'Technical report for your developer',
-    ru: 'Технический отчёт для разработчика',
-    he: 'דוח טכני למפתח',
+  /**
+   * What the two search scales mean, per status. Technical SEO is the Lighthouse SEO check (can search engines read
+   * the site), not rankings; AI search readiness is the signals AI assistants use (llms.txt, robots rules, markup).
+   * Live rankings are the separate «Google visibility» block.
+   */
+  scaleImpact: {
+    seo: {
+      red: {
+        en: 'Search engines struggle to read and index the site: titles, descriptions or markup have errors.',
+        ru: 'Поисковикам трудно прочитать и проиндексировать сайт: в заголовках, описаниях или разметке есть ошибки.',
+        he: 'למנועי החיפוש קשה לקרוא ולאנדקס את האתר: יש שגיאות בכותרות, בתיאורים או בסימון.',
+      },
+      yellow: {
+        en: 'Part of the technical basics for search is missing: titles, descriptions or markup need work.',
+        ru: 'Части технической базы для поиска не хватает: заголовки, описания или разметку нужно доработать.',
+        he: 'חסר חלק מהבסיס הטכני לחיפוש: צריך לשפר כותרות, תיאורים או סימון.',
+      },
+      green: {
+        en: 'The technical basics for search are mostly in place; a few gaps remain.',
+        ru: 'Техническая база для поиска в основном на месте, осталось несколько пробелов.',
+        he: 'הבסיס הטכני לחיפוש קיים ברובו; נותרו כמה פערים.',
+      },
+      excellent: {
+        en: 'Search engines can read and index the site. This is a technical check, not your position in Google.',
+        ru: 'Поисковики могут прочитать и проиндексировать сайт. Это техническая проверка, а не место в Google.',
+        he: 'מנועי החיפוש יכולים לקרוא ולאנדקס את האתר. זו בדיקה טכנית, לא המיקום שלכם בגוגל.',
+      },
+    },
+    ai: {
+      red: {
+        en: 'AI assistants get little structured data about the site, so they rarely name it when customers ask.',
+        ru: 'AI-ассистенты получают о сайте мало структурированных данных и редко называют его в ответах клиентам.',
+        he: 'עוזרי AI מקבלים מעט נתונים מובנים על האתר, ולכן כמעט לא מזכירים אותו כשלקוחות שואלים.',
+      },
+      yellow: {
+        en: 'AI assistants can read the site, but some signals they use to understand and cite it are missing.',
+        ru: 'AI-ассистенты могут прочитать сайт, но части сигналов, по которым они понимают и цитируют сайт, нет.',
+        he: 'עוזרי AI יכולים לקרוא את האתר, אבל חסרים חלק מהאותות שבעזרתם הם מבינים ומצטטים אותו.',
+      },
+      green: {
+        en: 'The site is mostly ready for AI search; a few signals are missing.',
+        ru: 'Сайт в основном готов к AI-поиску, не хватает нескольких сигналов.',
+        he: 'האתר מוכן ברובו לחיפוש AI; חסרים כמה אותות.',
+      },
+      excellent: {
+        en: 'The site gives AI assistants what they need to understand and cite it.',
+        ru: 'Сайт даёт AI-ассистентам всё, чтобы понять его и цитировать.',
+        he: 'האתר נותן לעוזרי AI את כל מה שצריך כדי להבין ולצטט אותו.',
+      },
+    },
+  } satisfies Record<'seo' | 'ai', Record<ScoreLabelKey, Localized>>,
+  /** Deeper paid audits under the protocol, in place of the old link to the technical Free report. */
+  deeperTitle: {
+    en: 'Need the full picture?',
+    ru: 'Нужна полная картина?',
+    he: 'צריכים את התמונה המלאה?',
+  } satisfies Localized,
+  deeperDiagLink: { en: 'Diagnostic audit', ru: 'Аудит Diagnostic', he: 'ביקורת Diagnostic' } satisfies Localized,
+  deeperDiag: {
+    en: '{link} — the site in three languages and up to 5 funnel pages, 12 Google searches with the site’s position.',
+    ru: '{link} — сайт на трёх языках и до 5 страниц воронки, 12 запросов Google с местом сайта.',
+    he: '{link} — האתר בשלוש שפות ועד 5 עמודי משפך, 12 חיפושים בגוגל עם מיקום האתר.',
+  } satisfies Localized,
+  deeperProLink: { en: 'Pro audit', ru: 'Аудит Pro', he: 'ביקורת Pro' } satisfies Localized,
+  deeperPro: {
+    en: '{link} — every check row by row with fixes and code, up to 15 Google searches per site language.',
+    ru: '{link} — каждая проверка построчно, с исправлениями и кодом, до 15 запросов Google на каждый язык сайта.',
+    he: '{link} — כל בדיקה שורה אחר שורה עם תיקונים וקוד, עד 15 חיפושים בגוגל לכל שפת אתר.',
   } satisfies Localized,
   scalesApprox: {
     en: 'The audit did not store per-scale scores for this site, so every scale uses the overall score.',
@@ -1537,9 +1600,9 @@ export const auditCalcCopy = {
       he: 'דרך קצרה לטופס, הגנה מספאם ומענה מיידי.',
     },
     security: {
-      en: 'HTTPS, security headers and error monitoring.',
-      ru: 'HTTPS, заголовки безопасности и контроль ошибок.',
-      he: 'HTTPS, כותרות אבטחה וניטור שגיאות.',
+      en: 'Security headers, software updates and error monitoring.',
+      ru: 'Заголовки безопасности, обновления и контроль ошибок.',
+      he: 'כותרות אבטחה, עדכוני תוכנה וניטור שגיאות.',
     },
     visibility: {
       en: 'Markup, llms.txt and fixes for search and AI indexing.',

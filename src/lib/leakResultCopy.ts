@@ -19,10 +19,10 @@ const overrides = {
   step4StatClients: { en: 'clients per month to win back', ru: 'клиентов в месяц можно вернуть', he: 'לקוחות בחודש שאפשר להחזיר' },
   step4StatBadgeUpside: { en: 'Uplift', ru: 'Прирост', he: 'גידול' },
   step4StatBadgeLeak: { en: 'Weak spot', ru: 'Уязвимость', he: 'נקודת תורפה' },
-  step4StatBadgeStages: { en: 'At risk', ru: 'Под риском', he: 'בסיכון' },
-  step4StatUpside: { en: 'more inquiries after fixes', ru: 'больше заявок после исправлений', he: 'יותר פניות אחרי תיקונים' },
+  step4StatBadgeStages: { en: 'Drop-off', ru: 'Отсев', he: 'נשירה' },
+  step4StatUpside: { en: 'of visitors back after fixes', ru: 'посетителей вернём к заявке', he: 'מהמבקרים יחזרו לפנייה' },
   step4StatScore: { en: 'funnel score', ru: 'оценка воронки', he: 'ציון המשפך' },
-  step4StatLeakStages: { en: 'funnel stages to improve', ru: 'этапов воронки можно улучшить', he: 'שלבי משפך לשיפור' },
+  step4StatLeakStages: { en: 'funnel stages with drop-off', ru: 'этапов воронки с отсевом', he: 'שלבי משפך עם נשירה' },
   step4StatDescYear: {
     en: 'Yearly growth potential if the issues found in the audit are fixed.',
     ru: 'Годовой потенциал роста, если устранить проблемы, найденные в аудите.',
@@ -39,9 +39,9 @@ const overrides = {
     he: 'חלק צפוי של מבקרים שיחזרו לפנייה אחרי התיקונים שבדוח.',
   },
   step4StatDescScore: {
-    en: 'Combined score for speed, forms, AI visibility and trust — how well the path to an inquiry works.',
-    ru: 'Сводный балл по скорости, формам, видимости в AI и доверию — насколько работает путь к заявке.',
-    he: 'ציון משולב למהירות, טפסים, נראות ב-AI ואמון — עד כמה מסלול הפנייה עובד.',
+    en: 'Overall audit score for speed, forms, technical SEO, security and AI search readiness.',
+    ru: 'Общий балл аудита: скорость, формы, техническое SEO, безопасность и готовность к AI-поиску.',
+    he: 'הציון הכולל של הביקורת: מהירות, טפסים, SEO טכני, אבטחה ומוכנות לחיפוש AI.',
   },
   step4StatDescLeak: {
     en: 'Largest drop-off is at «{stage}» — fix this stage first to unlock the most inquiries.',
@@ -49,9 +49,9 @@ const overrides = {
     he: 'הנשירה הגדולה ביותר בשלב «{stage}» — התחילו כאן כדי להחזיר הכי הרבה פניות.',
   },
   step4StatDescStages: {
-    en: 'Funnel stages that currently cut conversion and are flagged for improvement.',
-    ru: 'Этапы воронки, которые сейчас снижают конверсию и отмечены к улучшению.',
-    he: 'שלבי משפך שמורידים כרגע המרה ומסומנים לשיפור.',
+    en: 'Funnel stages where part of the visitors leave — even a stage rated Good can win some back.',
+    ru: 'Этапы воронки, где уходит часть посетителей, — даже этап с оценкой «Хорошо» может вернуть часть из них.',
+    he: 'שלבי משפך שבהם חלק מהמבקרים עוזבים — גם שלב בדירוג «טוב» יכול להחזיר חלק מהם.',
   },
   // Audit LP H1: “Based on the results” → big % → “visitors leave without inquiries”.
   step4HeroLabel: { en: 'What we found', ru: 'Что мы выяснили', he: 'מה גילינו' },
@@ -117,9 +117,9 @@ const overrides = {
     },
   },
   step4Stage3IssueScore: {
-    en: 'Trust and safety {score}/100 — about {loss}% of visitors drop off here. The site may feel unreliable or trigger a browser warning.',
-    ru: 'Доверие и безопасность {score}/100 — здесь отсеивается около {loss}% посетителей. Сайт может казаться ненадёжным или вызвать предупреждение браузера.',
-    he: 'אמון ובטיחות {score}/100 — כ-{loss}% מהמבקרים נושרים כאן. האתר עלול להרגיש לא אמין או להפעיל אזהרת דפדפן.',
+    en: 'Trust and safety {score}/100 — about {loss}% of visitors drop off here: some of the site’s protection settings are missing.',
+    ru: 'Доверие и безопасность {score}/100 — здесь отсеивается около {loss}% посетителей: часть защитных настроек сайта не включена.',
+    he: 'אמון ובטיחות {score}/100 — כ-{loss}% מהמבקרים נושרים כאן: חלק מהגדרות ההגנה של האתר לא מופעלות.',
   },
   step4TechLoss: { en: 'Impact', ru: 'Эффект', he: 'השפעה' },
   protoNotes: [
