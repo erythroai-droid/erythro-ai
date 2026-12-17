@@ -27,7 +27,12 @@ import {
 import { tCalc, type Localized } from '@/lib/auditCalcCopy'
 import type { LeakLpAdHero } from '@/lib/leakLpAdHero'
 import { leakLpCopy as c } from '@/lib/leakLpCopy'
-import { bindLeakLpClickTracking, trackLeakLp, trackLeakLpLangSwitch } from '@/lib/leakLpAnalytics'
+import {
+  bindLeakLpClickTracking,
+  bindReportWhatsAppStop,
+  trackLeakLp,
+  trackLeakLpLangSwitch,
+} from '@/lib/leakLpAnalytics'
 import { startLpFunnel } from '@/lib/lpFunnelLog'
 import { isLinkedInTraffic, withWaLeadRef } from '@/lib/linkedinInsight'
 import { isLeakLpSampleRequest } from '@/lib/leakLpSampleReport'
@@ -448,6 +453,18 @@ function LeakLpInner({
     if (!gaStep || q.has('preview') || isLeakLpSampleRequest(q)) return
     trackLeakLp('lp_step', { step: gaStep, report_id: gaStep === 'form' || gaStep === 'details' ? undefined : gaReportId })
   }, [gaStep, gaReportId])
+
+  // Report screen: a WhatsApp click stops the follow-up letters (real reports only, not the demo / dev preview).
+  const readyId = stage.name === 'ready' ? Number(stage.submitted.id) : 0
+  const stopReportId = Number.isInteger(readyId) && readyId > 0 ? readyId : 0
+  const stopReportKey =
+    stage.name === 'ready' && stage.submitted.accessKey && stage.submitted.accessKey !== 'preview'
+      ? stage.submitted.accessKey
+      : ''
+  useEffect(() => {
+    if (!stopReportId || !stopReportKey) return
+    return bindReportWhatsAppStop(stopReportId, stopReportKey)
+  }, [stopReportId, stopReportKey])
 
   // GA4: first typing in the form, and clicks on WhatsApp / report links / CTAs anywhere on the landing.
   useEffect(() => {

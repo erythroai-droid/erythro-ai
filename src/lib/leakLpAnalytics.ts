@@ -63,6 +63,40 @@ export function trackLeakLpLangSwitch(lang: string) {
   }
 }
 
+/**
+ * Report screen: the first WhatsApp click (header, floating button, result blocks) tells the site the
+ * client is writing to us — the follow-up letters stop and the team gets a «hot lead» note.
+ * Uses the report access key the screen already has. Once per page. Returns a cleanup.
+ */
+export function bindReportWhatsAppStop(reportId: number, accessKey: string): () => void {
+  let sent = false
+  const onClick = (e: MouseEvent) => {
+    if (sent) return
+    const el = (e.target as Element | null)?.closest?.('a')
+    const href = el instanceof HTMLAnchorElement ? el.href : ''
+    if (!/wa\.me|api\.whatsapp\.com/.test(href)) return
+    sent = true
+    const body = JSON.stringify({ id: reportId, k: accessKey })
+    try {
+      if (navigator.sendBeacon?.('/api/audit/report-wa-click', new Blob([body], { type: 'text/plain;charset=UTF-8' }))) return
+    } catch {
+      // fall through to fetch
+    }
+    try {
+      void fetch('/api/audit/report-wa-click', {
+        method: 'POST',
+        body,
+        keepalive: true,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      }).catch(() => {})
+    } catch {
+      // offline / blocked: the IMAP reply check still stops the series later
+    }
+  }
+  document.addEventListener('click', onClick, true)
+  return () => document.removeEventListener('click', onClick, true)
+}
+
 /** Delegated click tracking for links / buttons inside the landing (`root`). Returns a cleanup. */
 export function bindLeakLpClickTracking(root: HTMLElement, sampleHref = ''): () => void {
   const onClick = (e: MouseEvent) => {
