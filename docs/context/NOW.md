@@ -1,10 +1,10 @@
 # Latest changes
 
-## Отчёт, блок «Видимость в Google»: понятная фраза про AI-ответ Google (2026-12-17, ветка `fix/report-ai-answer-wording` от `main` `a31a307`, worktree `C:/dev/erythro-ai-ai-answer`, не закоммичено)
+## Отчёт, блок «Видимость в Google»: понятная фраза про AI-ответ Google (2026-12-17, ветка `fix/report-ai-answer-wording` от `main` `a31a307`, worktree `C:/dev/erythro-ai-ai-answer`, коммит `83d3547`, push ✓; GitHub PR не открыт)
 - **Повод:** пользователь не понял строку «Над выдачей AI-ответ Google в 3 из 3 запросов — его клиент читает раньше ссылок» (AUD-299): «над выдачей» — жаргон, «его клиент» читается как «чей-то клиент».
 - **Стало:** RU «В {x} из {n} запросов Google сначала показывает свой AI-ответ, а ссылки на сайты — ниже. Клиент видит этот ответ раньше любого сайта.»; EN «In {x} of {n} searches Google shows its own AI answer first, with links to sites below it. Customers see that answer before any site.»; HE «ב-{x} מתוך {n} חיפושים גוגל מציג קודם תשובת AI משלו, והקישורים לאתרים מתחתיה. הלקוח רואה את התשובה הזו לפני כל אתר.» Плитка (когда источников AI-ответа нет): «запросов, где Google сначала отвечает сам (AI)» / «searches where Google answers first with AI» / «חיפושים שבהם גוגל עונה קודם בעצמו (AI)».
 - **Код:** `src/components/audit/SearchVisibilityCard.tsx` (отчёт клиента на сайте) и `services/audit-agent/QA_Auditor/scripts/render-v2-reports.mjs` (HTML/PDF воркера) — одинаковый текст.
-- **Дальше:** коммит, push, GitHub PR (пользователь), merge → Vercel site deploy + VPS worker redeploy (LF `git archive`, md5). Уже готовые HTML-отчёты воркера не перерисуются; карточка на сайте покажет новый текст и для старых аудитов. Проверки не запускались.
+- **Дальше:** GitHub PR (пользователь), merge → Vercel site deploy + VPS worker redeploy (LF `git archive`, md5). Уже готовые HTML-отчёты воркера не перерисуются; карточка на сайте покажет новый текст и для старых аудитов. Проверки не запускались.
 
 ## Письмо 0 (LP `ai-audit-*`): ссылка «Получить план исправлений» вместо фразы про инженера (2026-12-17, ветка `fix/letter0-plan-link` от `main` `350a7d5`, worktree `C:/dev/erythro-ai-letter0`, коммит `e769b9c`; GitHub PR #574 смержен в `main` `1206156`, VPS worker redeploy ✓ 2026-12-17)
 - **Решение пользователя:** вместо «План исправлений по шагам для вашего сайта пришлёт инженер — напишите в WhatsApp» — просто ссылка «Получить план исправлений», как кнопка в отчёте (`step4HeroCta`), открывает WhatsApp.
