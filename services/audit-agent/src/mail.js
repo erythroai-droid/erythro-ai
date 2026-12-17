@@ -3,7 +3,7 @@
  */
 
 import nodemailer from 'nodemailer'
-import { mailSignatureHtml, mailSignatureText, WHATSAPP_DISPLAY, WHATSAPP_URL } from './mailSignature.js'
+import { mailSignatureHtml, mailSignatureText, WHATSAPP_URL } from './mailSignature.js'
 import { buildAuditPdfFilename, formatAuditOrderId } from './pdfFilename.js'
 
 /** «https://www.example.co.il/path» → «example.co.il» (WhatsApp text). */
@@ -43,8 +43,8 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
         subject: (_url, orderId) => `Результаты AI-аудита вашего сайта готовы (${orderId})`,
         greeting: (name) => `Здравствуйте${name ? `, ${name}` : ''}!`,
         body: 'Мы проверили ваш сайт: скорость, формы заявок, SEO и видимость в Google и AI-поиске, доверие. Результаты — общий балл, оценки по пяти направлениям и главные сбои:',
-        // The report has no fix plan: it is asked for in WhatsApp (link below).
-        planCta: 'План исправлений по шагам для вашего сайта пришлёт инженер — напишите в WhatsApp:',
+        // Same wording as the CTA in the report: one link that opens WhatsApp.
+        planCta: 'Получить план исправлений',
         waText: (site, orderId) => `Здравствуйте! Хочу план исправлений для ${site} (${orderId})`,
         orderIdLabel: 'ID заказа',
         support:
@@ -56,7 +56,7 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
         subject: (_url, orderId) => `תוצאות ביקורת ה-AI לאתר שלכם מוכנות (${orderId})`,
         greeting: (name) => `שלום${name ? ` ${name}` : ''},`,
         body: 'בדקנו את האתר שלכם: מהירות, טופסי פנייה, SEO ונראות בגוגל ובחיפוש AI, ואמון. התוצאות — ציון כולל, ציונים בחמישה תחומים והתקלות העיקריות:',
-        planCta: 'תוכנית תיקונים שלב אחר שלב לאתר שלכם נשלח לכם בוואטסאפ — כתבו לנו:',
+        planCta: 'לקבל תוכנית תיקון',
         waText: (site, orderId) => `שלום! אשמח לקבל תוכנית תיקונים עבור ${site} (${orderId})`,
         orderIdLabel: 'מספר הזמנה',
         support: 'אם משהו לא עובד — פנו לתמיכה וציינו את מספר ההזמנה.',
@@ -66,7 +66,7 @@ function copyForLocale(locale, withPdf, leakCalc = false, aiAuditLp = false) {
       subject: (_url, orderId) => `Your AI website audit results are ready (${orderId})`,
       greeting: (name) => `Hello${name ? `, ${name}` : ''},`,
       body: 'We checked your website: speed, inquiry forms, SEO and visibility in Google and AI search, and trust. Your results — the overall score, scores in five areas and the main issues:',
-      planCta: 'A step-by-step fix plan for your site comes from our engineer — message us on WhatsApp:',
+      planCta: 'Get the fix plan',
       waText: (site, orderId) => `Hello! I'd like a fix plan for ${site} (${orderId})`,
       orderIdLabel: 'Order ID',
       support: 'If the link fails or something goes wrong, contact support and quote this Order ID.',
@@ -263,7 +263,6 @@ export async function sendClientAuditEmail(input) {
   const waUrl = copy.planCta
     ? `${WHATSAPP_URL}?text=${encodeURIComponent(copy.waText(displaySite(input.targetUrl), orderId))}`
     : null
-  const waLabel = `WhatsApp ${WHATSAPP_DISPLAY}`
   const text = [
     copy.greeting(input.clientName),
     '',
@@ -272,7 +271,7 @@ export async function sendClientAuditEmail(input) {
     copy.body,
     pageUrl,
     '',
-    ...(waUrl ? [copy.planCta, waUrl, ''] : []),
+    ...(waUrl ? [`${copy.planCta} (WhatsApp):`, waUrl, ''] : []),
     copy.support,
     SUPPORT_EMAIL,
     '',
@@ -293,7 +292,7 @@ export async function sendClientAuditEmail(input) {
         <p style="margin:0 0 12px;text-align:${align};direction:${dir};"><strong>${escapeHtml(copy.orderIdLabel)}:</strong> <code dir="ltr" style="direction:ltr;unicode-bidi:isolate;">${escapeHtml(orderId)}</code></p>
         <p style="margin:0 0 12px;text-align:${align};direction:${dir};">${escapeHtml(copy.body)}</p>
         <p style="margin:0 0 12px;text-align:${align};"><a dir="ltr" style="direction:ltr;unicode-bidi:isolate;word-break:break-all;" href="${escapeHtml(pageUrl)}">${escapeHtml(pageUrl)}</a></p>
-        ${waUrl ? `<p style="margin:0 0 12px;text-align:${align};direction:${dir};">${escapeHtml(copy.planCta)}<br/><a dir="ltr" style="direction:ltr;unicode-bidi:isolate;" href="${escapeHtml(waUrl)}">${escapeHtml(waLabel)}</a></p>` : ''}
+        ${waUrl ? `<p style="margin:0 0 12px;text-align:${align};direction:${dir};"><a style="font-weight:bold;" href="${escapeHtml(waUrl)}">${escapeHtml(copy.planCta)}</a></p>` : ''}
         <p style="margin:0 0 12px;text-align:${align};direction:${dir};">${escapeHtml(copy.support)}<br/><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>
         ${mailSignatureHtml(locale)}
       </td>
