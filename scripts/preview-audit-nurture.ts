@@ -5,11 +5,14 @@
  *   pnpm exec tsx scripts/preview-audit-nurture.ts <out.html>
  */
 import { writeFileSync } from 'node:fs'
-import { buildNurtureLetter, type NurtureStep } from '../src/lib/auditNurtureCopy'
+import { buildNurtureLetter, type NurtureOffer, type NurtureStep } from '../src/lib/auditNurtureCopy'
 
 const out = process.argv[2] || 'audit-nurture-preview.html'
-const steps: Array<{ step: NurtureStep; variant?: 'after_talk' }> = [
-  { step: 1 },
+const steps: Array<{ step: NurtureStep; variant?: 'after_talk'; offer?: NurtureOffer }> = [
+  { step: 1, offer: 'ai' },
+  { step: 1, offer: 'analytics' },
+  { step: 1, offer: 'speed' },
+  { step: 1, offer: 'leads' },
   { step: 2 },
   { step: 3 },
   { step: 3, variant: 'after_talk' },
@@ -19,11 +22,12 @@ const locales = ['ru', 'en', 'he'] as const
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 const blocks: string[] = []
-for (const { step, variant } of steps) {
+for (const { step, variant, offer } of steps) {
   for (const locale of locales) {
     const l = buildNurtureLetter({
       step,
       variant,
+      offer,
       locale,
       orderId: 'AUD-301',
       audit: {
@@ -47,7 +51,7 @@ for (const { step, variant } of steps) {
     const body = l.html.replace(/^[\s\S]*<body[^>]*>/, '').replace(/<\/body>[\s\S]*$/, '')
     blocks.push(`<section style="border:1px solid #ddd;border-radius:8px;margin:0 0 24px;background:#fff;">
 <div style="padding:10px 16px;border-bottom:1px solid #eee;font:13px/1.5 Arial,sans-serif;color:#555;">
-<b>Письмо ${step}${variant ? ' (после разговора)' : ''} · ${locale.toUpperCase()}</b><br>От: ${esc(l.fromName)} &lt;team@erythro.ai&gt;<br>Тема: <b>${esc(l.subject)}</b></div>
+<b>Письмо ${step}${variant ? ' (после разговора)' : ''}${offer ? ` · предложение ${offer}` : ''} · ${locale.toUpperCase()}</b><br>От: ${esc(l.fromName)} &lt;team@erythro.ai&gt;<br>Тема: <b>${esc(l.subject)}</b></div>
 ${body}</section>`)
   }
 }
