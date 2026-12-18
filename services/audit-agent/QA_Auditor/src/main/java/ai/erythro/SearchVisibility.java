@@ -24,7 +24,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * "Search visibility" block (docs/architecture/audit-search-visibility-plan.md, stage 1).
  *
- * Asks Gemini for typical customer queries of the site's niche, checks each of them in
+ * Builds customer queries from the site's own <title>, meta description and H1 (Gemini rewrites
+ * them into search phrasing; every query must use the words of those tags), checks each of them in
  * Google of the site's market through SerpApi and records: position of the site
  * (top 10 / 20), whether Google shows an AI Overview and whether it cites the site, top
  * domains, local pack. Output goes to {@code audit_data.json → search_visibility}; the
@@ -141,6 +142,8 @@ final class SearchVisibility {
                 languages, budget, localeAudits, agentBrowse);
         out.put("query_generation", gen.get("meta"));
         Map<String, List<String>> queriesByLang = (Map<String, List<String>>) gen.get("queries");
+        Map<String, Map<String, String>> queryFrom = gen.get("query_from") instanceof Map<?, ?> qf
+                ? (Map<String, Map<String, String>>) qf : Map.of();
         String brand = budget.brand() ? (String) gen.get("brand") : null;
         if (brand != null) out.put("brand", brand);
         if (queriesByLang == null || queriesByLang.values().stream().allMatch(List::isEmpty)) {
@@ -166,10 +169,16 @@ final class SearchVisibility {
             long deadline = System.currentTimeMillis() + BLOCK_TIMEOUT_SECONDS * 1000;
             for (Map.Entry<String, List<Future<Map<String, Object>>>> e : futures.entrySet()) {
                 List<Map<String, Object>> rows = new ArrayList<>();
+                Map<String, String> fromMap = queryFrom.getOrDefault(e.getKey(), Map.of());
                 for (Future<Map<String, Object>> f : e.getValue()) {
                     long left = Math.max(1, deadline - System.currentTimeMillis());
                     try {
-                        rows.add(f.get(left, TimeUnit.MILLISECONDS));
+                        Map<String, Object> row = f.get(left, TimeUnit.MILLISECONDS);
+                        String from = fromMap.get(String.valueOf(row.get("query")));
+                        if (from != null && !from.isEmpty() && !Boolean.TRUE.equals(row.get("brand"))) {
+                            row.put("from", from);
+                        }
+                        rows.add(row);
                     } catch (TimeoutException te) {
                         f.cancel(true);
                         rows.add(Map.of("error", "timeout"));
@@ -303,66 +312,53 @@ final class SearchVisibility {
                                                        Map<String, Object> agentBrowse) {
         Map<String, Object> result = new LinkedHashMap<>();
         Map<String, Object> meta = new LinkedHashMap<>();
-        meta.put("source", "gemini");
         meta.put("model", model);
         result.put("meta", meta);
 
-        StringBuilder ctx = new StringBuilder();
-        if (localeAudits != null) {
-            for (Map.Entry<String, Object> e : localeAudits.entrySet()) {
-                if (!(e.getValue() instanceof Map<?, ?> a)) continue;
-                if (a.get("seo") instanceof Map<?, ?> seo) {
-                    ctx.append("[").append(e.getKey()).append("] title: ").append(clip(seo.get("title"), 160))
-                            .append("\n  description: ").append(clip(seo.get("description"), 300))
-                            .append("\n  h1: ").append(clip(seo.get("h1_list"), 200)).append("\n");
-                }
-                if (a.get("extracted_texts") instanceof List<?> texts) {
-                    List<String> picked = new ArrayList<>();
-                    int chars = 0;
-                    for (Object t : texts) {
-                        String s = String.valueOf(t).replaceAll("\\s+", " ").trim();
-                        if (s.length() < 3 || s.length() > 140) continue;
-                        picked.add(s);
-                        chars += s.length();
-                        if (picked.size() >= 60 || chars > 2500) break;
-                    }
-                    if (!picked.isEmpty()) ctx.append("  page text: ").append(String.join(" | ", picked)).append("\n");
-                }
-            }
-        }
-        if (agentBrowse != null && agentBrowse.get("pages") instanceof List<?> pages) {
-            for (Object p : pages) {
-                if (!(p instanceof Map<?, ?> pm)) continue;
-                ctx.append("[page] ").append(pm.get("url")).append(" — ").append(clip(pm.get("title"), 120))
-                        .append(" / h1: ").append(clip(pm.get("h1"), 120)).append("\n");
-            }
-        }
+        // Queries come from what the site itself targets in Google: <title>, meta description, H1
+        // (user decision 2026-12-18 — free niche guesses gave queries nobody types). The words of
+        // those tags are also the grounding text every query is checked against.
+        MetaSources sources = collectMetaSources(localeAudits, agentBrowse);
+        boolean fromMeta = !sources.isEmpty();
+        meta.put("source", fromMeta ? "meta_tags" : "gemini_niche");
 
         int n = budget.queriesPerLanguage();
+        // A few spare candidates: ungrounded ones are dropped below
+        int ask = fromMeta ? n + 2 : n;
         StringBuilder langSpec = new StringBuilder();
         for (String l : languages) {
-            langSpec.append("\"").append(l).append("\": ").append(n).append(" queries in ")
+            langSpec.append("\"").append(l).append("\": ").append(ask).append(" queries in ")
                     .append(languageName(l)).append("; ");
         }
-        String prompt = """
-                You help audit a business website. Based on the site content below, write the search
-                queries that real potential customers type into Google in %s to find this kind of
-                business, product or service — NOT the site itself.
+        String prompt = fromMeta
+                ? """
+                You help audit a business website. Below are the <title>, meta description and H1
+                headings of the site's pages — the phrases the site itself targets in Google. Turn
+                them into the search queries a real customer in %s types into Google to find this
+                kind of business, product or service — NOT the site itself.
 
                 Rules:
                 - %s
-                - 2–5 words each, the way people really search; commercial or local intent first
-                  (service + audience / city / "course", "price", "near me" style where natural).
+                - Build every query only from the words of the title / description / H1 below: the
+                  service, product, audience and city named there. You may shorten, reorder and change
+                  word forms (singular / plural, case, Hebrew prefixes ה ו ב ל מ ש כ), and add at most
+                  one common search word ("price", "near me", "course" or the same in the query
+                  language). Never invent a service, product or place that is not named there.
+                - 2–5 words each, the way people really search; commercial or local intent first.
                 - Never include the brand name, the person's name or the domain.
-                - All queries distinct; the first ones are the most important for the business.
+                - All queries distinct; the most important first: title, then H1, then description.
+                - A language with no tags of its own: translate the phrases of the other tags.
+                - "from": where the query's words come from — "title", "h1" or "description".
                 - "brand": the business or person name customers would type to find this exact site
                   (as written on the site, in its main language), or "" if unclear.
 
-                Answer with JSON only: {"brand": "...", "queries": {"<lang>": ["...", ...]}}
+                Answer with JSON only:
+                {"brand": "...", "queries": {"<lang>": [{"q": "...", "from": "title"}, ...]}}
 
                 Site: %s
                 %s
-                """.formatted(market.location(), langSpec.toString().trim(), targetUrl, ctx);
+                """.formatted(market.location(), langSpec.toString().trim(), targetUrl, sources.prompt())
+                : nichePrompt(market, langSpec.toString().trim(), targetUrl, localeAudits, agentBrowse);
         // Gemini sometimes hangs past the timeout (AUD-297: HttpTimeoutException after 45 s, block lost).
         // Retry on timeout / network error / 429 / 5xx / empty answer; a bad key (other 4xx) fails at once.
         final int[] timeoutsSec = {45, 60, 75};
@@ -403,7 +399,8 @@ final class SearchVisibility {
                 int code = res.statusCode();
                 meta.put("http_status", code);
                 if (code == 200) {
-                    Map<String, List<String>> queries = parseQueries(mapper, res.body(), site, languages, n, result, meta);
+                    Map<String, List<String>> queries = parseQueries(mapper, res.body(), site, languages, n,
+                            fromMeta ? sources : null, result, meta);
                     if (queries.values().stream().anyMatch(q -> !q.isEmpty())) {
                         result.put("queries", queries);
                         meta.remove("error");
@@ -433,9 +430,14 @@ final class SearchVisibility {
         return result;
     }
 
-    /** Queries per language from one Gemini answer; drops brand / domain mentions. Sets "brand" on result. */
+    /**
+     * Queries per language from one Gemini answer; drops brand / domain mentions. Sets "brand" and
+     * "query_from" (lang → query → title / h1 / description) on result.
+     *
+     * @param sources meta-tag text to ground the queries in; null = niche mode, no grounding check
+     */
     private static Map<String, List<String>> parseQueries(ObjectMapper mapper, String responseBody, String site,
-                                                          List<String> languages, int n,
+                                                          List<String> languages, int n, MetaSources sources,
                                                           Map<String, Object> result, Map<String, Object> meta)
             throws Exception {
         JsonNode root = mapper.readTree(responseBody);
@@ -448,20 +450,216 @@ final class SearchVisibility {
         String brand = parsed.path("brand").asText("").trim();
         if (!brand.isEmpty() && brand.length() <= 80) result.put("brand", brand);
         String label = site.split("\\.")[0].toLowerCase(Locale.ROOT);
+        Map<String, Map<String, String>> fromByLang = new LinkedHashMap<>();
+        List<String> dropped = new ArrayList<>();
+        List<String> fallbackLangs = new ArrayList<>();
         for (String l : languages) {
-            LinkedHashSet<String> qs = new LinkedHashSet<>();
+            LinkedHashMap<String, String> grounded = new LinkedHashMap<>();
+            LinkedHashMap<String, String> loose = new LinkedHashMap<>();
             for (JsonNode q : parsed.path("queries").path(l)) {
-                String s = q.asText("").replaceAll("\\s+", " ").trim();
+                // Old answer shape (plain strings) is still accepted
+                String s = (q.isObject() ? q.path("q").asText("") : q.asText("")).replaceAll("\\s+", " ").trim();
+                String from = q.isObject() ? q.path("from").asText("").trim().toLowerCase(Locale.ROOT) : "";
                 String low = s.toLowerCase(Locale.ROOT);
                 if (s.length() < 3 || s.length() > 80) continue;
                 if (low.contains(site) || (label.length() >= 4 && low.contains(label))) continue;
                 if (!brand.isEmpty() && low.contains(brand.toLowerCase(Locale.ROOT))) continue;
-                qs.add(s);
-                if (qs.size() >= n) break;
+                if (grounded.containsKey(s) || loose.containsKey(s)) continue;
+                // A language without tags of its own gets translated phrases: nothing to check them against
+                if (sources == null || !sources.langs().contains(l) || isGrounded(s, sources.tokens())) {
+                    grounded.put(s, from);
+                } else {
+                    loose.put(s, from);
+                    dropped.add(s);
+                }
             }
-            queries.put(l, new ArrayList<>(qs));
+            // Gemini ignored the tags entirely for this language: better its queries than an empty block
+            LinkedHashMap<String, String> use = grounded.isEmpty() ? loose : grounded;
+            if (grounded.isEmpty() && !loose.isEmpty()) fallbackLangs.add(l);
+            List<String> picked = new ArrayList<>(use.keySet()).subList(0, Math.min(n, use.size()));
+            queries.put(l, new ArrayList<>(picked));
+            Map<String, String> from = new LinkedHashMap<>();
+            for (String p : picked) from.put(p, use.get(p));
+            fromByLang.put(l, from);
+        }
+        result.put("query_from", fromByLang);
+        if (sources != null) {
+            meta.put("query_from", fromByLang);
+            if (!dropped.isEmpty()) meta.put("dropped_ungrounded", dropped);
+            if (!fallbackLangs.isEmpty()) meta.put("ungrounded_fallback", fallbackLangs);
         }
         return queries;
+    }
+
+    // ------------------------------------------------------------------ meta-tag sources & grounding
+
+    /** Title / description / H1 of the crawled pages: prompt text plus the token set queries must come from. */
+    record MetaSources(String prompt, Set<String> tokens, Set<String> langs) {
+        boolean isEmpty() {
+            return tokens.isEmpty();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    static MetaSources collectMetaSources(Map<String, Object> localeAudits, Map<String, Object> agentBrowse) {
+        StringBuilder prompt = new StringBuilder();
+        StringBuilder all = new StringBuilder();
+        Set<String> langs = new LinkedHashSet<>();
+        if (localeAudits != null) {
+            for (Map.Entry<String, Object> e : localeAudits.entrySet()) {
+                if (!(e.getValue() instanceof Map<?, ?> a) || !(a.get("seo") instanceof Map<?, ?> seo)) continue;
+                String title = clip(seo.get("title"), 160);
+                String desc = clip(seo.get("description"), 300);
+                String h1 = seo.get("h1_list") instanceof List<?> hs
+                        ? clip(String.join(" | ", hs.stream().map(String::valueOf).toList()), 240)
+                        : clip(seo.get("h1_list"), 240);
+                if (title.isBlank() && desc.isBlank() && h1.isBlank()) continue;
+                String lang = normLang(seo.get("htmlLang") == null ? null : String.valueOf(seo.get("htmlLang")));
+                if (lang == null) lang = normLang(e.getKey());
+                if (lang != null) langs.add(lang);
+                prompt.append("[").append(e.getKey()).append(lang != null ? ", lang " + lang : "").append("]\n")
+                        .append("  title: ").append(title).append("\n")
+                        .append("  description: ").append(desc).append("\n")
+                        .append("  h1: ").append(h1).append("\n");
+                all.append(title).append(' ').append(desc).append(' ').append(h1).append(' ');
+            }
+        }
+        if (agentBrowse != null && agentBrowse.get("pages") instanceof List<?> pages) {
+            for (Object p : pages) {
+                if (!(p instanceof Map<?, ?> pm)) continue;
+                String title = clip(pm.get("title"), 120);
+                String h1 = clip(pm.get("h1"), 120);
+                if (title.isBlank() && h1.isBlank()) continue;
+                prompt.append("[page ").append(pm.get("url")).append("] title: ").append(title)
+                        .append(" / h1: ").append(h1).append("\n");
+                all.append(title).append(' ').append(h1).append(' ');
+            }
+        }
+        return new MetaSources(prompt.toString(), tokenize(all.toString()), langs);
+    }
+
+    /** Common search words a query may add on top of the tags (the prompt allows one). */
+    private static final Set<String> SEARCH_WORDS = Set.of(
+            "price", "prices", "cost", "near", "best", "cheap", "course", "courses", "online", "service",
+            "services", "цена", "цены", "стоимость", "рядом", "лучший", "недорого", "курс", "курсы", "онлайн",
+            "услуги", "מחיר", "מחירים", "זול", "הכי", "קורס", "קורסים", "ליד", "באזור", "אונליין", "שירות",
+            "שירותי", "המלצות", "מומלץ");
+
+    private static final String HEBREW_PREFIXES = "הובלמשכ";
+
+    /**
+     * A query is grounded when its meaningful words (3+ letters, not a common search word) come from
+     * the tags, allowing word-form changes and Hebrew prefixes; one extra word only next to 2+ words from
+     * the tags («hotel eilat» for a dive centre is dropped, «סדנה לבינה מלאכותית» passes).
+     */
+    static boolean isGrounded(String query, Set<String> sourceTokens) {
+        if (sourceTokens == null || sourceTokens.isEmpty()) return true;
+        int matched = 0;
+        int unmatched = 0;
+        for (String t : tokenize(query)) {
+            if (t.length() < 3 || SEARCH_WORDS.contains(t)) continue;
+            if (matchesAny(t, sourceTokens)) matched++;
+            else unmatched++;
+        }
+        return matched >= 1 && unmatched <= 1 && matched >= 2 * unmatched;
+    }
+
+    static Set<String> tokenize(String text) {
+        Set<String> out = new LinkedHashSet<>();
+        if (text == null) return out;
+        String norm = java.text.Normalizer.normalize(text.toLowerCase(Locale.ROOT), java.text.Normalizer.Form.NFKC)
+                .replaceAll("\\p{M}+", "")          // Hebrew niqqud
+                .replaceAll("[^\\p{L}\\p{N}]+", " ");
+        for (String t : norm.trim().split("\\s+")) if (!t.isEmpty()) out.add(t);
+        return out;
+    }
+
+    private static boolean matchesAny(String token, Set<String> sourceTokens) {
+        Set<String> tv = variants(token);
+        for (String s : sourceTokens) {
+            if (s.length() < 3) continue;
+            for (String a : tv) {
+                for (String b : variants(s)) {
+                    if (sameStem(a, b)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The word itself plus, for Hebrew, the word without one or two prefix letters (ה, ו, ב, ל, מ, ש, כ). */
+    private static Set<String> variants(String t) {
+        Set<String> v = new LinkedHashSet<>();
+        v.add(t);
+        if (!t.isEmpty() && Character.UnicodeScript.of(t.codePointAt(0)) == Character.UnicodeScript.HEBREW) {
+            String cur = t;
+            for (int i = 0; i < 2 && cur.length() > 3 && HEBREW_PREFIXES.indexOf(cur.charAt(0)) >= 0; i++) {
+                cur = cur.substring(1);
+                v.add(cur);
+            }
+        }
+        return v;
+    }
+
+    /** Same word up to an ending: «курс» / «курсы», «ремонт» / «ремонта», «קורס» / «קורסים», «service» / «services». */
+    private static boolean sameStem(String a, String b) {
+        if (a.equals(b)) return true;
+        int min = Math.min(a.length(), b.length());
+        if (min < 3) return false;
+        int cp = 0;
+        while (cp < min && a.charAt(cp) == b.charAt(cp)) cp++;
+        if (min == 3) return cp == 3;
+        return cp >= Math.max(4, min - 2);
+    }
+
+    /** Fallback when the crawl has no title / description / H1: queries for the niche from the page text. */
+    private static String nichePrompt(Market market, String langSpec, String targetUrl,
+                                      Map<String, Object> localeAudits, Map<String, Object> agentBrowse) {
+        StringBuilder ctx = new StringBuilder();
+        if (localeAudits != null) {
+            for (Map.Entry<String, Object> e : localeAudits.entrySet()) {
+                if (!(e.getValue() instanceof Map<?, ?> a)) continue;
+                if (a.get("extracted_texts") instanceof List<?> texts) {
+                    List<String> picked = new ArrayList<>();
+                    int chars = 0;
+                    for (Object t : texts) {
+                        String s = String.valueOf(t).replaceAll("\\s+", " ").trim();
+                        if (s.length() < 3 || s.length() > 140) continue;
+                        picked.add(s);
+                        chars += s.length();
+                        if (picked.size() >= 60 || chars > 2500) break;
+                    }
+                    if (!picked.isEmpty()) {
+                        ctx.append("[").append(e.getKey()).append("] page text: ")
+                                .append(String.join(" | ", picked)).append("\n");
+                    }
+                }
+            }
+        }
+        if (agentBrowse != null && agentBrowse.get("pages") instanceof List<?> pages) {
+            for (Object p : pages) {
+                if (p instanceof Map<?, ?> pm) ctx.append("[page] ").append(pm.get("url")).append("\n");
+            }
+        }
+        return """
+                You help audit a business website. Based on the site content below, write the search
+                queries that real potential customers type into Google in %s to find this kind of
+                business, product or service — NOT the site itself.
+
+                Rules:
+                - %s
+                - 2–5 words each, the way people really search; commercial or local intent first
+                  (service + audience / city / "course", "price", "near me" style where natural).
+                - Never include the brand name, the person's name or the domain.
+                - All queries distinct; the first ones are the most important for the business.
+                - "brand": the business or person name customers would type to find this exact site
+                  (as written on the site, in its main language), or "" if unclear.
+
+                Answer with JSON only: {"brand": "...", "queries": {"<lang>": ["...", ...]}}
+
+                Site: %s
+                %s
+                """.formatted(market.location(), langSpec, targetUrl, ctx);
     }
 
     private static String stripFence(String text) {
