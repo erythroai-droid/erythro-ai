@@ -1,6 +1,6 @@
 # Latest changes
 
-## Аудит, «Видимость в Google»: запросы из title / description / H1 (2026-12-18, ветка `feat/sv-queries-from-meta` от `main` `d697634`, worktree `C:/dev/erythro-ai-sv-queries`, не закоммичено)
+## Аудит, «Видимость в Google»: запросы из title / description / H1 (2026-12-18, ветка `feat/sv-queries-from-meta` от `main` `d697634`, worktree `C:/dev/erythro-ai-sv-queries`, коммит `fe63cfb`, push ✓; GitHub PR не открыт)
 - **Повод (пользователь):** Gemini придумывал запросы «по нише» из всего текста страницы — нереальные. Теперь запросы строятся из тегов, которые сайт сам заявляет Google.
 - **Сделано:** `SearchVisibility.java` — Gemini видит только title / description / H1 (локали + страницы обхода), собирает запросы из их слов, у каждого `from`; код отбрасывает запросы со словами не из тегов (`isGrounded`: окончания, ивритские приставки, одно слово сверху), если отброшено всё — берёт ответ как есть (`ungrounded_fallback`). Нет тегов — старый режим `gemini_niche`. Поле `from` в строках выдачи, `query_generation.query_from` / `dropped_ungrounded`. План §16 (+ Obsidian).
 - **Проверено (по команде):** `mvn -o compile` ✓; Free-прогон блока на smartai.org.il — 4 поиска, 13 с, OK: запросы «קורס / סדנאות / הרצאות בינה מלאכותית» прямо из title; отсев проверен на 16 примерах (после него ужесточён: лишнее слово только рядом с 2+ словами из тегов). Не проверено: полный аудит и отчёт, VPS worker redeploy.
