@@ -26,6 +26,7 @@ import {
   NURTURE_LAST_STEP,
   NURTURE_OFFERS,
   NURTURE_PRICED_OFFER_SINCE_MS,
+  nurtureHasBulkMarks,
   nurtureLetterPlainBody,
   nurtureSprintOf,
   nurtureSearchFromSummary,
@@ -612,13 +613,14 @@ export async function trySendNurtureStep(
   const nowMs = Date.now()
   const proExpiresAtMs = step === NURTURE_PRO_STEP ? nowMs + NURTURE_PRO_PROMO_MS : null
   const site = resolveSiteUrl()
+  const bulkMarks = nurtureHasBulkMarks(step)
   const links = {
-    wa: buildMailClickUrl(id, step, 'wa'),
+    wa: bulkMarks ? buildMailClickUrl(id, step, 'wa') : nurtureWhatsAppUrl(locale, audit.site, orderId),
     report: clientReportUrl(row, locale),
     unsubscribe: buildMailUnsubscribeUrl(email, locale),
     pro: proExpiresAtMs != null ? buildProOfferCheckoutUrl(locale, id, proExpiresAtMs) : null,
     caseUrl: (slug: string) => siteUrlInLocale(site, `/portfolio/${slug}`, locale),
-    pixel: buildMailOpenPixelUrl(id, `nurture_${step}` as MailOpenKind),
+    pixel: bulkMarks ? buildMailOpenPixelUrl(id, `nurture_${step}` as MailOpenKind) : null,
   }
   const partner = Boolean(row.partner_fit)
   const offer = step === 1 ? nurtureOfferFor(row) : null
@@ -634,8 +636,9 @@ export async function trySendNurtureStep(
       {
         fromName: letter.fromName,
         mailer: 'Erythro.ai audit nurture',
-        listUnsubscribeUrl: buildMailUnsubscribeOneClickUrl(email, 'nurture'),
-        listUnsubscribeOneClick: true,
+        ...(bulkMarks
+          ? { listUnsubscribeUrl: buildMailUnsubscribeOneClickUrl(email, 'nurture'), listUnsubscribeOneClick: true }
+          : {}),
         attachments: bannerAttachments(attachments),
       },
     )

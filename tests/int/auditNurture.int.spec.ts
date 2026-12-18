@@ -9,6 +9,7 @@ import {
   NURTURE_LAST_STEP,
   NURTURE_OFFERS,
   NURTURE_PRICED_OFFER_SINCE_MS,
+  nurtureHasBulkMarks,
   nurtureNotBefore,
   nurtureSprintOf,
   pickNurtureOffer,
@@ -50,20 +51,22 @@ const BASE_AUDIT = {
   lcp: '9.1 s',
 }
 
+const LINKS: NurtureLetterInput['links'] = {
+  wa: 'https://erythro.ai/api/mail/go?t=x',
+  report: 'https://erythro.ai/audit/report/301?k=abc',
+  unsubscribe: 'https://erythro.ai/unsubscribe?t=u',
+  pro: 'https://erythro.ai/order/audit-pro-ads?t=p',
+  caseUrl: (slug) => `https://erythro.ai/portfolio/${slug}`,
+  pixel: 'https://erythro.ai/api/mail/open?t=o',
+}
+
 function letter(step: NurtureStep, locale: 'en' | 'ru' | 'he', overrides: Partial<NurtureLetterInput> = {}) {
   return buildNurtureLetter({
     step,
     locale,
     orderId: 'AUD-301',
     audit: BASE_AUDIT,
-    links: {
-      wa: 'https://erythro.ai/api/mail/go?t=x',
-      report: 'https://erythro.ai/audit/report/301?k=abc',
-      unsubscribe: 'https://erythro.ai/unsubscribe?t=u',
-      pro: 'https://erythro.ai/order/audit-pro-ads?t=p',
-      caseUrl: (slug) => `https://erythro.ai/portfolio/${slug}`,
-      pixel: 'https://erythro.ai/api/mail/open?t=o',
-    },
+    links: LINKS,
     ...overrides,
   })
 }
@@ -356,6 +359,24 @@ describe('auditNurture copy', () => {
         expect(l.text).toContain(reason[locale])
       }
     }
+  })
+
+  it('letter 1 goes without bulk-mail marks, letters 2–3 keep them', () => {
+    expect(([1, 2, 3] as NurtureStep[]).map(nurtureHasBulkMarks)).toEqual([false, true, true])
+    const wa = 'https://wa.me/972500000000?text=x'
+    for (const locale of ['ru', 'en', 'he'] as const) {
+      const l = letter(1, locale, { links: { ...LINKS, wa, pixel: null }, offer: 'analytics' })
+      expect(l.html + l.text).not.toContain('/api/mail/')
+      expect(l.html).not.toContain('<img')
+      expect(l.html).toContain(wa)
+      expect(l.text).toContain('https://erythro.ai/unsubscribe?t=u')
+    }
+  })
+
+  it('letter 1: one checked search is worded in the singular', () => {
+    const audit = { ...BASE_AUDIT, search: { checked: 1, inTop10: 0 } }
+    expect(letter(1, 'ru', { audit }).text).toContain('По запросу, по которому вас ищут клиенты')
+    expect(letter(1, 'en', { audit }).text).toContain('For the search your customers use')
   })
 
   it('footer has the reason and unsubscribe link; HTML is RTL for Hebrew', () => {

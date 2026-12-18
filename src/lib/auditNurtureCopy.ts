@@ -627,7 +627,7 @@ const RU: Copy = {
       `Самый заметный резерв для роста — ${weak} (${weakScore}/100). ${step}`,
     seoSearch: (site, s) =>
       s.inTop10 === 0
-        ? `SEO мы тоже проверяем. По ${s.checked} ${s.checked === 1 ? 'запросу' : 'запросам'}, по которым вас ищут клиенты, ${site} нет в первой десятке Google — эти клиенты видят конкурентов.`
+        ? `SEO мы тоже проверяем. ${s.checked === 1 ? 'По запросу, по которому' : `По ${s.checked} запросам, по которым`} вас ищут клиенты, ${site} нет в первой десятке Google — эти клиенты видят конкурентов.`
         : `SEO мы тоже проверяем. По запросам, по которым вас ищут клиенты, ${site} в первой десятке Google — ${s.inTop10} из ${s.checked}.`,
     seoScore: (score) => `SEO мы тоже проверяем: оценка SEO в вашем отчёте — ${score}/100.`,
     portfolioIntro:
@@ -778,7 +778,7 @@ const EN: Copy = {
       `The biggest room for growth is ${weak} (${weakScore}/100). ${step}`,
     seoSearch: (site, s) =>
       s.inTop10 === 0
-        ? `We check SEO too. For the ${s.checked} ${s.checked === 1 ? 'search' : 'searches'} your customers use to find a business like yours, ${site} is not on the first page of Google — those customers see your competitors instead.`
+        ? `We check SEO too. For the ${s.checked === 1 ? 'search' : `${s.checked} searches`} your customers use to find a business like yours, ${site} is not on the first page of Google — those customers see your competitors instead.`
         : `We check SEO too. For the searches your customers use, ${site} is on the first page of Google for ${s.inTop10} of ${s.checked}.`,
     seoScore: (score) => `We check SEO too: the SEO score in your report is ${score}/100.`,
     portfolioIntro:
@@ -1217,6 +1217,16 @@ function paraHtml(para: MailPara, linkStyle: string): string {
         : `<a href="${escapeHtml(part.href)}" style="${linkStyle}">${escapeHtml(part.label)}</a>`,
     )
     .join('')
+}
+
+/**
+ * Bulk-mail marks: `List-Unsubscribe` headers, open pixel, tracked WhatsApp link. Letter 1 goes
+ * without them (test since 2026-12-18): Gmail files it under Promotions, while the report letter and
+ * the team copy of letter 1, both without these marks, land in the inbox. The visible unsubscribe
+ * link stays.
+ */
+export function nurtureHasBulkMarks(step: NurtureStep): boolean {
+  return step !== 1
 }
 
 /**
