@@ -659,6 +659,8 @@ export async function trySendNurtureStep(
       orderId,
       audit,
       partner,
+      // Same offer as the client's letter: without it the copy shows the old text without a price.
+      offer,
       links: { ...links, wa: nurtureWhatsAppUrl(locale, audit.site, orderId), unsubscribe: site, pixel: null },
     }),
     attachments: bannerAttachments(attachments),
@@ -777,7 +779,7 @@ async function notifyTeamBanners(input: {
     input.dueMs != null
       ? input.context === 'after_talk'
         ? `Статус «Offer sent»: если клиент промолчит 7 дней, ${when} (Израиль) уйдёт последнее письмо — подарок: набор рекламных баннеров по тематике сайта. Если клиент напишет раньше, письмо отменится само. Без баннеров письмо не уйдёт.`
-        : `Письмо ${NURTURE_LAST_STEP - 1} ушло. Последнее письмо (№${NURTURE_LAST_STEP}) — подарок: набор рекламных баннеров по тематике сайта. По графику ${when} (Израиль). Без баннеров письмо не уйдёт.`
+        : `Письмо 1 ушло. Последнее письмо (№${NURTURE_LAST_STEP}) — подарок: набор рекламных баннеров по тематике сайта. По графику ${when} (Израиль). Без баннеров письмо не уйдёт.`
       : `Последнее письмо пора отправлять, но баннеров нет (${input.reason ?? 'нет файлов'}). Письмо ждёт; напоминание раз в день. Если подарок не нужен — смените статус лида или остановите серию в админке.`,
     `Нужно 3 картинки (JPG, PNG или WebP), формат в имени файла: 16x9, 1x1, 9x16 — например 16x9.jpg, 1x1.jpg, 9x16.jpg.`,
     `Загрузить: Cloudflare R2 → бакет ${bucket} → папка ${folder}`,
