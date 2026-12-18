@@ -709,6 +709,63 @@ export const ContactSubmissions: CollectionConfig = {
                 position: 'sidebar',
               },
             },
+            // «Start» answer to letter 1 (docs/architecture/audit-nurture-funnel.md §16). Written via SQL
+            // and by the lead status hook; the team only reads them.
+            {
+              name: 'startSaidAt',
+              type: 'date',
+              admin: {
+                description:
+                  'Client said «start»: email reply recognised, or status «Said start» set by hand (after WhatsApp). The «before» measurement and the agreement draft follow within minutes.',
+                condition: auditOnly,
+                date: { pickerAppearance: 'dayAndTime' },
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'startSource',
+              type: 'select',
+              options: [
+                { label: 'Email reply', value: 'email' },
+                { label: 'Set by hand', value: 'manual' },
+              ],
+              admin: { condition: auditOnly, readOnly: true, position: 'sidebar' },
+            },
+            {
+              name: 'startReplyText',
+              type: 'textarea',
+              admin: {
+                description: 'What the client wrote (their own words, quote cut)',
+                condition: auditOnly,
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            { name: 'startMessageId', type: 'text', admin: { hidden: true } },
+            { name: 'startSubject', type: 'text', admin: { hidden: true } },
+            {
+              name: 'startDraftAt',
+              type: 'date',
+              admin: {
+                description: 'Agreement draft put into team@ Drafts (and the team note sent)',
+                condition: auditOnly,
+                date: { pickerAppearance: 'dayAndTime' },
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            {
+              name: 'startMeasure',
+              type: 'json',
+              admin: {
+                description: '«Before» measurement: median of 5 PageSpeed runs on mobile',
+                condition: auditOnly,
+                readOnly: true,
+                position: 'sidebar',
+              },
+            },
+            { name: 'replyScanAt', type: 'date', admin: { hidden: true } },
           ],
         },
       ],

@@ -65,6 +65,7 @@ import * as migration_20261206_180000_audit_nurture from './20261206_180000_audi
 import * as migration_20261207_120000_contact_submissions_attribution from './20261207_120000_contact_submissions_attribution'
 import * as migration_20261215_120000_lead_status from './20261215_120000_lead_status'
 import * as migration_20261217_120000_nurture_three_letters from './20261217_120000_nurture_three_letters'
+import * as migration_20261218_120000_start_reply from './20261218_120000_start_reply'
 
 export const migrations = [
   {
@@ -401,5 +402,10 @@ export const migrations = [
     up: migration_20261217_120000_nurture_three_letters.up,
     down: migration_20261217_120000_nurture_three_letters.down,
     name: '20261217_120000_nurture_three_letters',
+  },
+  {
+    up: migration_20261218_120000_start_reply.up,
+    down: migration_20261218_120000_start_reply.down,
+    name: '20261218_120000_start_reply',
   },
 ]

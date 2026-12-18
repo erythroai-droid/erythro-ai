@@ -6,6 +6,8 @@
  *   new ─(reply / click)→ replied ─(we answered: set by hand)→ offer_sent
  *   offer_sent ─(7 days of silence)→ final letter (gift) → silent
  *   offer_sent ─(client writes again)→ in_dialog (final letter cancelled)
+ *   new / replied / offer_sent / in_dialog ─(«start» by email, or by hand after WhatsApp)→ start
+ *     (the «before» measurement and the agreement draft follow, §16)
  *   any ─(by hand)→ in_dialog / client / lost;  unsubscribe → do_not_contact
  */
 import { computeFinalLetterDueAt } from '@/lib/auditNurtureCopy'
@@ -13,6 +15,7 @@ import { computeFinalLetterDueAt } from '@/lib/auditNurtureCopy'
 export const LEAD_STATUSES = [
   'new',
   'replied',
+  'start',
   'offer_sent',
   'in_dialog',
   'silent',
@@ -25,6 +28,7 @@ export type LeadStatus = (typeof LEAD_STATUSES)[number]
 export const LEAD_STATUS_OPTIONS: Array<{ label: string; value: LeadStatus }> = [
   { label: 'New — follow-up series running', value: 'new' },
   { label: 'Replied — answer them', value: 'replied' },
+  { label: 'Said «start» — agreement draft in team@ Drafts', value: 'start' },
   { label: 'Offer sent — waiting (final letter after 7 silent days)', value: 'offer_sent' },
   { label: 'In dialogue — no auto emails', value: 'in_dialog' },
   { label: 'Silent — final letter sent', value: 'silent' },
@@ -86,6 +90,12 @@ export function applyLeadStatusChange<T extends Record<string, unknown>>(
     originalDoc?.nurtureStep != null &&
     !present(originalDoc?.nurtureStopReason) &&
     !present(data.nurtureStopReason)
+  // «Start» set by hand (the client said it in WhatsApp): the draft is prepared as for an email reply.
+  if (next === 'start' && !present(originalDoc?.startSaidAt)) {
+    out.startSaidAt = nowIso
+    out.startSource = 'manual'
+  }
+
   if (leadStatusStopsSeries(next) && seriesRunning) {
     out.nurtureStopReason = 'manual'
     out.nurtureStoppedAt = nowIso

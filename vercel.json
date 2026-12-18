@@ -23,6 +23,10 @@
     {
       "path": "/api/cron/sitemap-health",
       "schedule": "17 * * * *"
+    },
+    {
+      "path": "/api/cron/start-reply",
+      "schedule": "*/3 * * * *"
     }
   ]
 }
