@@ -1096,6 +1096,53 @@ public class AuditCollector {
         }
     }
 
+    /**
+     * The target page as the server sends it, with no language choice: no locale cookies, neutral
+     * Accept-Language, scripts off — a script may switch the language to the visitor's (erythro.ai does).
+     * The locale probes force the report language, so they cannot tell the site's own one. A page that is
+     * empty without scripts is read again with them. null = the page did not open.
+     */
+    private static Map<String, Object> readSitePage(Browser browser, String targetUrl) {
+        Map<String, Object> served = readSitePage(browser, targetUrl, false);
+        return SearchVisibility.hasPageText(served) ? served : readSitePage(browser, targetUrl, true);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> readSitePage(Browser browser, String targetUrl, boolean scripts) {
+        try (BrowserContext ctx = browser.newContext(new Browser.NewContextOptions()
+                .setJavaScriptEnabled(scripts)
+                .setExtraHTTPHeaders(Map.of("Accept-Language", "*")))) {
+            Page p = ctx.newPage();
+            Response res = p.navigate(targetUrl, new Page.NavigateOptions()
+                    .setWaitUntil(com.microsoft.playwright.options.WaitUntilState.DOMCONTENTLOADED).setTimeout(45000));
+            if (res != null && res.status() >= 400) {
+                System.out.println("  [!] Язык сайта: страница ответила " + res.status());
+                return null;
+            }
+            if (scripts) p.waitForTimeout(2500);
+            return (Map<String, Object>) p.evaluate("""
+                () => {
+                    const meta = (n) => document.querySelector(`meta[name="${n}"], meta[property="${n}"]`)?.getAttribute('content') || '';
+                    return {
+                        seo: {
+                            title: document.title || '',
+                            description: meta('description'),
+                            ogTitle: meta('og:title'),
+                            ogDescription: meta('og:description'),
+                            h1_list: Array.from(document.querySelectorAll('h1')).map(h => h.innerText.trim()).filter(Boolean),
+                            htmlLang: document.documentElement.getAttribute('lang') || ''
+                        },
+                        extracted_texts: (document.body ? document.body.innerText : '').split('\\n')
+                            .map(t => t.trim()).filter(t => t.length > 2).slice(0, 80)
+                    };
+                }
+            """);
+        } catch (Exception e) {
+            System.out.println("  [!] Язык сайта не определён: " + e.getMessage());
+            return null;
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         String targetUrl = getTargetUrl();
         List<String> locales = getLocales();
@@ -1560,7 +1607,8 @@ public class AuditCollector {
                 String svTier = System.getenv("AUDIT_TIER");
                 finalReport.put("search_visibility", SearchVisibility.collect(targetUrl,
                         svTier == null || svTier.isBlank() ? "FREE" : svTier, reportLang,
-                        localeAudits, reportLocales, agentBrowse, apiKey, GEMINI_MODEL));
+                        localeAudits, reportLocales, agentBrowse, readSitePage(browser, targetUrl),
+                        apiKey, GEMINI_MODEL));
             } catch (Exception svExc) {
                 System.err.println("[!] Видимость в поиске: " + svExc.getMessage());
                 finalReport.put("search_visibility", Map.of("status", "ERROR",
