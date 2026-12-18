@@ -24,8 +24,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * "Search visibility" block (docs/architecture/audit-search-visibility-plan.md, stage 1).
  *
- * Builds customer queries from the site's own <title>, meta description and H1 (Gemini rewrites
- * them into search phrasing; every query must use the words of those tags), checks each of them in
+ * Builds customer queries from the site's own <title> and meta description, H1 only as a fallback
+ * (Gemini rewrites them into search phrasing; every query must use the words of those tags), checks each of them in
  * Google of the site's market through SerpApi and records: position of the site
  * (top 10 / 20), whether Google shows an AI Overview and whether it cites the site, top
  * domains, local pack. Output goes to {@code audit_data.json → search_visibility}; the
@@ -315,16 +315,17 @@ final class SearchVisibility {
         meta.put("model", model);
         result.put("meta", meta);
 
-        // Queries come from what the site itself targets in Google: <title>, meta description, H1
+        // Queries come from what the site itself targets in Google: <title> and meta description
         // (user decision 2026-12-18 — free niche guesses gave queries nobody types). The words of
-        // those tags are also the grounding text every query is checked against.
+        // those tags are also the grounding text every query is checked against. H1 is only a
+        // fallback: on a home page it is often a slogan (AUD-304: «Проектируем будущее»).
         MetaSources sources = collectMetaSources(localeAudits, agentBrowse);
         boolean fromMeta = !sources.isEmpty();
         meta.put("source", fromMeta ? "meta_tags" : "gemini_niche");
 
         int n = budget.queriesPerLanguage();
-        // A few spare candidates: ungrounded ones are dropped below
-        int ask = fromMeta ? n + 2 : n;
+        // Spare candidates: ungrounded ones are dropped below (AUD-304 was left with one query)
+        int ask = fromMeta ? n + Math.min(n, 5) + 1 : n;
         StringBuilder langSpec = new StringBuilder();
         for (String l : languages) {
             langSpec.append("\"").append(l).append("\": ").append(ask).append(" queries in ")
@@ -332,23 +333,27 @@ final class SearchVisibility {
         }
         String prompt = fromMeta
                 ? """
-                You help audit a business website. Below are the <title>, meta description and H1
-                headings of the site's pages — the phrases the site itself targets in Google. Turn
-                them into the search queries a real customer in %s types into Google to find this
-                kind of business, product or service — NOT the site itself.
+                You help audit a business website. Below are the <title> and meta description of the
+                site's pages — the phrases the site itself targets in Google — plus the H1 headings
+                as a fallback. Turn the title and description into the search queries a real customer
+                in %s types into Google to find this kind of business, product or service — NOT the
+                site itself.
 
                 Rules:
                 - %s
-                - Build every query only from the words of the title / description / H1 below: the
+                - Build every query only from the words of the title and description below: the
                   service, product, audience and city named there. You may shorten, reorder and change
                   word forms (singular / plural, case, Hebrew prefixes ה ו ב ל מ ש כ), and add at most
                   one common search word ("price", "near me", "course" or the same in the query
                   language). Never invent a service, product or place that is not named there.
                 - 2–5 words each, the way people really search; commercial or local intent first.
                 - Never include the brand name, the person's name or the domain.
-                - All queries distinct; the most important first: title, then H1, then description.
+                - Every query must name a service, product or type of business. Never use a slogan,
+                  motto or mission phrase ("designing the future", "your success is our goal").
+                - Use the H1 only when the title and description name no service or product at all.
+                - All queries distinct; the most important first: title, then description.
                 - A language with no tags of its own: translate the phrases of the other tags.
-                - "from": where the query's words come from — "title", "h1" or "description".
+                - "from": where the query's words come from — "title", "description" or "h1".
                 - "brand": the business or person name customers would type to find this exact site
                   (as written on the site, in its main language), or "" if unclear.
 
@@ -360,8 +365,11 @@ final class SearchVisibility {
                 """.formatted(market.location(), langSpec.toString().trim(), targetUrl, sources.prompt())
                 : nichePrompt(market, langSpec.toString().trim(), targetUrl, localeAudits, agentBrowse);
         // Gemini sometimes hangs past the timeout (AUD-297: HttpTimeoutException after 45 s, block lost).
-        // Retry on timeout / network error / 429 / 5xx / empty answer; a bad key (other 4xx) fails at once.
-        final int[] timeoutsSec = {45, 60, 75};
+        // Retry on timeout / network error / 429 / 5xx / empty answer. The last attempt goes to another model:
+        // an overload hits one model at a time (2026-12-18: 3.6-flash hung, 3.5-flash-lite answered in 1 s).
+        // Other 4xx (model retired, bad key) skip straight to it.
+        final String[] models = {model, model, FALLBACK_GEMINI_MODEL};
+        final int[] timeoutsSec = {45, 60, 45};
         final long[] backoffMs = {0, 2_000, 5_000};
         String body;
         try {
@@ -385,12 +393,14 @@ final class SearchVisibility {
                 }
             }
             meta.put("attempts", attempt + 1);
+            meta.put("model", models[attempt]);
             String error;
             boolean retryable = true;
+            boolean interrupted = false;
             try {
                 HttpRequest req = HttpRequest.newBuilder()
                         .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
-                                + model + ":generateContent?key=" + apiKey))
+                                + models[attempt] + ":generateContent?key=" + apiKey))
                         .timeout(Duration.ofSeconds(timeoutsSec[attempt]))
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -415,24 +425,88 @@ final class SearchVisibility {
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
                 error = "InterruptedException";
-                retryable = false;
+                interrupted = true;
             } catch (Exception e) {
                 error = e.getClass().getSimpleName() + ": " + clip(e.getMessage(), 200);
             }
             // The error goes to audit_data and the team email: never let the API key from the URL through
             error = error.replaceAll("key=[^&\\s\"']+", "key=***");
-            attemptErrors.add(error);
+            attemptErrors.add(models[attempt] + ": " + error);
             meta.put("error", error);
-            System.out.println("  [!] Gemini (запросы), попытка " + (attempt + 1) + ": " + error);
-            if (!retryable) break;
+            System.out.println("  [!] Gemini (запросы), попытка " + (attempt + 1) + ", " + models[attempt] + ": " + error);
+            if (interrupted) break;
+            if (!retryable) attempt = Math.max(attempt, models.length - 2);
         }
-        if (attemptErrors.size() > 1) meta.put("attempt_errors", attemptErrors);
+        if (!attemptErrors.isEmpty()) meta.put("attempt_errors", attemptErrors);
+
+        // No model answered: plain phrases of the title / description, so the block is not lost
+        Map<String, List<String>> plain = new LinkedHashMap<>();
+        Map<String, Map<String, String>> plainFrom = new LinkedHashMap<>();
+        for (String l : languages) {
+            Map<String, String> phrases = tagPhrases(sources.pages(), l, site, n);
+            plain.put(l, new ArrayList<>(phrases.keySet()));
+            plainFrom.put(l, phrases);
+        }
+        if (plain.values().stream().anyMatch(q -> !q.isEmpty())) {
+            meta.remove("model");
+            meta.put("source", "tags_no_ai");
+            meta.put("query_from", plainFrom);
+            result.put("queries", plain);
+            result.put("query_from", plainFrom);
+            System.out.println("  [i] Запросы взяты из title / description без AI: " + plain);
+        }
         return result;
+    }
+
+    /** Used for the last attempt when the main model does not answer. */
+    private static final String FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+    /** Words of slogans, calls to action and service pages: a phrase with one of them is not a search query. */
+    private static final Set<String> NOT_A_QUERY = Set.of(
+            "your", "our", "you", "we", "us", "my", "is", "are", "contact", "call", "today", "now", "welcome",
+            "home", "homepage", "page", "official", "website", "ваш", "ваша", "ваше", "ваши", "вашего", "вашей",
+            "вас", "вам", "наш", "наша", "наше", "наши", "нас", "мы", "вы", "звоните", "закажите", "узнайте",
+            "сейчас", "сегодня", "добро", "пожаловать", "главная", "страница", "официальный", "שלך", "שלכם",
+            "שלנו", "אנחנו", "אתם", "היא", "הוא", "התקשרו", "צרו", "קשר", "עכשיו", "היום", "ברוכים", "הבאים",
+            "דף", "עמוד", "הבית", "ראשי", "רשמי");
+
+    /**
+     * Queries without AI: the title split at its separators, then short phrases of the description.
+     * Skips the domain name, slogans and calls to action; H1 is not used (a slogan cannot be told apart).
+     */
+    static Map<String, String> tagPhrases(List<TagTexts> pages, String lang, String site, int max) {
+        Map<String, String> out = new LinkedHashMap<>();
+        Set<Set<String>> seen = new HashSet<>();
+        String label = site.split("\\.")[0].toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
+        for (String tag : List.of("title", "description")) {
+            boolean title = tag.equals("title");
+            for (TagTexts page : pages) {
+                if (!lang.equals(page.lang())) continue;
+                String text = title ? page.title() : page.description();
+                // «…» = a tag cut by clip(): its last phrase is incomplete
+                if (text.endsWith("…")) text = text.replaceAll("[^|,;:!?–—·•]*…$", "");
+                for (String part : text.split("[|,;:!?()«»\"–—·•]+|\\s[-/&+]\\s|\\.(?=\\s|$)|\\s(?:и|and)\\s")) {
+                    String q = part.replaceAll("\\s+", " ").trim();
+                    if (q.length() > 60) continue;
+                    Set<String> words = tokenize(q);
+                    if (words.size() < 2 || words.size() > (title ? 6 : 4)) continue;
+                    if (words.stream().anyMatch(NOT_A_QUERY::contains)) continue;
+                    String joined = String.join("", words);
+                    if (q.toLowerCase(Locale.ROOT).contains(site)
+                            || (label.length() >= 4 && (joined.contains(label) || label.contains(joined)))) continue;
+                    if (!seen.add(words)) continue;
+                    out.put(q.toLowerCase(Locale.ROOT), tag);
+                    if (out.size() >= max) return out;
+                }
+            }
+        }
+        return out;
     }
 
     /**
      * Queries per language from one Gemini answer; drops brand / domain mentions. Sets "brand" and
-     * "query_from" (lang → query → title / h1 / description) on result.
+     * "query_from" (lang → query → title / description / h1) on result. Title / description queries
+     * win; H1-only ones are used when there are none.
      *
      * @param sources meta-tag text to ground the queries in; null = niche mode, no grounding check
      */
@@ -452,9 +526,11 @@ final class SearchVisibility {
         String label = site.split("\\.")[0].toLowerCase(Locale.ROOT);
         Map<String, Map<String, String>> fromByLang = new LinkedHashMap<>();
         List<String> dropped = new ArrayList<>();
+        List<String> droppedH1 = new ArrayList<>();
         List<String> fallbackLangs = new ArrayList<>();
         for (String l : languages) {
             LinkedHashMap<String, String> grounded = new LinkedHashMap<>();
+            LinkedHashMap<String, String> h1Only = new LinkedHashMap<>();
             LinkedHashMap<String, String> loose = new LinkedHashMap<>();
             for (JsonNode q : parsed.path("queries").path(l)) {
                 // Old answer shape (plain strings) is still accepted
@@ -464,18 +540,23 @@ final class SearchVisibility {
                 if (s.length() < 3 || s.length() > 80) continue;
                 if (low.contains(site) || (label.length() >= 4 && low.contains(label))) continue;
                 if (!brand.isEmpty() && low.contains(brand.toLowerCase(Locale.ROOT))) continue;
-                if (grounded.containsKey(s) || loose.containsKey(s)) continue;
+                if (grounded.containsKey(s) || h1Only.containsKey(s) || loose.containsKey(s)) continue;
                 // A language without tags of its own gets translated phrases: nothing to check them against
-                if (sources == null || !sources.langs().contains(l) || isGrounded(s, sources.tokens())) {
+                if (sources == null || !sources.langs().contains(l)
+                        || (!sources.tokens().isEmpty() && isGrounded(s, sources.tokens()))) {
                     grounded.put(s, from);
+                } else if (!sources.h1Tokens().isEmpty() && isGrounded(s, sources.h1Tokens())) {
+                    h1Only.put(s, "h1");
                 } else {
                     loose.put(s, from);
                     dropped.add(s);
                 }
             }
-            // Gemini ignored the tags entirely for this language: better its queries than an empty block
-            LinkedHashMap<String, String> use = grounded.isEmpty() ? loose : grounded;
-            if (grounded.isEmpty() && !loose.isEmpty()) fallbackLangs.add(l);
+            // Title / description first; H1 when they gave nothing. Gemini ignored the tags entirely for
+            // this language: better its queries than an empty block.
+            LinkedHashMap<String, String> use = !grounded.isEmpty() ? grounded : !h1Only.isEmpty() ? h1Only : loose;
+            if (use == loose && !loose.isEmpty()) fallbackLangs.add(l);
+            if (use == grounded && !h1Only.isEmpty()) droppedH1.addAll(h1Only.keySet());
             List<String> picked = new ArrayList<>(use.keySet()).subList(0, Math.min(n, use.size()));
             queries.put(l, new ArrayList<>(picked));
             Map<String, String> from = new LinkedHashMap<>();
@@ -486,6 +567,7 @@ final class SearchVisibility {
         if (sources != null) {
             meta.put("query_from", fromByLang);
             if (!dropped.isEmpty()) meta.put("dropped_ungrounded", dropped);
+            if (!droppedH1.isEmpty()) meta.put("dropped_h1_only", droppedH1);
             if (!fallbackLangs.isEmpty()) meta.put("ungrounded_fallback", fallbackLangs);
         }
         return queries;
@@ -493,35 +575,52 @@ final class SearchVisibility {
 
     // ------------------------------------------------------------------ meta-tag sources & grounding
 
-    /** Title / description / H1 of the crawled pages: prompt text plus the token set queries must come from. */
-    record MetaSources(String prompt, Set<String> tokens, Set<String> langs) {
+    /**
+     * Tags of the crawled pages: prompt text, the title / description words queries must come from, and
+     * the H1 words (fallback).
+     */
+    record MetaSources(String prompt, Set<String> tokens, Set<String> h1Tokens, Set<String> langs,
+                       List<TagTexts> pages) {
         boolean isEmpty() {
-            return tokens.isEmpty();
+            return tokens.isEmpty() && h1Tokens.isEmpty();
         }
+    }
+
+    /** Title and description of one audited language version. */
+    record TagTexts(String lang, String title, String description) {
     }
 
     @SuppressWarnings("unchecked")
     static MetaSources collectMetaSources(Map<String, Object> localeAudits, Map<String, Object> agentBrowse) {
         StringBuilder prompt = new StringBuilder();
         StringBuilder all = new StringBuilder();
+        StringBuilder allH1 = new StringBuilder();
         Set<String> langs = new LinkedHashSet<>();
+        List<TagTexts> tagTexts = new ArrayList<>();
         if (localeAudits != null) {
             for (Map.Entry<String, Object> e : localeAudits.entrySet()) {
                 if (!(e.getValue() instanceof Map<?, ?> a) || !(a.get("seo") instanceof Map<?, ?> seo)) continue;
+                // og:title / og:description stand in for a missing tag
                 String title = clip(seo.get("title"), 160);
+                if (title.isBlank()) title = clip(seo.get("ogTitle"), 160);
                 String desc = clip(seo.get("description"), 300);
+                if (desc.isBlank()) desc = clip(seo.get("ogDescription"), 300);
                 String h1 = seo.get("h1_list") instanceof List<?> hs
                         ? clip(String.join(" | ", hs.stream().map(String::valueOf).toList()), 240)
                         : clip(seo.get("h1_list"), 240);
                 if (title.isBlank() && desc.isBlank() && h1.isBlank()) continue;
                 String lang = normLang(seo.get("htmlLang") == null ? null : String.valueOf(seo.get("htmlLang")));
                 if (lang == null) lang = normLang(e.getKey());
-                if (lang != null) langs.add(lang);
+                if (lang != null) {
+                    langs.add(lang);
+                    tagTexts.add(new TagTexts(lang, title, desc));
+                }
                 prompt.append("[").append(e.getKey()).append(lang != null ? ", lang " + lang : "").append("]\n")
                         .append("  title: ").append(title).append("\n")
                         .append("  description: ").append(desc).append("\n")
                         .append("  h1: ").append(h1).append("\n");
-                all.append(title).append(' ').append(desc).append(' ').append(h1).append(' ');
+                all.append(title).append(' ').append(desc).append(' ');
+                allH1.append(h1).append(' ');
             }
         }
         if (agentBrowse != null && agentBrowse.get("pages") instanceof List<?> pages) {
@@ -532,23 +631,27 @@ final class SearchVisibility {
                 if (title.isBlank() && h1.isBlank()) continue;
                 prompt.append("[page ").append(pm.get("url")).append("] title: ").append(title)
                         .append(" / h1: ").append(h1).append("\n");
-                all.append(title).append(' ').append(h1).append(' ');
+                all.append(title).append(' ');
+                allH1.append(h1).append(' ');
             }
         }
-        return new MetaSources(prompt.toString(), tokenize(all.toString()), langs);
+        return new MetaSources(prompt.toString(), tokenize(all.toString()), tokenize(allH1.toString()), langs, tagTexts);
     }
 
     /** Common search words a query may add on top of the tags (the prompt allows one). */
     private static final Set<String> SEARCH_WORDS = Set.of(
             "price", "prices", "cost", "near", "best", "cheap", "course", "courses", "online", "service",
             "services", "цена", "цены", "стоимость", "рядом", "лучший", "недорого", "курс", "курсы", "онлайн",
-            "услуги", "מחיר", "מחירים", "זול", "הכי", "קורס", "קורסים", "ליד", "באזור", "אונליין", "שירות",
-            "שירותי", "המלצות", "מומלץ");
+            "услуги", "под", "ключ", "для", "for", "and", "מחיר", "מחירים", "זול",
+            "הכי", "קורס", "קורסים", "ליד", "באזור", "אונליין", "שירות", "שירותי", "המלצות", "מומלץ");
+
+    /** Two-letter words that do name a service: they count when the tags have them too («ai автоматизация бизнеса»). */
+    private static final Set<String> SHORT_TERMS = Set.of("ai", "ии", "3d", "ux", "ui");
 
     private static final String HEBREW_PREFIXES = "הובלמשכ";
 
     /**
-     * A query is grounded when its meaningful words (3+ letters, not a common search word) come from
+     * A query is grounded when its meaningful words (3+ letters or a SHORT_TERMS word, not a common search word) come from
      * the tags, allowing word-form changes and Hebrew prefixes; one extra word only next to 2+ words from
      * the tags («hotel eilat» for a dive centre is dropped, «סדנה לבינה מלאכותית» passes).
      */
@@ -557,6 +660,12 @@ final class SearchVisibility {
         int matched = 0;
         int unmatched = 0;
         for (String t : tokenize(query)) {
+            boolean ai = t.equals("ai") || t.equals("ии");   // the same word in a Russian search
+            if (SHORT_TERMS.contains(t) && (sourceTokens.contains(t)
+                    || (ai && (sourceTokens.contains("ai") || sourceTokens.contains("ии"))))) {
+                matched++;
+                continue;
+            }
             if (t.length() < 3 || SEARCH_WORDS.contains(t)) continue;
             if (matchesAny(t, sourceTokens)) matched++;
             else unmatched++;
