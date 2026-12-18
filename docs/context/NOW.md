@@ -1,6 +1,6 @@
 # Latest changes
 
-## Быстрый ответ на «начинаем» (2026-12-18, ветка `feat/start-reply-agreement` от `main` `d697634`, worktree `C:/dev/erythro-ai-start-reply`; не закоммичено)
+## Быстрый ответ на «начинаем» (2026-12-18, ветка `feat/start-reply-agreement` от `main` `d697634`, worktree `C:/dev/erythro-ai-start-reply`, коммит `46afbb7`, push ✓; GitHub PR не открыт)
 - **Решение пользователя:** делаем пункт 2 этапа 2 — ответ «начинаем» обрабатывается за минуты: замер «до» + черновик соглашения, команда проверяет и отправляет.
 - **Код:** `src/lib/startReplyCopy.ts` (чистый: распознавание ответа, автоответы, текст соглашения RU/EN/HE, проверки для команды), `src/lib/startReply.ts` (IMAP team@ → ответы, PageSpeed 5 прогонов, черновик в «Черновики», письмо «🟢»), крон `src/app/api/cron/start-reply/route.ts` каждые 3 мин (`vercel.json`, `maxDuration` 300); статус `start` «Said «start»» (`leadStatus.ts` + хук для WhatsApp); поля `start_*` / `reply_scan_at` (миграция `20261218_120000_start_reply`, коллекция, `payload-types.ts`); `auditNurture.ts` — экспорт помощников, в «🔥» текст ответа клиента и «просит разбор»; `auditNurtureCopy.ts` — `nurtureLetterOneDeal` (что предложено в письме 1, один расчёт для письма и соглашения), `formatIls`, `nurtureAreaName`, `nurtureJoinList`. Тесты `tests/int/startReply.int.spec.ts`. Документ — §16 `docs/architecture/audit-nurture-funnel.md` (+ Obsidian).
 - **Ничего не уходит клиенту само** — только черновик в team@ и письмо команде.
