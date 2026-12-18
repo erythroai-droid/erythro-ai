@@ -1156,7 +1156,7 @@ export interface ContactSubmission {
    * Set by hand. «Offer sent» after you answered the client: if they stay silent 7 days, the final letter (gift banners) goes out; if they write again, it becomes «In dialogue». Any status but «New» stops the series.
    */
   leadStatus?:
-    | ('new' | 'replied' | 'offer_sent' | 'in_dialog' | 'silent' | 'client' | 'lost' | 'do_not_contact')
+    | ('new' | 'replied' | 'start' | 'offer_sent' | 'in_dialog' | 'silent' | 'client' | 'lost' | 'do_not_contact')
     | null;
   /**
    * When the status last changed
@@ -1196,6 +1196,34 @@ export interface ContactSubmission {
    * Send lock for the follow-up series (stale after 10 min). Written only via SQL.
    */
   nurtureLockAt?: string | null;
+  /**
+   * Client said «start» to letter 1 (email reply recognised, or status set by hand after WhatsApp)
+   */
+  startSaidAt?: string | null;
+  startSource?: ('email' | 'manual') | null;
+  /**
+   * What the client wrote (their own words, quote cut)
+   */
+  startReplyText?: string | null;
+  startMessageId?: string | null;
+  startSubject?: string | null;
+  /**
+   * «Before» measurement done and the agreement draft put into team@ Drafts
+   */
+  startDraftAt?: string | null;
+  /**
+   * «Before» measurement: median of 5 PageSpeed runs on mobile
+   */
+  startMeasure?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  replyScanAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1919,6 +1947,14 @@ export interface ContactSubmissionsSelect<T extends boolean = true> {
   nurtureStopReason?: T;
   nurtureStoppedAt?: T;
   nurtureLockAt?: T;
+  startSaidAt?: T;
+  startSource?: T;
+  startReplyText?: T;
+  startMessageId?: T;
+  startSubject?: T;
+  startDraftAt?: T;
+  startMeasure?: T;
+  replyScanAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

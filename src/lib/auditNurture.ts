@@ -76,7 +76,7 @@ export const NURTURE_PRO_PROMO_MS = 72 * 60 * 60 * 1000
 export const NURTURE_ENROLL_MAX_AGE_HOURS = 48
 export const NURTURE_LOCK_TTL_SEC = 10 * 60
 
-function resolveSiteUrl(): string {
+export function resolveSiteUrl(): string {
   const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim()
   if (!raw || raw === '[SENSITIVE]' || raw.startsWith('YOUR_')) {
     return 'https://erythro.ai'
@@ -84,7 +84,7 @@ function resolveSiteUrl(): string {
   return raw.replace(/\/+$/, '')
 }
 
-function rowsOf<T>(result: unknown): T[] {
+export function rowsOf<T>(result: unknown): T[] {
   if (Array.isArray(result)) return result as T[]
   if (result && typeof result === 'object' && 'rows' in result) {
     return ((result as { rows?: unknown[] }).rows ?? []) as T[]
@@ -102,7 +102,7 @@ function toMs(value: unknown): number | null {
   return Number.isFinite(ms) ? ms : null
 }
 
-type NurtureRow = {
+export type NurtureRow = {
   id: number
   email: string | null
   website: string | null
@@ -127,7 +127,7 @@ type NurtureRow = {
   final_letter_at: string | null
 }
 
-async function loadRow(payload: Payload, id: number): Promise<NurtureRow | null> {
+export async function loadRow(payload: Payload, id: number): Promise<NurtureRow | null> {
   const res = await payload.db.drizzle.execute(sql`
     select id, email, website, locale, audit_language, audit_summary, audit_score,
            report_access_token, mail_opt_out, nurture_step, nurture_next_at,
@@ -140,7 +140,7 @@ async function loadRow(payload: Payload, id: number): Promise<NurtureRow | null>
   return rowsOf<NurtureRow>(res)[0] ?? null
 }
 
-function rowLocale(row: NurtureRow): NurtureLocale {
+export function rowLocale(row: NurtureRow): NurtureLocale {
   const summary =
     row.audit_summary && typeof row.audit_summary === 'object'
       ? (row.audit_summary as { reportLang?: unknown; locale?: unknown })
@@ -176,7 +176,7 @@ function nurtureOfferFor(row: NurtureRow): NurtureOffer | null {
 }
 
 /** What letter 1 offered (letter 1 sent, priced leads only) — one line for the team's «hot lead» note. */
-function offerShownTo(row: NurtureRow): string | null {
+export function offerShownTo(row: NurtureRow): string | null {
   if ((row.nurture_step ?? 0) < 1) return null
   const offer = nurtureOfferFor(row)
   if (!offer) return null
@@ -185,10 +185,10 @@ function offerShownTo(row: NurtureRow): string | null {
   if (sprint) parts.push(`спринт по отчёту — ₪${sprint.priceIls}, 3–5 дней`)
   const job = NURTURE_OFFERS[offer]
   parts.push(`«${job.teamName}» — ₪${job.priceIls}, ${job.days} дн.`)
-  return `В письме 1 предложено (без НДС): ${parts.join('; ')}. Оплата только после результата: замер до и после, отчёт клиенту — потом оплата. Ответ «начинаем» = сделать замер «до» и прислать соглашение (пороги — docs/reports/quick-wins-pricing-2026-12.md).`
+  return `В письме 1 предложено (без НДС): ${parts.join('; ')}. Оплата только после результата: замер до и после, отчёт клиенту — потом оплата. Ответ «начинаем» сайт распознаёт сам: замер «до» и черновик соглашения придут письмом «🟢». Если клиент сказал «начинаем» в WhatsApp — поставьте статус «Said «start»», будет так же.`
 }
 
-function auditDataOf(row: NurtureRow): NurtureAuditData {
+export function auditDataOf(row: NurtureRow): NurtureAuditData {
   const summary = row.audit_summary
   const score = row.audit_score == null ? null : Math.round(Number(row.audit_score))
   const pagespeed = pagespeedFromAuditSummary(summary)
@@ -203,7 +203,7 @@ function auditDataOf(row: NurtureRow): NurtureAuditData {
   }
 }
 
-function summaryField(summary: unknown, key: string): unknown {
+export function summaryField(summary: unknown, key: string): unknown {
   return summary && typeof summary === 'object' ? (summary as Record<string, unknown>)[key] : undefined
 }
 
@@ -374,6 +374,10 @@ export async function notifyTeamHotLead(input: {
   step: number | null
   /** What letter 1 offered with prices (`offerShownTo`), «начинаем» = yes to it. */
   offer?: string | null
+  /** Client's own words (reply found by the reply watcher, quote cut). */
+  replyText?: string | null
+  /** The reply asks for the free report review. */
+  asksReview?: boolean
 }): Promise<void> {
   const orderId = formatSubmissionTicketId('audit', input.id) || `#${input.id}`
   const what =
@@ -381,12 +385,21 @@ export async function notifyTeamHotLead(input: {
       ? `нажал «Разбор в WhatsApp» в письме ${input.step ?? '?'} — проверьте WhatsApp`
       : input.reason === 'report_wa'
         ? 'нажал WhatsApp на экране отчёта — проверьте WhatsApp'
-        : `ответил на письмо цепочки — ответ в INBOX team@`
+        : `ответил на письмо цепочки${input.asksReview ? ' и просит разбор отчёта' : ''} — ответ в INBOX team@`
   const admin = `${resolveSiteUrl()}${serverAdminRoute()}/collections/contact-submissions/${input.id}`
-  const label = input.reason === 'clicked' ? 'клик «разбор»' : input.reason === 'report_wa' ? 'WhatsApp с отчёта' : 'ответ'
+  const label =
+    input.reason === 'clicked'
+      ? 'клик «разбор»'
+      : input.reason === 'report_wa'
+        ? 'WhatsApp с отчёта'
+        : input.asksReview
+          ? 'просит разбор'
+          : 'ответ'
   const subject = `🔥 Горячий лид ${orderId}: ${input.site} — ${label}`
+  const quote = input.replyText?.trim()
   const text = [
     `Заявка ${orderId} (${input.site}, ${input.email}, язык ${input.locale}) ${what}.`,
+    ...(quote ? [`Клиент написал: «${quote.length > 600 ? `${quote.slice(0, 600)}…` : quote}»`] : []),
     'Цепочка писем остановлена. На лендинге обещан ответ до 2 часов.',
     ...(input.offer ? [input.offer] : []),
     `Админка: ${admin}`,

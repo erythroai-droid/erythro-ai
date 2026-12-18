@@ -309,6 +309,20 @@ export function nurtureSprintOf(pillars: AuditPillars | null): { areas: NurtureS
 }
 
 /**
+ * What letter 1 puts on the table: the report's sprint and one job as a cheaper start.
+ * A sprint area alone is shown only when the sprint has more than that area (`job` null otherwise);
+ * analytics is outside the sprint, so it always stays.
+ */
+export function nurtureLetterOneDeal(
+  pillars: AuditPillars | null,
+  offer: NurtureOffer,
+): { sprint: { areas: NurtureSprintArea[]; priceIls: number } | null; job: NurtureOffer | null } {
+  const sprint = nurtureSprintOf(pillars)
+  const jobShown = offer === 'analytics' || !sprint || sprint.areas.some((a) => a !== OFFER_AREA[offer])
+  return { sprint, job: jobShown ? offer : null }
+}
+
+/**
  * Leads enrolled from this moment get the priced offer in letter 1 (decision 2026-12-18: new leads only;
  * AUD-286…295 keep the old letter).
  */
@@ -338,7 +352,7 @@ export function pickNurtureOffer(audit: NurtureAuditData): NurtureOffer {
   }
 }
 
-function formatIls(value: number, locale: NurtureLocale): string {
+export function formatIls(value: number, locale: NurtureLocale): string {
   const n = String(value).replace(/\B(?=(\d{3})+(?!\d))/g, locale === 'ru' ? ' ' : ',')
   return `₪${n}`
 }
@@ -1024,6 +1038,16 @@ const HE: Copy = {
 
 const COPY: Record<NurtureLocale, Copy> = { en: EN, ru: RU, he: HE }
 
+/** Sprint area as letter 1 names it (the agreement repeats the same words). */
+export function nurtureAreaName(locale: NurtureLocale, area: NurtureSprintArea): string {
+  return COPY[locale].s1.offer.area[area]
+}
+
+/** «a, b and c» in the letter's language. */
+export function nurtureJoinList(locale: NurtureLocale, items: string[]): string {
+  return COPY[locale].s1.joinList(items)
+}
+
 export function nurtureFromName(locale: NurtureLocale): string {
   return `${COPY[locale].signer}, Erythro.ai`
 }
@@ -1091,22 +1115,20 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
         paras.push(c.s1.cta(wa))
       } else {
         // 1) The report's sprint: same areas, price and 3–5 days as the report's «How we fix it» block.
-        const sprint = nurtureSprintOf(audit.pillars)
+        const deal = nurtureLetterOneDeal(audit.pillars, offer)
+        const sprint = deal.sprint
         if (sprint) {
           const areas = c.s1.joinList(sprint.areas.map((a) => c.s1.offer.area[a]))
           paras.push([c.s1.offer.sprint(areas, formatIls(sprint.priceIls, locale))])
         }
-        // 2) One job as a cheaper start. A sprint area alone only when the sprint has more than that area;
-        //    analytics is outside the sprint, so it always stays.
+        // 2) One job as a cheaper start (`nurtureLetterOneDeal` decides whether it is shown).
         const job = NURTURE_OFFERS[offer]
         const terms = c.s1.offer.terms(job.days, formatIls(job.priceIls, locale))
-        let jobShown = true
+        const jobShown = deal.job != null
         if (offer === 'analytics') {
           paras.push([`${analyticsText} ${terms}`])
-        } else if (!sprint || sprint.areas.some((a) => a !== OFFER_AREA[offer])) {
+        } else if (jobShown) {
           paras.push([`${sprint ? c.s1.offer.startOne : ''} ${c.s1.offer.what[offer]} ${terms}`.trim()])
-        } else {
-          jobShown = false
         }
         // 3) Payment after the result: before / after measurement, the report, then payment.
         paras.push([c.s1.offer.payAfter])
