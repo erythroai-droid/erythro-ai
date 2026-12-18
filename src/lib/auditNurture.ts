@@ -27,6 +27,7 @@ import {
   NURTURE_OFFERS,
   NURTURE_PRICED_OFFER_SINCE_MS,
   nurtureLetterPlainBody,
+  nurtureSprintOf,
   nurtureSearchFromSummary,
   nurtureTrackingFromTechnologies,
   nurtureWhatsAppUrl,
@@ -174,9 +175,17 @@ function nurtureOfferFor(row: NurtureRow): NurtureOffer | null {
   return pickNurtureOffer(auditDataOf(row))
 }
 
-/** The offer the client has already seen (letter 1 sent) — for the team's «hot lead» note. */
-function offerShownTo(row: NurtureRow): NurtureOffer | null {
-  return (row.nurture_step ?? 0) >= 1 ? nurtureOfferFor(row) : null
+/** What letter 1 offered (letter 1 sent, priced leads only) — one line for the team's «hot lead» note. */
+function offerShownTo(row: NurtureRow): string | null {
+  if ((row.nurture_step ?? 0) < 1) return null
+  const offer = nurtureOfferFor(row)
+  if (!offer) return null
+  const parts: string[] = []
+  const sprint = nurtureSprintOf(auditDataOf(row).pillars)
+  if (sprint) parts.push(`спринт по отчёту — ₪${sprint.priceIls}, 3–5 дней`)
+  const job = NURTURE_OFFERS[offer]
+  parts.push(`«${job.teamName}» — ₪${job.priceIls}, ${job.days} дн.`)
+  return `В письме 1 предложено (без НДС): ${parts.join('; ')}. Оплата только после результата: замер до и после, отчёт клиенту — потом оплата. Ответ «начинаем» = сделать замер «до» и прислать соглашение (пороги — docs/reports/quick-wins-pricing-2026-12.md).`
 }
 
 function auditDataOf(row: NurtureRow): NurtureAuditData {
@@ -363,8 +372,8 @@ export async function notifyTeamHotLead(input: {
   /** `report_wa` — WhatsApp button on the landing report screen. */
   reason: 'clicked' | 'replied' | 'report_wa'
   step: number | null
-  /** Priced job from letter 1 the client has seen («начинаем» = yes to it). */
-  offer?: NurtureOffer | null
+  /** What letter 1 offered with prices (`offerShownTo`), «начинаем» = yes to it. */
+  offer?: string | null
 }): Promise<void> {
   const orderId = formatSubmissionTicketId('audit', input.id) || `#${input.id}`
   const what =
@@ -379,11 +388,7 @@ export async function notifyTeamHotLead(input: {
   const text = [
     `Заявка ${orderId} (${input.site}, ${input.email}, язык ${input.locale}) ${what}.`,
     'Цепочка писем остановлена. На лендинге обещан ответ до 2 часов.',
-    ...(input.offer
-      ? [
-          `В письме 1 предложено: «${NURTURE_OFFERS[input.offer].teamName}» — ₪${NURTURE_OFFERS[input.offer].priceIls} без НДС, ${NURTURE_OFFERS[input.offer].days} дн., оплата только после замера «после». Ответ «начинаем» = согласие: проверить сайт и прислать соглашение (пороги успеха — docs/reports/quick-wins-pricing-2026-12.md).`,
-        ]
-      : []),
+    ...(input.offer ? [input.offer] : []),
     `Админка: ${admin}`,
   ].join('\n\n')
   const html = text
