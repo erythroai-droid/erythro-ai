@@ -4,7 +4,12 @@
  * Sending, stop rules and cron: `src/lib/auditNurture.ts`.
  * Design: docs/architecture/audit-nurture-funnel.md.
  */
-import type { AuditPillars } from '@/lib/revenueLeak'
+import {
+  ENGINEER_HOUR_ILS,
+  reportSprintAreas,
+  reportSprintPriceIls,
+  type AuditPillars,
+} from '@/lib/revenueLeak'
 import {
   MAIL_SIGNATURE_RULE_TEXT,
   MAIL_SIGNATURE_WHATSAPP_DISPLAY,
@@ -272,11 +277,35 @@ export function isGoodShape(pillars: AuditPillars | null): boolean {
  */
 export type NurtureOffer = 'analytics' | 'speed' | 'leads' | 'ai'
 
+/**
+ * One sprint area on its own (decision 2026-12-18: letter 1 = the report's sprint + one job as a start).
+ * In the sprint an area costs ₪600 (`ENGINEER_HOUR_ILS`); alone it costs more, so the whole sprint is the better deal.
+ */
+export const NURTURE_SINGLE_AREA_PRICE_ILS = 900
+
 export const NURTURE_OFFERS: Record<NurtureOffer, { priceIls: number; days: number; teamName: string }> = {
+  // Not part of the sprint (the report does not fix tracking): own price from the price list.
   analytics: { priceIls: 1490, days: 2, teamName: 'Аналитика для рекламы' },
-  speed: { priceIls: 1890, days: 3, teamName: 'Быстрая главная на телефоне' },
-  leads: { priceIls: 790, days: 1, teamName: 'Быстрая заявка' },
-  ai: { priceIls: 1990, days: 3, teamName: 'Готовность к AI-поиску' },
+  speed: { priceIls: NURTURE_SINGLE_AREA_PRICE_ILS, days: 3, teamName: 'Быстрая главная на телефоне' },
+  leads: { priceIls: NURTURE_SINGLE_AREA_PRICE_ILS, days: 1, teamName: 'Быстрая заявка' },
+  ai: { priceIls: NURTURE_SINGLE_AREA_PRICE_ILS, days: 3, teamName: 'Готовность к AI-поиску' },
+}
+
+export type NurtureSprintArea = 'speed' | 'forms' | 'visibility' | 'security'
+
+/** Sprint area that a single job belongs to (analytics is outside the sprint). */
+const OFFER_AREA: Record<Exclude<NurtureOffer, 'analytics'>, NurtureSprintArea> = {
+  speed: 'speed',
+  leads: 'forms',
+  ai: 'visibility',
+}
+
+/** The report's sprint for these scales: areas and price (same function as the report). Null without scales. */
+export function nurtureSprintOf(pillars: AuditPillars | null): { areas: NurtureSprintArea[]; priceIls: number } | null {
+  if (!pillars) return null
+  const areas = reportSprintAreas(pillars)
+  if (!areas.length) return null
+  return { areas, priceIls: reportSprintPriceIls(pillars) }
 }
 
 /**
@@ -477,12 +506,22 @@ type Copy = {
     cta: (wa: MailLink) => MailPara
     /** Priced first job (leads enrolled since `NURTURE_PRICED_OFFER_SINCE_MS`). */
     offer: {
-      /** What we do; analytics uses the `tracking` texts instead. */
+      /** Sprint areas as the report lists them under «Что исправим». */
+      area: Record<NurtureSprintArea, string>
+      /** All fixes from the report: the same price and 3–5 days as the report's sprint block. */
+      sprint: (areas: string, price: string) => string
+      /** «If you’re not ready for everything at once, start with one thing:» + `what`. */
+      startOne: string
+      /** What we do (lowercase start, follows `startOne`); analytics uses the `tracking` texts instead. */
       what: Record<Exclude<NurtureOffer, 'analytics'>, string>
-      /** «3 days, ₪1 890 (excl. VAT).» */
+      /** «3 days, ₪900 (excl. VAT).» */
       terms: (days: number, price: string) => string
-      /** Pay only for the result: the before / after check for this job. */
-      guarantee: Record<NurtureOffer, string>
+      /** Payment after the result: before / after measurement, report to the client, then payment. */
+      payAfter: string
+      /** How the sprint is measured; an area that did not improve is not paid (`areaPrice`). */
+      measureSprint: (areaPrice: string) => string
+      /** How the single job is measured. */
+      measure: Record<NurtureOffer, string>
       cta: (wa: MailLink) => MailPara
     }
     report: (link: MailLink) => MailPara
@@ -601,20 +640,32 @@ const RU: Copy = {
       '.',
     ],
     offer: {
+      area: {
+        speed: 'скорость на телефоне',
+        forms: 'путь к заявке',
+        visibility: 'видимость в Google и AI-поиске',
+        security: 'безопасность',
+      },
+      sprint: (areas, price) =>
+        `Все исправления по вашему отчёту — ${areas} — закроем за 3–5 дней. Стоимость — ${price} (без НДС), та же, что в отчёте.`,
+      startOne: 'Если не готовы на всё сразу, можно начать с одного:',
       what: {
-        speed: 'Небольшая работа, с которой можно начать: ускорим главную страницу на телефоне — сожмём картинки и переведём их в WebP, уберём лишние скрипты и плагины, настроим кэш и шрифты.',
-        leads: 'Небольшая работа, с которой можно начать: поставим на первый экран кнопку WhatsApp с готовым текстом и короткую форму (имя + телефон), а заявки будут приходить вам на почту или в WhatsApp меньше чем за минуту.',
-        ai: 'Небольшая работа, с которой можно начать: подготовим сайт к AI-поиску — файл llms.txt, разметка компании и FAQ, блоки с прямыми ответами на вопросы клиентов (до 5 страниц), открытый доступ для AI-ботов.',
+        speed: 'ускорим главную страницу на телефоне — сожмём картинки и переведём их в WebP, уберём лишние скрипты и плагины, настроим кэш и шрифты.',
+        leads: 'поставим на первый экран кнопку WhatsApp с готовым текстом и короткую форму (имя + телефон), а заявки будут приходить вам на почту или в WhatsApp меньше чем за минуту.',
+        ai: 'подготовим сайт к AI-поиску — файл llms.txt, разметка компании и FAQ, блоки с прямыми ответами на вопросы клиентов (до 5 страниц), открытый доступ для AI-ботов.',
       },
       terms: (days, price) => `Срок — ${days} ${days === 1 ? 'рабочий день' : 'рабочих дня'}, цена — ${price} (без НДС).`,
-      guarantee: {
-        analytics: 'Платите только за результат, предоплаты нет. Когда закончим, отправим тестовую заявку: она должна появиться в Google Analytics и в пикселе Meta, а визит — в карте кликов. Не видно — вы ничего не платите.',
-        speed: 'Платите только за результат, предоплаты нет. До начала замерим главную в Google PageSpeed, после работы — тем же способом. Если балл на телефоне не вырастет хотя бы на 15 пунктов или загрузка не станет на 30% быстрее, вы ничего не платите.',
-        leads: 'Платите только за результат, предоплаты нет. Когда закончим, проверим с телефона: кнопка и форма видны без прокрутки, тестовая заявка приходит к вам меньше чем за минуту. Не работает — вы ничего не платите.',
-        ai: 'Платите только за результат, предоплаты нет. До и после работы повторим наш аудит: если оценка готовности к AI-поиску не вырастет хотя бы на 15 пунктов, вы ничего не платите. Честно: попадание в ответы ChatGPT не может обещать никто, но без этой основы его точно не будет.',
+      payAfter: 'Оплата — только после результата. До начала правок замерим сайт, после работы — тот же замер, и пришлём вам отчёт «до / после». Оплачиваете, когда увидели результат. Нет результата — не платите. Предоплаты нет.',
+      measureSprint: (areaPrice) =>
+        `Спринт меряем нашим повторным аудитом: каждое направление из списка должно стать лучше, чем до; если какое-то не стало, его часть (${areaPrice}) не оплачиваете.`,
+      measure: {
+        analytics: 'Аналитику меряем тестовой заявкой: она должна появиться в Google Analytics и в пикселе Meta, а визит — в карте кликов.',
+        speed: 'Скорость меряем в Google PageSpeed на телефоне: балл должен вырасти хотя бы на 15 пунктов или загрузка — стать на 30% быстрее.',
+        leads: 'Заявку проверяем с телефона: кнопка и форма видны без прокрутки, тестовая заявка приходит к вам меньше чем за минуту.',
+        ai: 'AI-готовность меряем нашим повторным аудитом: оценка должна вырасти хотя бы на 15 пунктов. Честно: попадание в ответы ChatGPT не может обещать никто, но без этой основы его точно не будет.',
       },
       cta: (wa) => [
-        'Ответьте «начинаем» — сначала бесплатно проверю сайт и пришлю короткое соглашение: что делаем, как меряем результат, срок и цену. Если увижу, что результата не будет, скажу честно и браться не стану. Хотите сначала разобраться — напишу бесплатный разбор отчёта: ответьте «разбор» или ',
+        'Ответьте «начинаем» — бесплатно сделаю замер «до» и пришлю короткое соглашение: что делаем, как меряем результат, срок и цену. Если по замеру увижу, что результата не будет, скажу честно и браться не стану. Хотите сначала разобраться — напишу бесплатный разбор отчёта: ответьте «разбор» или ',
         wa,
         '.',
       ],
@@ -649,7 +700,7 @@ const RU: Copy = {
       whatsapp: 'Баннеры прикрепляю ниже, в трёх форматах: 16:9, 1:1 и 9:16 — для рекламы в соцсетях, сторис и на сайтах.',
     },
     doForYou:
-      'Многие после аудита говорят: «понятно, что исправлять, но некому». Можем взять это на себя: правки по отчёту (скорость, формы, безопасность, AI-видимость), SEO — от развёрнутого аудита до правок, установку аналитики и пикселей для рекламы или новый сайт под ключ. Ответьте одним словом — «правки», «SEO», «аналитика» или «новый сайт» — и я пришлю план по шагам со сроками и стоимостью.',
+      'Многие после аудита говорят: «понятно, что исправлять, но некому». Можем взять это на себя: правки по отчёту (скорость, формы, безопасность, AI-видимость), SEO — от развёрнутого аудита до правок, установку аналитики и пикселей для рекламы или новый сайт под ключ. Ответьте одним словом — «правки», «SEO», «аналитика» или «новый сайт» — и я пришлю план по шагам со сроками и стоимостью. Оплата — после результата: замерим сайт до и после работ, покажем вам отчёт — и только потом оплата.',
     partner:
       'И ещё одно. Если вы работаете с сайтами клиентов — маркетинг, разработка, обучение, — предлагаем партнёрство: наш AI-агент проверяет сайты ваших клиентов, а отчёты выходят под вашим брендом, с вашим логотипом и контактами. Интересно — ответьте «партнёрство».',
     contact: (wa) => [
@@ -740,20 +791,32 @@ const EN: Copy = {
       '.',
     ],
     offer: {
+      area: {
+        speed: 'mobile speed',
+        forms: 'the path to an inquiry',
+        visibility: 'visibility in Google and AI search',
+        security: 'security',
+      },
+      sprint: (areas, price) =>
+        `We’ll close everything from your report — ${areas} — in 3–5 days. It costs ${price} (excl. VAT), the same as in the report.`,
+      startOne: 'If you’re not ready for everything at once, we can start with one thing:',
       what: {
-        speed: 'A small job to start with: we’ll speed up your home page on mobile — compress the images and convert them to WebP, remove unneeded scripts and plugins, and set up caching and fonts.',
-        leads: 'A small job to start with: we’ll put a WhatsApp button with a ready message and a short form (name + phone) on the first screen, and inquiries will reach your email or WhatsApp in under a minute.',
-        ai: 'A small job to start with: we’ll get the site ready for AI search — an llms.txt file, company and FAQ markup, blocks with direct answers to customer questions (up to 5 pages), and open access for AI bots.',
+        speed: 'we’ll speed up your home page on mobile — compress the images and convert them to WebP, remove unneeded scripts and plugins, and set up caching and fonts.',
+        leads: 'we’ll put a WhatsApp button with a ready message and a short form (name + phone) on the first screen, and inquiries will reach your email or WhatsApp in under a minute.',
+        ai: 'we’ll get the site ready for AI search — an llms.txt file, company and FAQ markup, blocks with direct answers to customer questions (up to 5 pages), and open access for AI bots.',
       },
       terms: (days, price) => `It takes ${days} working ${days === 1 ? 'day' : 'days'} and costs ${price} (excl. VAT).`,
-      guarantee: {
-        analytics: 'You pay only for the result, with no prepayment. When we’re done, we’ll send a test inquiry: it must show up in Google Analytics and the Meta pixel, and the visit in the click map. If it doesn’t, you pay nothing.',
-        speed: 'You pay only for the result, with no prepayment. Before we start, we’ll measure your home page in Google PageSpeed, and again the same way afterwards. If the mobile score doesn’t rise by at least 15 points, or the page doesn’t load at least 30% faster, you pay nothing.',
-        leads: 'You pay only for the result, with no prepayment. When we’re done, we’ll check from a phone: the button and the form are visible without scrolling, and a test inquiry reaches you in under a minute. If it doesn’t work, you pay nothing.',
-        ai: 'You pay only for the result, with no prepayment. We’ll rerun our audit before and after: if the AI-search readiness score doesn’t rise by at least 15 points, you pay nothing. To be honest, no one can promise that ChatGPT will cite you, but without this groundwork it won’t.',
+      payAfter: 'You pay only after the result. Before we touch anything, we measure the site; after the work, we measure it the same way and send you a before / after report. You pay once you’ve seen the result. No result — no payment. No prepayment.',
+      measureSprint: (areaPrice) =>
+        `The sprint is measured by our repeat audit: every area on the list must score better than before; if one doesn’t, you don’t pay for that part (${areaPrice}).`,
+      measure: {
+        analytics: 'Analytics is measured with a test inquiry: it must show up in Google Analytics and the Meta pixel, and the visit in the click map.',
+        speed: 'Speed is measured in Google PageSpeed on mobile: the score must rise by at least 15 points, or the page must load at least 30% faster.',
+        leads: 'The inquiry path is checked from a phone: the button and the form are visible without scrolling, and a test inquiry reaches you in under a minute.',
+        ai: 'AI readiness is measured by our repeat audit: the score must rise by at least 15 points. To be honest, no one can promise that ChatGPT will cite you, but without this groundwork it won’t.',
       },
       cta: (wa) => [
-        'Reply “start” — first I’ll check the site for free and send you a short agreement: what we do, how we measure the result, timing and price. If I see the result isn’t achievable, I’ll say so honestly and won’t take the job. If you’d like to look into it first, I’ll write you a free review of your report: reply “review” or ',
+        'Reply “start” — I’ll take the “before” measurement for free and send you a short agreement: what we do, how we measure the result, timing and price. If the measurement shows the result isn’t achievable, I’ll say so honestly and won’t take the job. If you’d like to look into it first, I’ll write you a free review of your report: reply “review” or ',
         wa,
         '.',
       ],
@@ -788,7 +851,7 @@ const EN: Copy = {
       whatsapp: 'I’m attaching the banners below in three formats — 16:9, 1:1 and 9:16 — for social media ads, stories and websites.',
     },
     doForYou:
-      'After an audit, many people tell us: “I know what to fix, but there is no one to do it.” We can take it on: fixes from your report (speed, forms, security, AI visibility), SEO — from an in-depth audit to the fixes, analytics and ad pixel setup, or a new turnkey site. Reply with one word — “fixes”, “SEO”, “analytics” or “new site” — and I’ll send you a step-by-step plan with timing and cost.',
+      'After an audit, many people tell us: “I know what to fix, but there is no one to do it.” We can take it on: fixes from your report (speed, forms, security, AI visibility), SEO — from an in-depth audit to the fixes, analytics and ad pixel setup, or a new turnkey site. Reply with one word — “fixes”, “SEO”, “analytics” or “new site” — and I’ll send you a step-by-step plan with timing and cost. You pay after the result: we measure the site before and after the work, show you the report, and only then you pay.',
     partner:
       'One more thing. If you work on your clients’ websites — marketing, development or training — we offer a partnership: our AI agent audits your clients’ sites, and the reports go out under your brand, with your logo and contact details. Interested? Just reply “partnership”.',
     contact: (wa) => [
@@ -884,21 +947,33 @@ const HE: Copy = {
       '.',
     ],
     offer: {
+      area: {
+        speed: 'מהירות במובייל',
+        forms: 'הדרך לפנייה',
+        visibility: 'נראות בגוגל ובחיפוש AI',
+        security: 'אבטחה',
+      },
+      sprint: (areas, price) =>
+        `את כל התיקונים מהדוח שלכם — ${areas} — נסגור תוך ${ltr('3–5')} ימים. העלות — ${ltr(price)} (לא כולל מע״מ), כמו בדוח.`,
+      startOne: 'אם אתם לא מוכנים להכול בבת אחת, אפשר להתחיל מדבר אחד:',
       what: {
-        speed: 'עבודה קטנה שאפשר להתחיל ממנה: נאיץ את עמוד הבית בטלפון — נדחוס את התמונות ונמיר אותן ל-WebP, נסיר סקריפטים ותוספים מיותרים, ונגדיר מטמון (cache) וגופנים.',
-        leads: 'עבודה קטנה שאפשר להתחיל ממנה: נציב במסך הראשון כפתור WhatsApp עם הודעה מוכנה וטופס קצר (שם + טלפון), והפניות יגיעו אליכם למייל או ל-WhatsApp תוך פחות מדקה.',
-        ai: 'עבודה קטנה שאפשר להתחיל ממנה: נכין את האתר לחיפוש AI — קובץ llms.txt, סימון מובנה של החברה ושל השאלות הנפוצות, בלוקים עם תשובות ישירות לשאלות של לקוחות (עד 5 דפים), וגישה פתוחה לבוטים של AI.',
+        speed: 'נאיץ את עמוד הבית בטלפון — נדחוס את התמונות ונמיר אותן ל-WebP, נסיר סקריפטים ותוספים מיותרים, ונגדיר מטמון (cache) וגופנים.',
+        leads: 'נציב במסך הראשון כפתור WhatsApp עם הודעה מוכנה וטופס קצר (שם + טלפון), והפניות יגיעו אליכם למייל או ל-WhatsApp תוך פחות מדקה.',
+        ai: 'נכין את האתר לחיפוש AI — קובץ llms.txt, סימון מובנה של החברה ושל השאלות הנפוצות, בלוקים עם תשובות ישירות לשאלות של לקוחות (עד 5 דפים), וגישה פתוחה לבוטים של AI.',
       },
       terms: (days, price) =>
         `${days === 1 ? 'זה לוקח יום עבודה אחד' : days === 2 ? 'זה לוקח יומיים' : `זה לוקח ${days} ימי עבודה`} ועולה ${ltr(price)} (לא כולל מע״מ).`,
-      guarantee: {
-        analytics: 'משלמים רק על תוצאה, בלי תשלום מראש. בסיום נשלח פנייה לבדיקה: היא צריכה להופיע ב-Google Analytics ובפיקסל של Meta, והביקור — במפת הקליקים. אם לא — לא משלמים כלום.',
-        speed: `משלמים רק על תוצאה, בלי תשלום מראש. לפני שמתחילים נמדוד את עמוד הבית ב-Google PageSpeed, ואחרי העבודה — באותה דרך. אם הציון במובייל לא יעלה לפחות ב-15 נקודות, או שהטעינה לא תהיה מהירה לפחות ב-${ltr('30%')}, לא משלמים כלום.`,
-        leads: 'משלמים רק על תוצאה, בלי תשלום מראש. בסיום נבדוק מהטלפון: הכפתור והטופס נראים בלי גלילה, ופנייה לבדיקה מגיעה אליכם תוך פחות מדקה. לא עובד — לא משלמים כלום.',
-        ai: 'משלמים רק על תוצאה, בלי תשלום מראש. נריץ את הביקורת שלנו לפני ואחרי: אם ציון המוכנות לחיפוש AI לא יעלה לפחות ב-15 נקודות, לא משלמים כלום. בכנות: אף אחד לא יכול להבטיח ש-ChatGPT ימליץ עליכם, אבל בלי הבסיס הזה זה לא יקרה.',
+      payAfter: 'משלמים רק אחרי התוצאה. לפני שנוגעים באתר אנחנו מודדים אותו, אחרי העבודה — אותה מדידה, ושולחים לכם דוח "לפני / אחרי". משלמים אחרי שראיתם את התוצאה. אין תוצאה — לא משלמים. בלי תשלום מראש.',
+      measureSprint: (areaPrice) =>
+        `את הספרינט מודדים בביקורת חוזרת שלנו: כל תחום ברשימה צריך להשתפר לעומת לפני; תחום שלא השתפר — לא משלמים על החלק שלו (${ltr(areaPrice)}).`,
+      measure: {
+        analytics: 'את האנליטיקה מודדים בפנייה לבדיקה: היא צריכה להופיע ב-Google Analytics ובפיקסל של Meta, והביקור — במפת הקליקים.',
+        speed: `את המהירות מודדים ב-Google PageSpeed במובייל: הציון צריך לעלות לפחות ב-15 נקודות, או שהטעינה תהיה מהירה לפחות ב-${ltr('30%')}.`,
+        leads: 'את הדרך לפנייה בודקים מהטלפון: הכפתור והטופס נראים בלי גלילה, ופנייה לבדיקה מגיעה אליכם תוך פחות מדקה.',
+        ai: 'את המוכנות ל-AI מודדים בביקורת חוזרת שלנו: הציון צריך לעלות לפחות ב-15 נקודות. בכנות: אף אחד לא יכול להבטיח ש-ChatGPT ימליץ עליכם, אבל בלי הבסיס הזה זה לא יקרה.',
       },
       cta: (wa) => [
-        'השיבו "מתחילים" — קודם אבדוק את האתר בחינם ואשלח הסכם קצר: מה עושים, איך מודדים את התוצאה, זמנים ומחיר. אם אראה שלא תהיה תוצאה, אגיד בכנות ולא אקח את העבודה. רוצים קודם להבין? אכתוב לכם סקירה חינמית של הדוח: השיבו "סקירה" או ',
+        'השיבו "מתחילים" — אעשה בחינם את מדידת ה"לפני" ואשלח הסכם קצר: מה עושים, איך מודדים את התוצאה, זמנים ומחיר. אם המדידה תראה שלא תהיה תוצאה, אגיד בכנות ולא אקח את העבודה. רוצים קודם להבין? אכתוב לכם סקירה חינמית של הדוח: השיבו "סקירה" או ',
         wa,
         '.',
       ],
@@ -933,7 +1008,7 @@ const HE: Copy = {
       whatsapp: `מצרף כאן את הבאנרים בשלושה פורמטים — ${ltr('16:9')}, ${ltr('1:1')} ו-${ltr('9:16')} — לפרסום ברשתות החברתיות, בסטוריז ובאתרים.`,
     },
     doForYou:
-      'אחרי ביקורת, רבים אומרים לנו: "ברור מה לתקן, אבל אין מי שיעשה את זה". אנחנו יכולים לקחת את זה על עצמנו: תיקונים לפי הדוח (מהירות, טפסים, אבטחה, נראות ב-AI), SEO — מביקורת מורחבת ועד התיקונים, התקנת אנליטיקה ופיקסלים לפרסום, או אתר חדש מקצה לקצה. השיבו במילה אחת — "תיקונים", "SEO", "אנליטיקה" או "אתר חדש" — ואשלח לכם תוכנית שלב אחר שלב, עם לוחות זמנים ומחיר.',
+      'אחרי ביקורת, רבים אומרים לנו: "ברור מה לתקן, אבל אין מי שיעשה את זה". אנחנו יכולים לקחת את זה על עצמנו: תיקונים לפי הדוח (מהירות, טפסים, אבטחה, נראות ב-AI), SEO — מביקורת מורחבת ועד התיקונים, התקנת אנליטיקה ופיקסלים לפרסום, או אתר חדש מקצה לקצה. השיבו במילה אחת — "תיקונים", "SEO", "אנליטיקה" או "אתר חדש" — ואשלח לכם תוכנית שלב אחר שלב, עם לוחות זמנים ומחיר. משלמים אחרי התוצאה: נמדוד את האתר לפני ואחרי העבודה, נראה לכם את הדוח — ורק אז משלמים.',
     partner:
       'ועוד דבר אחד. אם אתם עובדים עם אתרים של לקוחות — שיווק, פיתוח או הדרכה — אנחנו מציעים שותפות: סוכן ה-AI שלנו בודק את האתרים של הלקוחות שלכם, והדוחות יוצאים תחת המותג שלכם, עם הלוגו ופרטי הקשר שלכם. מעניין אתכם? השיבו "שותפות".',
     contact: (wa) => [
@@ -1015,10 +1090,30 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
         paras.push([`${analyticsText} ${c.s1.tracking.duration}`])
         paras.push(c.s1.cta(wa))
       } else {
+        // 1) The report's sprint: same areas, price and 3–5 days as the report's «How we fix it» block.
+        const sprint = nurtureSprintOf(audit.pillars)
+        if (sprint) {
+          const areas = c.s1.joinList(sprint.areas.map((a) => c.s1.offer.area[a]))
+          paras.push([c.s1.offer.sprint(areas, formatIls(sprint.priceIls, locale))])
+        }
+        // 2) One job as a cheaper start. A sprint area alone only when the sprint has more than that area;
+        //    analytics is outside the sprint, so it always stays.
         const job = NURTURE_OFFERS[offer]
-        const what = offer === 'analytics' ? analyticsText : c.s1.offer.what[offer]
-        paras.push([`${what} ${c.s1.offer.terms(job.days, formatIls(job.priceIls, locale))}`])
-        paras.push([c.s1.offer.guarantee[offer]])
+        const terms = c.s1.offer.terms(job.days, formatIls(job.priceIls, locale))
+        let jobShown = true
+        if (offer === 'analytics') {
+          paras.push([`${analyticsText} ${terms}`])
+        } else if (!sprint || sprint.areas.some((a) => a !== OFFER_AREA[offer])) {
+          paras.push([`${sprint ? c.s1.offer.startOne : ''} ${c.s1.offer.what[offer]} ${terms}`.trim()])
+        } else {
+          jobShown = false
+        }
+        // 3) Payment after the result: before / after measurement, the report, then payment.
+        paras.push([c.s1.offer.payAfter])
+        const measure: string[] = []
+        if (sprint) measure.push(c.s1.offer.measureSprint(formatIls(ENGINEER_HOUR_ILS, locale)))
+        if (jobShown) measure.push(c.s1.offer.measure[offer])
+        if (measure.length) paras.push([measure.join(' ')])
         paras.push(c.s1.offer.cta(wa))
       }
       paras.push(signaturePara(locale, links.wa))

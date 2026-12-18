@@ -10,6 +10,7 @@ import {
   NURTURE_OFFERS,
   NURTURE_PRICED_OFFER_SINCE_MS,
   nurtureNotBefore,
+  nurtureSprintOf,
   pickNurtureOffer,
   nurtureSearchFromSummary,
   nurtureTrackingFromTechnologies,
@@ -24,6 +25,7 @@ import {
   verifyMailClickToken,
 } from '@/lib/mailClickTrack'
 import { verifyMailOpenToken, signMailOpenToken } from '@/lib/mailOpenTrack'
+import { reportSprintPriceIls } from '@/lib/revenueLeak'
 
 const HOUR = 60 * 60 * 1000
 
@@ -227,34 +229,61 @@ describe('auditNurture copy', () => {
     expect(pickNurtureOffer(withPillars({ security: 10 }))).toBe('analytics')
     expect(pickNurtureOffer({ ...BASE_AUDIT, pillars: { speed: 90, leads: 88, seo: 95, security: 100, ai: 85 } })).toBe('analytics')
     expect(pickNurtureOffer({ ...BASE_AUDIT, pillars: null })).toBe('analytics')
-    expect(NURTURE_OFFERS.leads).toMatchObject({ priceIls: 790, days: 1 })
+    expect(NURTURE_OFFERS.leads).toMatchObject({ priceIls: 900, days: 1 })
     expect(NURTURE_PRICED_OFFER_SINCE_MS).toBe(Date.UTC(2026, 11, 18))
   })
 
-  it('letter 1 with the priced offer: job, price, pay-for-result, «начинаем» / «разбор»', () => {
+  it('letter 1 sprint = the report sprint (same function, same price)', () => {
+    // All four areas leak → 4 × ₪600, as the report's «How we fix it» block.
+    expect(nurtureSprintOf(BASE_AUDIT.pillars)).toEqual({
+      areas: ['speed', 'forms', 'visibility', 'security'],
+      priceIls: reportSprintPriceIls(BASE_AUDIT.pillars),
+    })
+    expect(reportSprintPriceIls(BASE_AUDIT.pillars)).toBe(2400)
+    expect(nurtureSprintOf(null)).toBeNull()
+  })
+
+  it('letter 1 with the priced offer: sprint, one job as a start, payment after the result', () => {
     const ru = letter(1, 'ru', { offer: 'ai' }).text
-    expect(ru).toContain('подготовим сайт к AI-поиску')
-    expect(ru).toContain('Срок — 3 рабочих дня, цена — ₪1 990 (без НДС).')
-    expect(ru).toContain('Платите только за результат, предоплаты нет.')
+    expect(ru).toContain(
+      'Все исправления по вашему отчёту — скорость на телефоне, путь к заявке, видимость в Google и AI-поиске и безопасность — закроем за 3–5 дней. Стоимость — ₪2 400 (без НДС), та же, что в отчёте.',
+    )
+    expect(ru).toContain('Если не готовы на всё сразу, можно начать с одного: подготовим сайт к AI-поиску')
+    expect(ru).toContain('Срок — 3 рабочих дня, цена — ₪900 (без НДС).')
+    expect(ru).toContain('Оплата — только после результата. До начала правок замерим сайт, после работы — тот же замер, и пришлём вам отчёт «до / после».')
+    expect(ru).toContain('его часть (₪600) не оплачиваете')
     expect(ru).toContain('хотя бы на 15 пунктов')
-    expect(ru).toContain('Ответьте «начинаем»')
+    expect(ru).toContain('Ответьте «начинаем» — бесплатно сделаю замер «до»')
     expect(ru).toContain('ответьте «разбор»')
     expect(ru).not.toContain('«аналитика»')
-    // Analytics keeps the «what we did not find» text, then the price.
+    // Analytics (outside the sprint) keeps the «what we did not find» text, then the price.
     const tracking = { ga4: true, metaPixel: false, clickMap: false, gtm: false }
     const an = letter(1, 'ru', { offer: 'analytics', audit: { ...BASE_AUDIT, tracking } }).text
     expect(an).toContain('мы не нашли пиксель Meta (Facebook / Instagram) и карту кликов')
     expect(an).toContain('Срок — 2 рабочих дня, цена — ₪1 490 (без НДС).')
+    expect(an).toContain('Аналитику меряем тестовой заявкой')
     expect(an).not.toContain('Это 1–2 дня')
-    expect(letter(1, 'ru', { offer: 'leads' }).text).toContain('Срок — 1 рабочий день, цена — ₪790 (без НДС).')
+    expect(letter(1, 'ru', { offer: 'leads' }).text).toContain('Срок — 1 рабочий день, цена — ₪900 (без НДС).')
+    // Sprint with only the job's own area → no separate job, just the sprint.
+    const onlySpeed = { audit: { ...BASE_AUDIT, pillars: { speed: 20, leads: 100, seo: 100, security: 100, ai: 100 } } }
+    const one = letter(1, 'ru', { offer: 'speed', ...onlySpeed }).text
+    expect(one).toContain('Все исправления по вашему отчёту — скорость на телефоне — закроем за 3–5 дней. Стоимость — ₪600')
+    expect(one).not.toContain('начать с одного')
+    expect(one).not.toContain('PageSpeed на телефоне')
     const en = letter(1, 'en', { offer: 'speed' }).text
-    expect(en).toContain('It takes 3 working days and costs ₪1,890 (excl. VAT).')
+    expect(en).toContain('It costs ₪2,400 (excl. VAT), the same as in the report.')
+    expect(en).toContain('It takes 3 working days and costs ₪900 (excl. VAT).')
+    expect(en).toContain('You pay only after the result.')
     expect(en).toContain('Reply “start”')
     expect(en).toContain('at least 30% faster')
     const he = letter(1, 'he', { offer: 'analytics' }).text
+    expect(he).toContain('2,400')
     expect(he).toContain('זה לוקח יומיים ועולה')
     expect(he).toContain('1,490')
+    expect(he).toContain('משלמים רק אחרי התוצאה')
     expect(he).toContain('השיבו "מתחילים"')
+    // Letter 3: «we do it for you» says payment after the result.
+    expect(letter(3, 'ru').text).toContain('Оплата — после результата: замерим сайт до и после работ')
     // No offer → the old letter: duration, no price.
     const old = letter(1, 'ru', { audit: { ...BASE_AUDIT, tracking } }).text
     expect(old).toContain('Это 1–2 дня.')

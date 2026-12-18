@@ -1369,6 +1369,12 @@ export const auditCalcCopy = {
     he: 'משך התיקון',
   } satisfies Localized,
   step4FixIncludesPro: { en: 'The price includes the Pro audit: full report on 60+ checks', ru: 'В стоимость входит аудит Pro: полный отчёт по 60+ проверкам', he: 'המחיר כולל ביקורת Pro: דוח מלא על 60+ בדיקות' } satisfies Localized,
+  /** Payment after the result (decision 2026-12-18): same rule as follow-up letter 1. */
+  step4FixPayAfter: {
+    en: 'You pay after the result: we measure the site before and after the fixes, show you the report — and only then you pay.',
+    ru: 'Оплата — после результата: замерим сайт до и после правок, покажем вам отчёт — и только потом оплата.',
+    he: 'משלמים אחרי התוצאה: נמדוד את האתר לפני ואחרי התיקונים, נראה לכם את הדוח — ורק אז משלמים.',
+  } satisfies Localized,
   step4FixEstimateNote: {
     en: '* Preliminary estimate. The final price and timeline are agreed with you.',
     ru: '* Предварительный расчёт. Точная цена и сроки — после согласования.',

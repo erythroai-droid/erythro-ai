@@ -23,6 +23,7 @@ import {
   revenueToSlider,
   sliderToRevenue,
   sprintPriceIls,
+  reportLeakLosses,
   type AuditPillars,
   type ScoreLabelKey,
 } from '@/lib/revenueLeak'
@@ -2138,43 +2139,8 @@ export function CalcResult({
 
   // Coherent integer loss model: every row in the report and the 5 diagnostic scales
   // sum up strictly and mathematically to the exact same total.
-  const losses = useMemo(() => {
-    const speed = Math.round(breakdown.speed)
-    const forms = Math.round(breakdown.forms)
-
-    // Visibility total from breakdown
-    const rawVis = breakdown.visibility
-    const visTotal = Math.round(rawVis)
-    const gapSeo = Math.max(0, 100 - pillars.seo)
-    const gapAi = Math.max(0, 100 - pillars.ai)
-    const sumGap = gapSeo + gapAi || 1
-    let seo = Math.round(visTotal * (gapSeo / sumGap))
-    let ai = visTotal - seo
-    if (seo < 0) { seo = 0; ai = visTotal }
-    if (ai < 0) { ai = 0; seo = visTotal }
-    const visibility = seo + ai
-
-    // Exact integer target: 22% for preview (breakdown.total 22.6)
-    let targetTotal = Math.floor(breakdown.total)
-    if (breakdown.total - targetTotal >= 0.75) {
-      targetTotal = Math.round(breakdown.total)
-    }
-    let security = targetTotal - (speed + forms + visibility)
-    if (security < 0) {
-      security = Math.max(0, Math.round(breakdown.security))
-      targetTotal = speed + forms + visibility + security
-    }
-
-    return {
-      speed,
-      forms,
-      seo,
-      ai,
-      security,
-      visibility,
-      total: targetTotal,
-    }
-  }, [breakdown, pillars])
+  // (shared with follow-up letter 1 — `reportLeakLosses` in revenueLeak.ts)
+  const losses = useMemo(() => reportLeakLosses(pillars), [pillars])
 
   // Sprint quote from the same integer zones the UI lists under «Что исправим»
   // (raw fractional breakdown can count a 0.3% visibility drip that rounds away on screen).
@@ -2932,6 +2898,11 @@ function FixSprintHero({
             </h2>
 
             <p className="m-0 mt-5 max-w-xl text-balance text-base leading-[1.7] text-white/80 sm:text-lg lg:leading-[1.5]">{tCalc(copy.step4FixSub, locale)}</p>
+            {/* Payment after the result: before / after measurement, the report, then payment (same rule as letter 1) */}
+            <p className="m-0 mt-3 max-w-xl text-balance text-base font-semibold leading-[1.5] text-white sm:text-lg">
+              <svg className="me-1.5 inline-block size-4 -translate-y-px align-middle" style={{ color: GAIN.mint }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+              {tCalc(copy.step4FixPayAfter, locale)}
+            </p>
 
             {/* The Pro audit comes free with the sprint: the bonus is the accent of this column */}
             <div
@@ -3109,6 +3080,10 @@ export function CalcCta({
                 <s className="font-medium text-white/55"><bdi>{copy.offerOldPrice}</bdi></s>{' '}
                 <b className="text-xl font-black leading-none" style={{ color: GAIN.mint }}><bdi>{copy.offerNewPrice}</bdi></b>
               </span>
+            </span>
+            <span className="block text-sm font-semibold leading-[1.5] text-white">
+              <svg className="me-1.5 inline-block size-4 -translate-y-px align-middle" style={{ color: GAIN.mint }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+              {tCalc(copy.step4FixPayAfter, locale)}
             </span>
             <span className="text-xs leading-[1.5] text-white/65">{tCalc(copy.step4FixEstimateNote, locale)}</span>
           </div>

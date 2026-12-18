@@ -90,6 +90,53 @@ function gap(score: number): number {
   return (100 - clampScore(score)) / 100
 }
 
+export type ReportLeakLosses = LeakBreakdown & { seo: number; ai: number }
+
+/**
+ * The report's coherent integer loss model: every row and the five scales sum to the same total.
+ * Shared by the report («Что исправим», sprint price) and follow-up letter 1, so both show the same sprint.
+ */
+export function reportLeakLosses(pillars: AuditPillars): ReportLeakLosses {
+  const breakdown = leakBreakdown(pillars)
+  const speed = Math.round(breakdown.speed)
+  const forms = Math.round(breakdown.forms)
+
+  // Visibility total from breakdown
+  const visTotal = Math.round(breakdown.visibility)
+  const gapSeo = Math.max(0, 100 - pillars.seo)
+  const gapAi = Math.max(0, 100 - pillars.ai)
+  const sumGap = gapSeo + gapAi || 1
+  let seo = Math.round(visTotal * (gapSeo / sumGap))
+  let ai = visTotal - seo
+  if (seo < 0) { seo = 0; ai = visTotal }
+  if (ai < 0) { ai = 0; seo = visTotal }
+  const visibility = seo + ai
+
+  // Exact integer target: 22% for preview (breakdown.total 22.6)
+  let targetTotal = Math.floor(breakdown.total)
+  if (breakdown.total - targetTotal >= 0.75) {
+    targetTotal = Math.round(breakdown.total)
+  }
+  let security = targetTotal - (speed + forms + visibility)
+  if (security < 0) {
+    security = Math.max(0, Math.round(breakdown.security))
+    targetTotal = speed + forms + visibility + security
+  }
+
+  return { speed, forms, seo, ai, security, visibility, total: targetTotal }
+}
+
+/** Leak areas the report's sprint fixes (integer loss > 0), in report order. */
+export function reportSprintAreas(pillars: AuditPillars): Array<(typeof LEAK_AREA_KEYS)[number]> {
+  const losses = reportLeakLosses(pillars)
+  return LEAK_AREA_KEYS.filter((key) => losses[key] > 0)
+}
+
+/** The sprint price the report shows for these scales. */
+export function reportSprintPriceIls(pillars: AuditPillars): number {
+  return sprintPriceIls(reportLeakLosses(pillars))
+}
+
 export function leakBreakdown(pillars: AuditPillars): LeakBreakdown {
   const speed = LEAK_CAPS.speed * gap(pillars.speed)
   const forms = LEAK_CAPS.forms * gap(pillars.leads)
