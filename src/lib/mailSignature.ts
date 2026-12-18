@@ -17,6 +17,12 @@ export type MailSignatureLink = { href: string; label: string }
 /** A run of text (`\n` = line break) or a link. */
 export type MailSignaturePart = string | MailSignatureLink
 
+export type MailSignatureOptions = {
+  whatsappHref?: string
+  /** `false` — without the LinkedIn … YouTube line (letter 1 of the follow-up series). Default: shown. */
+  social?: boolean
+}
+
 export const MAIL_SIGNATURE_WHATSAPP_DISPLAY = '+972 50-530-8305'
 export const MAIL_SIGNATURE_WHATSAPP_URL = 'https://wa.me/972505308305'
 
@@ -69,7 +75,7 @@ const ltr = (value: string) => `⁦${value}⁩`
  */
 export function mailSignatureParts(
   locale: MailSignatureLocale,
-  opts: { whatsappHref?: string } = {},
+  opts: MailSignatureOptions = {},
 ): MailSignaturePart[] {
   const c = COPY[locale]
   // One link «WhatsApp +972…», isolated as LTR in Hebrew so the number stays next to the label.
@@ -79,8 +85,9 @@ export function mailSignatureParts(
     { href: SITE_URL[locale], label: 'erythro.ai' },
     ' · ',
     { href: opts.whatsappHref ?? MAIL_SIGNATURE_WHATSAPP_URL, label: locale === 'he' ? ltr(waLabel) : waLabel },
-    '\n',
   ]
+  if (opts.social === false) return parts
+  parts.push('\n')
   MAIL_SIGNATURE_SOCIAL_LINKS.forEach((link, i) => {
     if (i > 0) parts.push(' · ')
     parts.push({ ...link })
@@ -91,7 +98,7 @@ export function mailSignatureParts(
 /** Plain-text signature with the rule line on top; links as «label (href)». */
 export function mailSignatureText(
   locale: MailSignatureLocale,
-  opts: { whatsappHref?: string } = {},
+  opts: MailSignatureOptions = {},
 ): string {
   const body = mailSignatureParts(locale, opts)
     .map((part) => (typeof part === 'string' ? part : `${part.label} (${part.href})`))
@@ -112,7 +119,7 @@ function escapeHtml(value: string): string {
  */
 export function mailSignatureHtml(
   locale: MailSignatureLocale,
-  opts: { whatsappHref?: string } = {},
+  opts: MailSignatureOptions = {},
 ): string {
   const rtl = locale === 'he'
   const dir = rtl ? 'rtl' : 'ltr'

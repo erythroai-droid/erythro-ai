@@ -1063,8 +1063,8 @@ export function nurtureWhatsAppUrl(locale: NurtureLocale, site: string, orderId:
 const signatureParas = new WeakSet<MailPara>()
 
 /** Shared company signature (`mailSignature.ts`); WhatsApp via `wa` (tracked in client letters). */
-function signaturePara(locale: NurtureLocale, wa: string): MailPara {
-  const para: MailPara = mailSignatureParts(locale, { whatsappHref: wa })
+function signaturePara(locale: NurtureLocale, wa: string, social = true): MailPara {
+  const para: MailPara = mailSignatureParts(locale, { whatsappHref: wa, social })
   signatureParas.add(para)
   return para
 }
@@ -1138,7 +1138,7 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
         if (measure.length) paras.push([measure.join(' ')])
         paras.push(c.s1.offer.cta(wa))
       }
-      paras.push(signaturePara(locale, links.wa))
+      paras.push(signaturePara(locale, links.wa, false))
       if (links.report) paras.push(c.s1.report({ href: links.report, label: c.reportLabel }))
       return paras
     }
@@ -1227,10 +1227,11 @@ export function buildNurtureLetter(input: NurtureLetterInput): NurtureLetter {
   const c = COPY[input.locale]
   const subject = subjectOf(input, c)
   const paras = bodyParas(input, c)
-  const footer: MailPara = [
-    `${c.footer(input.audit.site)} `,
-    { href: input.links.unsubscribe, label: c.unsubscribe },
-  ]
+  // Letter 1 carries the price and Gmail filed it under Promotions: fewer links and no mailing-list
+  // wording — no social links in the signature, only the unsubscribe link in the footer.
+  const light = input.step === 1
+  const unsubscribe: MailLink = { href: input.links.unsubscribe, label: c.unsubscribe }
+  const footer: MailPara = light ? [unsubscribe] : [`${c.footer(input.audit.site)} `, unsubscribe]
 
   const text = [
     ...paras.map((p) => (signatureParas.has(p) ? `${MAIL_SIGNATURE_RULE_TEXT}\n${paraText(p)}` : paraText(p))),
@@ -1247,7 +1248,7 @@ export function buildNurtureLetter(input: NurtureLetterInput): NurtureLetter {
   const htmlBody = paras
     .map((p) =>
       signatureParas.has(p)
-        ? mailSignatureHtml(input.locale, { whatsappHref: input.links.wa })
+        ? mailSignatureHtml(input.locale, { whatsappHref: input.links.wa, social: !light })
         : `<p style="${pStyle}">${paraHtml(p, linkStyle)}</p>`,
     )
     .join('\n')

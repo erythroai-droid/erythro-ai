@@ -338,11 +338,31 @@ describe('auditNurture copy', () => {
     expect(after.text).not.toContain('«новый сайт»')
   })
 
+  it('letter 1: no social links and no «why you got this» line, unsubscribe stays; letters 2–3 keep both', () => {
+    const reason = { ru: 'Вы получили это письмо', en: 'You received this email', he: 'קיבלתם את המייל' }
+    for (const locale of ['ru', 'en', 'he'] as const) {
+      for (const offer of [undefined, 'analytics'] as const) {
+        const l = letter(1, locale, { offer })
+        for (const body of [l.text, l.html]) {
+          expect(body).not.toMatch(/linkedin|facebook\.com|instagram\.com|youtube/i)
+          expect(body).not.toContain(reason[locale])
+          expect(body).toContain('https://erythro.ai/unsubscribe?t=u')
+          expect(body).toContain('WhatsApp +972 50-530-8305')
+        }
+      }
+      for (const step of [2, 3] as const) {
+        const l = letter(step, locale)
+        expect(l.html).toContain('linkedin.com/company/erythro-ai')
+        expect(l.text).toContain(reason[locale])
+      }
+    }
+  })
+
   it('footer has the reason and unsubscribe link; HTML is RTL for Hebrew', () => {
     const he = letter(1, 'he')
     expect(he.html).toContain('dir="rtl"')
     expect(he.html).toContain('https://erythro.ai/unsubscribe?t=u')
-    expect(letter(1, 'en').text).toContain('because you requested an audit of example.co.il')
+    expect(letter(2, 'en').text).toContain('because you requested an audit of example.co.il')
     expect(letter(1, 'en').html).not.toContain('<script')
   })
 })
