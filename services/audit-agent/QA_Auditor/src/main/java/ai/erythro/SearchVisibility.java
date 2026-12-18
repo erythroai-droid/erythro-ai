@@ -89,11 +89,14 @@ final class SearchVisibility {
      * @param localeAudits  audits_by_locale (seo.title / description / h1_list / htmlLang, extracted_texts)
      * @param reportLocales live site locales (LocalePresence.forReport)
      * @param agentBrowse   agent_browse (pages[].title / h1)
+     * @param sitePage      the target page opened without any language choice (seo, extracted_texts); its
+     *                      language is the language of the queries, whatever the report language is
      */
     @SuppressWarnings("unchecked")
     static Map<String, Object> collect(String targetUrl, String tier, String reportLang,
                                        Map<String, Object> localeAudits, List<String> reportLocales,
-                                       Map<String, Object> agentBrowse, String geminiKey, String geminiModel) {
+                                       Map<String, Object> agentBrowse, Map<String, Object> sitePage,
+                                       String geminiKey, String geminiModel) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("version", 1);
         out.put("provider", "serpapi");
@@ -115,7 +118,19 @@ final class SearchVisibility {
 
         Budget budget = budgetFor(tier);
         Market market = detectMarket(site);
-        List<String> languages = detectLanguages(localeAudits, reportLocales, reportLang, budget.maxLanguages());
+        // Queries are in the language of the site itself (user decision 2026-12-18): the Free crawl opens
+        // the page in the report language, and erythro.ai then shows a Russian H1 under an English title.
+        String siteLang = siteLanguage(sitePage);
+        List<String> languages = detectLanguages(localeAudits, reportLocales, reportLang, 10);
+        if (siteLang != null) {
+            LinkedHashSet<String> ordered = new LinkedHashSet<>(List.of(siteLang));
+            ordered.addAll(languages);
+            languages = new ArrayList<>(ordered);
+            localeAudits = pagesInOwnLanguage(sitePage, siteLang, localeAudits, languages);
+        }
+        languages = List.copyOf(languages.subList(0, Math.min(budget.maxLanguages(), languages.size())));
+        agentBrowse = browsePagesIn(agentBrowse, languages);
+        out.put("site_language", siteLang);
         Map<String, Object> marketMap = new LinkedHashMap<>();
         marketMap.put("country", market.country());
         marketMap.put("google_domain", market.googleDomain());
@@ -287,6 +302,129 @@ final class SearchVisibility {
         return l.length() >= 2 ? l.substring(0, 2) : null;
     }
 
+    private static final Set<String> CYRILLIC_LANGS = Set.of("ru", "uk", "bg", "be", "sr", "mk", "kk");
+    private static final Set<String> ARABIC_LANGS = Set.of("ar", "fa", "ur");
+
+    private static String scriptOfLang(String lang) {
+        if ("he".equals(lang)) return "he";
+        if (CYRILLIC_LANGS.contains(lang)) return "cyr";
+        if (ARABIC_LANGS.contains(lang)) return "ar";
+        return "lat";
+    }
+
+    /**
+     * Script of a text: he / cyr / ar / lat / other; null = no letters. A non-Latin script wins from 30 %
+     * of the letters: brand names and terms in a Hebrew or Russian text are often in Latin.
+     */
+    static String scriptOf(String text) {
+        int he = 0, cyr = 0, ar = 0, lat = 0, other = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (!Character.isLetter(c)) continue;
+            switch (Character.UnicodeScript.of(c)) {
+                case HEBREW -> he++;
+                case CYRILLIC -> cyr++;
+                case ARABIC -> ar++;
+                case LATIN -> lat++;
+                default -> other++;
+            }
+        }
+        int total = he + cyr + ar + lat + other;
+        if (total == 0) return null;
+        int best = Math.max(Math.max(he, cyr), Math.max(ar, other));
+        if (best * 10 < total * 3) return "lat";
+        return best == he ? "he" : best == cyr ? "cyr" : best == ar ? "ar" : "other";
+    }
+
+    private static boolean fitsScript(String lang, String text) {
+        String script = scriptOf(text);
+        return script == null || script.equals("other") || script.equals(scriptOfLang(lang));
+    }
+
+    /** Title and description (og: as a stand-in), or H1 when the page has neither. */
+    private static String tagText(Map<?, ?> seo) {
+        String s = (firstText(seo.get("title"), seo.get("ogTitle")) + " "
+                + firstText(seo.get("description"), seo.get("ogDescription"))).trim();
+        return s.isEmpty() && seo.get("h1_list") instanceof List<?> h ? String.join(" ", h.stream().map(String::valueOf).toList()) : s;
+    }
+
+    private static String firstText(Object a, Object b) {
+        String s = clip(a, 300);
+        return s.isBlank() ? clip(b, 300) : s;
+    }
+
+    /**
+     * Language the site itself is written in. By the letters of the page text, then of the tags; html lang
+     * only tells apart languages of one script (templates often keep lang="en" on a Hebrew site).
+     * null = the page was not read.
+     */
+    static String siteLanguage(Map<String, Object> sitePage) {
+        if (sitePage == null || !(sitePage.get("seo") instanceof Map<?, ?> seo)) return null;
+        String html = normLang(seo.get("htmlLang") == null ? null : String.valueOf(seo.get("htmlLang")));
+        String body = sitePage.get("extracted_texts") instanceof List<?> t
+                ? String.join(" ", t.stream().map(String::valueOf).toList()) : "";
+        // A short text (a splash screen, a menu) says less than the tags
+        String script = body.length() >= 200 ? scriptOf(body) : scriptOf(tagText(seo) + " " + body);
+        if (script == null || script.equals("other")) return html;
+        if (html != null && scriptOfLang(html).equals(script)) return html;
+        return switch (script) {
+            case "he" -> "he";
+            case "cyr" -> "ru";
+            case "ar" -> "ar";
+            default -> "en";
+        };
+    }
+
+    /** The page has a title or description and enough text to tell its language. */
+    static boolean hasPageText(Map<String, Object> sitePage) {
+        if (sitePage == null || !(sitePage.get("seo") instanceof Map<?, ?> seo)) return false;
+        int chars = sitePage.get("extracted_texts") instanceof List<?> t
+                ? t.stream().mapToInt(x -> String.valueOf(x).length()).sum() : 0;
+        return !tagText(seo).isBlank() && chars >= 200;
+    }
+
+    /**
+     * Pages the queries are built from: the site page first, then the other language versions whose tags
+     * really are in that language (a probe may switch the text but leave the title of the main language).
+     */
+    static Map<String, Object> pagesInOwnLanguage(Map<String, Object> sitePage, String siteLang,
+                                                  Map<String, Object> localeAudits, List<String> languages) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        Map<String, Object> site = new LinkedHashMap<>(sitePage);
+        Map<Object, Object> siteSeo = new LinkedHashMap<>((Map<?, ?>) sitePage.get("seo"));
+        siteSeo.put("htmlLang", siteLang);
+        site.put("seo", siteSeo);
+        out.put("site", site);
+        if (localeAudits == null) return out;
+        for (Map.Entry<String, Object> e : localeAudits.entrySet()) {
+            if (!(e.getValue() instanceof Map<?, ?> a) || !(a.get("seo") instanceof Map<?, ?> seo)) continue;
+            String lang = normLang(seo.get("htmlLang") == null ? null : String.valueOf(seo.get("htmlLang")));
+            if (lang == null) lang = normLang(e.getKey());
+            if (lang == null || lang.equals(siteLang) || !languages.contains(lang)) continue;
+            if (fitsScript(lang, tagText(seo))) out.put(e.getKey(), a);
+        }
+        return out;
+    }
+
+    /** Crawled pages whose title (H1 without a title) is in one of the checked languages. */
+    static Map<String, Object> browsePagesIn(Map<String, Object> agentBrowse, List<String> languages) {
+        if (agentBrowse == null || !(agentBrowse.get("pages") instanceof List<?> pages)) return agentBrowse;
+        List<Object> kept = new ArrayList<>();
+        for (Object p : pages) {
+            if (!(p instanceof Map<?, ?> pm)) continue;
+            String title = clip(pm.get("title"), 120);
+            String h1 = clip(pm.get("h1"), 120);
+            String main = title.isBlank() ? h1 : title;
+            if (languages.stream().noneMatch(l -> fitsScript(l, main))) continue;
+            Map<Object, Object> copy = new LinkedHashMap<>(pm);
+            if (languages.stream().noneMatch(l -> fitsScript(l, h1))) copy.put("h1", "");
+            kept.add(copy);
+        }
+        Map<String, Object> out = new LinkedHashMap<>(agentBrowse);
+        out.put("pages", kept);
+        return out;
+    }
+
     static String hl(String lang) {
         return "he".equals(lang) ? "iw" : lang;
     }
@@ -298,7 +436,10 @@ final class SearchVisibility {
             case "de" -> "German";
             case "uk" -> "Ukrainian";
             case "ar" -> "Arabic";
-            default -> "English";
+            default -> {
+                String name = Locale.forLanguageTag(lang).getDisplayLanguage(Locale.ENGLISH);
+                yield name.isBlank() || name.equals(lang) ? "English" : name;
+            }
         };
     }
 
@@ -612,7 +753,8 @@ final class SearchVisibility {
                 String lang = normLang(seo.get("htmlLang") == null ? null : String.valueOf(seo.get("htmlLang")));
                 if (lang == null) lang = normLang(e.getKey());
                 if (lang != null) {
-                    langs.add(lang);
+                    // Tags in another language: the queries are translations, nothing to check them against
+                    if (fitsScript(lang, tagText(seo))) langs.add(lang);
                     tagTexts.add(new TagTexts(lang, title, desc));
                 }
                 prompt.append("[").append(e.getKey()).append(lang != null ? ", lang " + lang : "").append("]\n")
