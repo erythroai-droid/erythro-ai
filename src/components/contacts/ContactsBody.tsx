@@ -152,10 +152,14 @@ export default function ContactsBody({ locale, theme = 'dark' }: ContactsBodyPro
         setStatus('error')
         return
       }
-      const payload = (await res.json().catch(() => null)) as { submissionId?: number | string; ticketId?: string } | null
+      const payload = (await res.json().catch(() => null)) as {
+        submissionId?: number | string
+        ticketId?: string
+        ownLead?: boolean
+      } | null
       const resolvedTicket = readContactSubmitTicketId(payload) || ''
       const leadId = payload?.submissionId != null ? String(payload.submissionId) : resolvedTicket
-      if (leadId) trackContactLead(leadId, 'contact')
+      if (leadId) trackContactLead(leadId, 'contact', { ownLead: payload?.ownLead })
       setTicketId(resolvedTicket)
       setStatus('success')
       setValues({ name: '', email: '', phone: '', message: '' })

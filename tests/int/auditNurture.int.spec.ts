@@ -249,10 +249,10 @@ describe('auditNurture copy', () => {
   it('letter 1 with the priced offer: sprint, one job as a start, payment after the result', () => {
     const ru = letter(1, 'ru', { offer: 'ai' }).text
     expect(ru).toContain(
-      'Все исправления по вашему отчёту — скорость на телефоне, путь к заявке, видимость в Google и AI-поиске и безопасность — закроем за 3–5 дней. Стоимость — ₪2 400 (без НДС), та же, что в отчёте.',
+      'Все исправления по вашему отчёту — скорость на телефоне, путь к заявке, видимость в Google и AI-поиске и безопасность — закроем за 3–5 дней. Стоимость — ₪2 400, та же, что в отчёте.',
     )
     expect(ru).toContain('Если не готовы на всё сразу, можно начать с одного: подготовим сайт к AI-поиску')
-    expect(ru).toContain('Срок — 3 рабочих дня, цена — ₪900 (без НДС).')
+    expect(ru).toContain('Срок — 3 рабочих дня, цена — ₪900.')
     expect(ru).toContain('Оплата — только после результата. До начала правок замерим сайт, после работы — тот же замер, и пришлём вам отчёт «до / после».')
     expect(ru).toContain('его часть (₪600) не оплачиваете')
     expect(ru).toContain('хотя бы на 15 пунктов')
@@ -263,10 +263,10 @@ describe('auditNurture copy', () => {
     const tracking = { ga4: true, metaPixel: false, clickMap: false, gtm: false }
     const an = letter(1, 'ru', { offer: 'analytics', audit: { ...BASE_AUDIT, tracking } }).text
     expect(an).toContain('мы не нашли пиксель Meta (Facebook / Instagram) и карту кликов')
-    expect(an).toContain('Срок — 2 рабочих дня, цена — ₪1 490 (без НДС).')
+    expect(an).toContain('Срок — 2 рабочих дня, цена — ₪1 490.')
     expect(an).toContain('Аналитику меряем тестовой заявкой')
     expect(an).not.toContain('Это 1–2 дня')
-    expect(letter(1, 'ru', { offer: 'leads' }).text).toContain('Срок — 1 рабочий день, цена — ₪900 (без НДС).')
+    expect(letter(1, 'ru', { offer: 'leads' }).text).toContain('Срок — 1 рабочий день, цена — ₪900.')
     // Sprint with only the job's own area → no separate job, just the sprint.
     const onlySpeed = { audit: { ...BASE_AUDIT, pillars: { speed: 20, leads: 100, seo: 100, security: 100, ai: 100 } } }
     const one = letter(1, 'ru', { offer: 'speed', ...onlySpeed }).text
@@ -274,8 +274,8 @@ describe('auditNurture copy', () => {
     expect(one).not.toContain('начать с одного')
     expect(one).not.toContain('PageSpeed на телефоне')
     const en = letter(1, 'en', { offer: 'speed' }).text
-    expect(en).toContain('It costs ₪2,400 (excl. VAT), the same as in the report.')
-    expect(en).toContain('It takes 3 working days and costs ₪900 (excl. VAT).')
+    expect(en).toContain('It costs ₪2,400, the same as in the report.')
+    expect(en).toContain('It takes 3 working days and costs ₪900.')
     expect(en).toContain('You pay only after the result.')
     expect(en).toContain('Reply “start”')
     expect(en).toContain('at least 30% faster')

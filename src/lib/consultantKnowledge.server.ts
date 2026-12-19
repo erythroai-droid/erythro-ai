@@ -18,6 +18,7 @@ import 'server-only'
 import { unstable_cache } from 'next/cache'
 
 import { lexicalToPlain } from './lexical'
+import { isPriceOnRequest } from './priceOnRequest'
 import { SITE_CONTENT_TAG } from './revalidate'
 import type { BriefSlot, ConsultantKnowledge, ConsultantRules, ConsultLocale } from './consultant'
 import { howWeWorkMarkdown } from './consultant/howWeWork'
@@ -27,6 +28,7 @@ const CURRENCY_SYMBOL: Record<string, string> = { ILS: '₪', USD: '$', EUR: '�
 function money(price?: string | null, currency?: string | null, prefix?: string | null): string {
   const value = (price ?? '').toString().trim()
   if (!value) return '—'
+  if (isPriceOnRequest(value)) return 'price after the brief (no public price: never quote a number)'
   const symbol = CURRENCY_SYMBOL[(currency || 'ILS').toUpperCase()] || ''
   const head = prefix?.trim() ? `${prefix.trim()} ` : ''
   return `${head}${symbol}${value}`.trim()
