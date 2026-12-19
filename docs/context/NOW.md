@@ -1,5 +1,11 @@
 # Latest changes
 
+## Письмо команде, когда клиент отписался (2026-12-19, ветка `feat/unsubscribe-team-notice` от `main` `cbacba4`, worktree `C:/dev/erythro-ai-unsub-notify`, запушено, ждёт GitHub PR)
+- **Сделано:** при новой отписке на team@ приходит «🔕 Отписка AUD-…: сайт» — почта, способ, число полученных писем, статус лида, ссылка в админку. Ловит ссылку в письме, кнопку «Отписаться» почтовой программы и галочку в форме аудита; повторные нажатия второго письма не дают. Код: `src/lib/unsubscribeNotice.ts`, `api/unsubscribe`, `api/contact`.
+- **Не ловит:** просьбу «не пишите» ответом на письмо (приходит как «Горячий лид») и «No emails», поставленный вручную.
+- **Проверено 2026-12-19 (по команде пользователя):** тесты 103/103 (9 файлов, новый — `tests/int/unsubscribeNotice.int.spec.ts`), `tsc` — новых ошибок нет (120 старых на `main`). Настоящее письмо не отправлялось. Миграции нет, VPS worker redeploy не нужен.
+- **Следующий шаг:** GitHub PR (создаёт пользователь) → merge → Vercel site deploy → пробная отписка со своей почты.
+
 ## Оформление писем рассылки 2 и 3 (2026-12-19, ветка `feat/mail-design` от `main` `cbacba4`, worktree `C:/dev/erythro-ai-mail-design`, запушено, ждёт GitHub PR)
 - **Решение пользователя:** оформить по присланному примеру, в наших цветах. Сделано для писем 2 и 3 (RU / EN / HE): `src/lib/mailDesign.ts`, картинки `public/images/mail/` (скрипт `scripts/assets/build-mail-images.mjs`), `auditNurtureCopy.ts`. Тексты прежние. §19 `docs/architecture/audit-nurture-funnel.md` (+ Obsidian).
 - **Письмо 1 не менялось:** без картинок и кнопок оно попадает во «Входящие».

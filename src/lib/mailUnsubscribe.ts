@@ -86,6 +86,13 @@ export function buildMailUnsubscribeOneClickUrl(email: string, source: string): 
   return `${resolveSiteUrl()}/api/unsubscribe?t=${encodeURIComponent(t)}&source=${encodeURIComponent(source)}`
 }
 
+function resultRows(result: unknown): unknown[] {
+  if (Array.isArray(result)) return result
+  return result && typeof result === 'object' && 'rows' in result
+    ? ((result as { rows?: unknown[] }).rows ?? [])
+    : []
+}
+
 export async function isMailUnsubscribed(email: string): Promise<boolean> {
   const normalized = normalizeMailEmail(email)
   if (!normalized) return false
@@ -96,12 +103,7 @@ export async function isMailUnsubscribed(email: string): Promise<boolean> {
     WHERE "email" = ${normalized}
     LIMIT 1
   `)
-  const rows = Array.isArray(result)
-    ? result
-    : result && typeof result === 'object' && 'rows' in result
-      ? ((result as { rows?: unknown[] }).rows ?? [])
-      : []
-  return rows.length > 0
+  return resultRows(result).length > 0
 }
 
 export async function recordMailUnsubscribe(input: {
@@ -112,14 +114,14 @@ export async function recordMailUnsubscribe(input: {
   if (!normalized) throw new Error('invalid email')
   const source = (input.source || 'pro_offer').slice(0, 64)
   const payload = await getPayload({ config })
-  const existing = await isMailUnsubscribed(normalized)
-  if (existing) return { ok: true, email: normalized, already: true }
-  await payload.db.drizzle.execute(sql`
+  // `already` comes from the insert itself: two parallel requests must not both look like a new opt-out.
+  const result = await payload.db.drizzle.execute(sql`
     INSERT INTO "mail_unsubscribes" ("email", "source", "created_at")
     VALUES (${normalized}, ${source}, now())
     ON CONFLICT ("email") DO NOTHING
+    RETURNING "email"
   `)
-  return { ok: true, email: normalized, already: false }
+  return { ok: true, email: normalized, already: resultRows(result).length === 0 }
 }
 
 export { unsubscribeCopy } from '@/lib/mailUnsubscribeCopy'
