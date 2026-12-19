@@ -1,0 +1,43 @@
+/* Price list on the company letterhead: extends ../letterheads/styles.css */
+.page { gap: 16pt; padding-top: 38pt; padding-bottom: 30pt; }
+main { gap: 18pt; }
+.lead { color: var(--coal-400); }
+bdi { unicode-bidi: isolate; }
+
+.sec { gap: 4pt; }
+
+/* service rows */
+.rows { display: flex; flex-direction: column; }
+.r { display: grid; grid-template-columns: 1fr 112pt; gap: 16pt; align-items: baseline; padding: 5.5pt 0; border-bottom: 1px solid rgba(185, 185, 185, .5); }
+.r strong { display: block; font-size: 10pt; line-height: 15pt; font-weight: 600; color: var(--coal-900); }
+.r span { display: block; font-size: 8.5pt; line-height: 13pt; color: var(--coal-400); }
+.r b { font-size: 10.5pt; line-height: 15pt; font-weight: 600; color: var(--coal-900); text-align: end; white-space: nowrap; }
+.r b small { display: block; font-size: 8pt; line-height: 12pt; font-weight: 400; color: var(--coal-300); }
+[dir='rtl'] .r span { font-size: 9pt; line-height: 14pt; }
+
+.dense .r { padding: 4pt 0; }
+
+/* package cards */
+.cards { gap: 10pt; }
+.card { padding: 12pt 14pt; gap: 3pt; }
+.card h3 { font-size: 10pt; line-height: 15pt; font-weight: 600; color: var(--coal-900); }
+.card .price { font-size: 18pt; line-height: 24pt; color: var(--coal-900); }
+.card small { color: var(--coal-400); font-weight: 500; }
+.card span { font-size: 8.5pt; line-height: 13pt; color: var(--coal-400); }
+[dir='rtl'] .card span { font-size: 9pt; line-height: 14pt; }
+
+/* compact tables */
+.two { display: grid; grid-template-columns: 4fr 6fr; gap: 28pt; }
+.two > div { display: flex; flex-direction: column; gap: 4pt; }
+.two .note { margin-top: 6pt; }
+h3.t { font-size: 9.5pt; line-height: 14pt; font-weight: 600; color: var(--coal-900); }
+table { margin-top: 0; }
+th { padding: 4pt 0; }
+td { font-size: 9pt; line-height: 13pt; padding: 5pt 0; }
+
+.bul { list-style: none; display: flex; flex-direction: column; gap: 5pt; }
+.bul li { position: relative; padding-inline-start: 12pt; font-size: 9.5pt; line-height: 14.5pt; }
+.bul li::before { content: ''; position: absolute; inset-inline-start: 0; top: 6pt; width: 3pt; height: 3pt; border-radius: 50%; background: var(--gold-700); }
+.cta { gap: 5pt; }
+.cta p { font-size: 9.5pt; line-height: 14.5pt; }
+.cta a { font-weight: 600; color: var(--coal-900); }
