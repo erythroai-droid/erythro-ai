@@ -21,6 +21,8 @@ import { BRIEF_PLANS, PLANS, PREFIX, SERVICES } from './assets/site-prices-2026-
 
 const DRY = process.argv.includes('--dry')
 const BRIEF = process.argv.includes('--brief')
+/** --only=<slug>: one service or package, the rest is not touched. */
+const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length)
 const LOCALES = ['en', 'ru', 'he'] as const
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -52,6 +54,7 @@ async function main() {
   }
 
   for (const [slug, rows] of Object.entries(SERVICES) as [string, any[]][]) {
+    if (ONLY && slug !== ONLY) continue
     let ids: (string | null)[] = rows.map((r) => r.id)
     const doc = await bySlug('services', slug, 'en')
     const current: any[] = doc.offerings || []
@@ -86,17 +89,26 @@ async function main() {
   }
 
   for (const [slug, change] of Object.entries(PLANS) as [string, any][]) {
+    if (ONLY && slug !== ONLY) continue
     for (const locale of LOCALES) {
       const doc = await bySlug('solution-plans', slug, locale)
       const addons = (doc.addons || []).filter((a: any) => !change.dropAddons.includes(a.addonId))
-      const data: any = { addons, ...(change.text?.[locale] || {}) }
+      const data: any = {
+        addons,
+        ...(change.price ? { price: change.price } : {}),
+        ...(change.text?.[locale] || {}),
+      }
       if (change.seoReplace && doc.seo?.description) {
         const [from, to] = change.seoReplace
-        data.seo = { ...doc.seo, description: doc.seo.description.replace(from, to) }
+        data.seo = {
+          ...doc.seo,
+          title: doc.seo.title?.replace(from, to),
+          description: doc.seo.description.replace(from, to),
+        }
       }
       console.log(
-        `\n${slug} [${locale}] add-ons ${(doc.addons || []).length} → ${addons.length}`,
-        JSON.stringify({ ...change.text?.[locale], seo: data.seo?.description }),
+        `\n${slug} [${locale}] ${doc.price} → ${change.price || doc.price}, add-ons ${(doc.addons || []).length} → ${addons.length}`,
+        JSON.stringify({ ...change.text?.[locale], seo: data.seo }),
       )
       if (!DRY) {
         await payload.update({ collection: 'solution-plans', id: doc.id, locale, depth: 0, data })
@@ -106,6 +118,7 @@ async function main() {
 
   if (BRIEF) {
     for (const [slug, change] of Object.entries(BRIEF_PLANS) as [string, any][]) {
+      if (ONLY && slug !== ONLY) continue
       for (const locale of LOCALES) {
         const doc = await bySlug('solution-plans', slug, locale)
         const features = (doc.features || []).map((f: any) =>

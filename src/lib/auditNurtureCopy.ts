@@ -272,7 +272,7 @@ export function isGoodShape(pillars: AuditPillars | null): boolean {
 
 /**
  * Small first jobs from the approved price list (`docs/reports/quick-wins-pricing-2026-12.md`, 2026-12-17):
- * price in ₪ without VAT, working days. Paid only after the «after» check passes; no prepayment.
+ * final price in ₪ (no VAT is added), working days. Paid only after the «after» check passes; no prepayment.
  * Job 5 (language version) is not picked automatically — the audit has no signal for it.
  */
 export type NurtureOffer = 'analytics' | 'speed' | 'leads' | 'ai'
@@ -528,7 +528,7 @@ type Copy = {
       startOne: string
       /** What we do (lowercase start, follows `startOne`); analytics uses the `tracking` texts instead. */
       what: Record<Exclude<NurtureOffer, 'analytics'>, string>
-      /** «3 days, ₪900 (excl. VAT).» */
+      /** «3 days, ₪900.» */
       terms: (days: number, price: string) => string
       /** Payment after the result: before / after measurement, report to the client, then payment. */
       payAfter: string
@@ -661,14 +661,14 @@ const RU: Copy = {
         security: 'безопасность',
       },
       sprint: (areas, price) =>
-        `Все исправления по вашему отчёту — ${areas} — закроем за 3–5 дней. Стоимость — ${price} (без НДС), та же, что в отчёте.`,
+        `Все исправления по вашему отчёту — ${areas} — закроем за 3–5 дней. Стоимость — ${price}, та же, что в отчёте.`,
       startOne: 'Если не готовы на всё сразу, можно начать с одного:',
       what: {
         speed: 'ускорим главную страницу на телефоне — сожмём картинки и переведём их в WebP, уберём лишние скрипты и плагины, настроим кэш и шрифты.',
         leads: 'поставим на первый экран кнопку WhatsApp с готовым текстом и короткую форму (имя + телефон), а заявки будут приходить вам на почту или в WhatsApp меньше чем за минуту.',
         ai: 'подготовим сайт к AI-поиску — файл llms.txt, разметка компании и FAQ, блоки с прямыми ответами на вопросы клиентов (до 5 страниц), открытый доступ для AI-ботов.',
       },
-      terms: (days, price) => `Срок — ${days} ${days === 1 ? 'рабочий день' : 'рабочих дня'}, цена — ${price} (без НДС).`,
+      terms: (days, price) => `Срок — ${days} ${days === 1 ? 'рабочий день' : 'рабочих дня'}, цена — ${price}.`,
       payAfter: 'Оплата — только после результата. До начала правок замерим сайт, после работы — тот же замер, и пришлём вам отчёт «до / после». Оплачиваете, когда увидели результат. Нет результата — не платите. Предоплаты нет.',
       measureSprint: (areaPrice) =>
         `Спринт меряем нашим повторным аудитом: каждое направление из списка должно стать лучше, чем до; если какое-то не стало, его часть (${areaPrice}) не оплачиваете.`,
@@ -812,14 +812,14 @@ const EN: Copy = {
         security: 'security',
       },
       sprint: (areas, price) =>
-        `We’ll close everything from your report — ${areas} — in 3–5 days. It costs ${price} (excl. VAT), the same as in the report.`,
+        `We’ll close everything from your report — ${areas} — in 3–5 days. It costs ${price}, the same as in the report.`,
       startOne: 'If you’re not ready for everything at once, we can start with one thing:',
       what: {
         speed: 'we’ll speed up your home page on mobile — compress the images and convert them to WebP, remove unneeded scripts and plugins, and set up caching and fonts.',
         leads: 'we’ll put a WhatsApp button with a ready message and a short form (name + phone) on the first screen, and inquiries will reach your email or WhatsApp in under a minute.',
         ai: 'we’ll get the site ready for AI search — an llms.txt file, company and FAQ markup, blocks with direct answers to customer questions (up to 5 pages), and open access for AI bots.',
       },
-      terms: (days, price) => `It takes ${days} working ${days === 1 ? 'day' : 'days'} and costs ${price} (excl. VAT).`,
+      terms: (days, price) => `It takes ${days} working ${days === 1 ? 'day' : 'days'} and costs ${price}.`,
       payAfter: 'You pay only after the result. Before we touch anything, we measure the site; after the work, we measure it the same way and send you a before / after report. You pay once you’ve seen the result. No result — no payment. No prepayment.',
       measureSprint: (areaPrice) =>
         `The sprint is measured by our repeat audit: every area on the list must score better than before; if one doesn’t, you don’t pay for that part (${areaPrice}).`,
@@ -968,7 +968,7 @@ const HE: Copy = {
         security: 'אבטחה',
       },
       sprint: (areas, price) =>
-        `את כל התיקונים מהדוח שלכם — ${areas} — נסגור תוך ${ltr('3–5')} ימים. העלות — ${ltr(price)} (לא כולל מע״מ), כמו בדוח.`,
+        `את כל התיקונים מהדוח שלכם — ${areas} — נסגור תוך ${ltr('3–5')} ימים. העלות — ${ltr(price)}, כמו בדוח.`,
       startOne: 'אם אתם לא מוכנים להכול בבת אחת, אפשר להתחיל מדבר אחד:',
       what: {
         speed: 'נאיץ את עמוד הבית בטלפון — נדחוס את התמונות ונמיר אותן ל-WebP, נסיר סקריפטים ותוספים מיותרים, ונגדיר מטמון (cache) וגופנים.',
@@ -976,7 +976,7 @@ const HE: Copy = {
         ai: 'נכין את האתר לחיפוש AI — קובץ llms.txt, סימון מובנה של החברה ושל השאלות הנפוצות, בלוקים עם תשובות ישירות לשאלות של לקוחות (עד 5 דפים), וגישה פתוחה לבוטים של AI.',
       },
       terms: (days, price) =>
-        `${days === 1 ? 'זה לוקח יום עבודה אחד' : days === 2 ? 'זה לוקח יומיים' : `זה לוקח ${days} ימי עבודה`} ועולה ${ltr(price)} (לא כולל מע״מ).`,
+        `${days === 1 ? 'זה לוקח יום עבודה אחד' : days === 2 ? 'זה לוקח יומיים' : `זה לוקח ${days} ימי עבודה`} ועולה ${ltr(price)}.`,
       payAfter: 'משלמים רק אחרי התוצאה. לפני שנוגעים באתר אנחנו מודדים אותו, אחרי העבודה — אותה מדידה, ושולחים לכם דוח "לפני / אחרי". משלמים אחרי שראיתם את התוצאה. אין תוצאה — לא משלמים. בלי תשלום מראש.',
       measureSprint: (areaPrice) =>
         `את הספרינט מודדים בביקורת חוזרת שלנו: כל תחום ברשימה צריך להשתפר לעומת לפני; תחום שלא השתפר — לא משלמים על החלק שלו (${ltr(areaPrice)}).`,

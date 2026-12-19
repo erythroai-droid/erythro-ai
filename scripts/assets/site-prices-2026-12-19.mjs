@@ -150,8 +150,14 @@ export const SERVICES = {
   ],
 }
 
-/** Packages: add-ons to drop, texts to replace (per locale). Prices stay. */
+/** Packages: new price, add-ons to drop, texts to replace (per locale). */
 export const PLANS = {
+  'ai-smart-card': {
+    // Same price as the landing page.
+    price: '5 000',
+    dropAddons: [],
+    seoReplace: ['7,000', '5,000'],
+  },
   'free-start': {
     dropAddons: ['priority-support'],
     text: {

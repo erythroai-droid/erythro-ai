@@ -633,7 +633,7 @@ export const solutions = {
     },
     {
       id: 'ai-smart-card',
-      price: '7 000',
+      price: '5 000',
       title: {
         en: 'AI Smart Card',
         ru: 'AI-визитка',

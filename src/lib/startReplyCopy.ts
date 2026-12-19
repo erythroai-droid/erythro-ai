@@ -231,8 +231,8 @@ const RU: AgreementCopy = {
   termSprint: 'Срок: 3–5 рабочих дней после получения доступа.',
   termJob: (days) => `Срок: ${daysRu(days)} после получения доступа.`,
   daysTerm: daysRu,
-  priceSprint: (price, area) => `Цена: ${price} без НДС — по ${area} за каждое направление.`,
-  priceJob: (price) => `Цена: ${price} без НДС.`,
+  priceSprint: (price, area) => `Цена: ${price} — по ${area} за каждое направление.`,
+  priceJob: (price) => `Цена: ${price}.`,
   beforeTitle: (date) => `Замер «до» (${date}):`,
   beforeSpeed: (score, lcp, runs) =>
     `— скорость на телефоне (Google PageSpeed, медиана ${runs} замеров): балл ${score} из 100, загрузка главного блока (LCP) ${lcp};`,
@@ -265,7 +265,7 @@ const RU: AgreementCopy = {
   slowServer: (sec) =>
     `Важно: сервер сайта сейчас отвечает за ${sec}. Если причина в хостинге, без его смены скорость может не дотянуть до порога; смена хостинга в цену не входит.`,
   alternative: (name, price, term, word) =>
-    `Если удобнее начать с одной работы — «${name}», ${price} без НДС, ${term}, — ответьте «только ${word}», пришлю соглашение на неё.`,
+    `Если удобнее начать с одной работы — «${name}», ${price}, ${term}, — ответьте «только ${word}», пришлю соглашение на неё.`,
   jobName: {
     analytics: 'Аналитика для рекламы',
     speed: 'Быстрая главная на телефоне',
@@ -298,8 +298,8 @@ const EN: AgreementCopy = {
   termSprint: 'Timing: 3–5 business days after we get access.',
   termJob: (days) => `Timing: ${days} business day${days === 1 ? '' : 's'} after we get access.`,
   daysTerm: (days) => `${days} business day${days === 1 ? '' : 's'}`,
-  priceSprint: (price, area) => `Price: ${price} excl. VAT — ${area} per area.`,
-  priceJob: (price) => `Price: ${price} excl. VAT.`,
+  priceSprint: (price, area) => `Price: ${price} — ${area} per area.`,
+  priceJob: (price) => `Price: ${price}.`,
   beforeTitle: (date) => `“Before” measurement (${date}):`,
   beforeSpeed: (score, lcp, runs) =>
     `— mobile speed (Google PageSpeed, median of ${runs} runs): score ${score} of 100, main content load (LCP) ${lcp};`,
@@ -332,7 +332,7 @@ const EN: AgreementCopy = {
   slowServer: (sec) =>
     `Important: the site’s server currently takes ${sec} to respond. If hosting is the cause, speed may not reach the threshold without changing it; moving hosting is not included in the price.`,
   alternative: (name, price, term, word) =>
-    `If you’d rather start with one job — “${name}”, ${price} excl. VAT, ${term} — reply “only ${word}” and I’ll send an agreement for it.`,
+    `If you’d rather start with one job — “${name}”, ${price}, ${term} — reply “only ${word}” and I’ll send an agreement for it.`,
   jobName: {
     analytics: 'Analytics for ads',
     speed: 'Fast home page on mobile',
@@ -365,8 +365,8 @@ const HE: AgreementCopy = {
   termSprint: 'זמן: 3–5 ימי עבודה מקבלת הגישה.',
   termJob: (days) => `זמן: ${days === 1 ? 'יום עבודה אחד' : `${days} ימי עבודה`} מקבלת הגישה.`,
   daysTerm: (days) => (days === 1 ? 'יום עבודה אחד' : `${days} ימי עבודה`),
-  priceSprint: (price, area) => `מחיר: ${price} לא כולל מע"מ — ${area} לכל תחום.`,
-  priceJob: (price) => `מחיר: ${price} לא כולל מע"מ.`,
+  priceSprint: (price, area) => `מחיר: ${price} — ${area} לכל תחום.`,
+  priceJob: (price) => `מחיר: ${price}.`,
   beforeTitle: (date) => `מדידת "לפני" (${date}):`,
   beforeSpeed: (score, lcp, runs) =>
     `— מהירות בנייד (Google PageSpeed, חציון של ${runs} מדידות): ציון ${score} מתוך 100, טעינת התוכן הראשי (LCP) ${lcp};`,
@@ -399,7 +399,7 @@ const HE: AgreementCopy = {
   slowServer: (sec) =>
     `חשוב: השרת של האתר עונה כרגע תוך ${sec}. אם הסיבה באחסון, בלי להחליף אותו ייתכן שהמהירות לא תגיע לסף; החלפת אחסון לא כלולה במחיר.`,
   alternative: (name, price, term, word) =>
-    `אם נוח לכם להתחיל מעבודה אחת — "${name}", ${price} לא כולל מע"מ, ${term} — השיבו "רק ${word}" ואשלח הסכם עליה.`,
+    `אם נוח לכם להתחיל מעבודה אחת — "${name}", ${price}, ${term} — השיבו "רק ${word}" ואשלח הסכם עליה.`,
   jobName: {
     analytics: 'אנליטיקה לפרסום',
     speed: 'דף בית מהיר בנייד',
