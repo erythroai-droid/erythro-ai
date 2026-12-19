@@ -38,6 +38,7 @@ import {
   sendMetaLeadEvent,
 } from '@/lib/metaCapi'
 import { metaLeadContentName } from '@/lib/metaLead'
+import { ownLeadReason } from '@/lib/ownLead'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -198,7 +199,11 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    if (!isMetaCapiConfigured()) {
+    // Own test submission: no Meta `Lead` from the server, and the browser is told to skip its own (PIT-209).
+    const ownLead = ownLeadReason(request.cookies, { email, website })
+    if (ownLead) {
+      console.info('[api/contact] Meta Lead skipped: own test submission id=', created.id, 'reason=', ownLead)
+    } else if (!isMetaCapiConfigured()) {
       console.warn('[api/contact] Meta CAPI Lead skipped: META_CAPI_ACCESS_TOKEN not set id=', created.id)
     } else {
       // Sent whatever the cookie banner choice (owner decision 2026-12-14, PIT-202): Meta ads optimise
@@ -329,6 +334,7 @@ export async function POST(request: NextRequest) {
         ok: true,
         submissionId: created.id,
         ...(ticketId ? { ticketId } : {}),
+        ...(ownLead ? { ownLead: true } : {}),
         ...(source === 'audit'
           ? {
               orderId: ticketId || `AUD-${created.id}`,

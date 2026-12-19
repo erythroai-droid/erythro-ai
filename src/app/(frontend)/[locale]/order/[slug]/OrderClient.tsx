@@ -1406,6 +1406,7 @@ function AuditOrderModal({
         orderId?: string
         reportPath?: string
         reportAccessToken?: string
+        ownLead?: boolean
       } | null
       const sid = payload?.submissionId
       const href =
@@ -1417,7 +1418,7 @@ function AuditOrderModal({
       setOrderId(payload?.orderId || (sid != null ? `AUD-${sid}` : null))
       setReportHref(href)
       setStatus('success')
-      if (sid != null) trackOrderLead(String(sid), plan.slug)
+      if (sid != null) trackOrderLead(String(sid), plan.slug, { ownLead: payload?.ownLead })
     } catch {
       setSubmitError(tForm(contactForm.error))
       setStatus('error')

@@ -1,5 +1,13 @@
 # Latest changes
 
+## Meta Pixel: Lead не уходит для своих тестовых заявок (2026-12-19, ветка `fix/meta-lead-skip-own` от `main` `3004bfc`, worktree `C:/dev/erythro-ai-own-leads`, запушено, ждёт GitHub PR)
+- **Повод (пользователь):** 18.12 в боевой пиксель ушли 5 тестовых Lead (AUD-301…305, erythro.ai; из базы удалены). AUD-306 — настоящий клиент с рекламы Meta, его Lead правильный. AUD-307 (arielmash.com) отправлена со своей почты Gmail.
+- **Сделано:** `src/lib/ownLead.ts` — заявка своя, если браузер помечен через `/api/lp-internal`, почта своя (@erythro.ai и список Gmail) или сайт erythro.ai. Тогда Lead не шлёт ни сервер (`/api/contact`), ни браузер (`ownLead: true` в ответе). Заявка, письма и аудит работают как раньше.
+- **`test_event_code` не подошёл:** Meta такие события не отбрасывает, а использует для таргетинга и измерения.
+- **Не менялось:** конверсии Google Ads, GA4 и LinkedIn для своих заявок по-прежнему уходят (после Accept).
+- **Проверено (по команде, 2026-12-19):** vitest 5 файлов 59/59 ✓ (новые — `ownLead.int.spec.ts`, случай в `adsConversion.int.spec.ts`); `tsc` — 120 ошибок, как записано для `main`, в изменённых файлах 0. Не проверено: живая отправка формы через `/api/contact`, ESLint.
+- **Следующий шаг:** GitHub PR (создаёт пользователь), Vercel site deploy. Затем открыть `https://erythro.ai/api/lp-internal` в каждом своём браузере. PIT-209 (+ Obsidian).
+
 ## Аудит, «Видимость в Google»: запросы только на языке сайта (2026-12-18, ветка `fix/sv-site-language` от `main` `3950f85`, worktree `C:/dev/erythro-ai-start-reply`, запушено, ждёт GitHub PR)
 - **Решение пользователя:** язык отчёта любой, запросы и выдача — только на языке самого сайта.
 - **Сделано:** агент отдельно открывает присланный адрес без выбора языка (`AuditCollector.readSitePage`), определяет язык по тексту (`SearchVisibility.siteLanguage`) и строит запросы из этих title / description. `erythro.ai` → EN, `erythro.ai/ru` → RU. Pro — язык сайта первым, затем другие живые версии. §18 `docs/architecture/audit-search-visibility-plan.md` (+ Obsidian).
