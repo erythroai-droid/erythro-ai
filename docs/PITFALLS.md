@@ -226,6 +226,20 @@ curl -D - -o NUL -H "Range: bytes=0-1023" "<media-url>"
 
 ---
 
+## PIT-209 — Own test submissions sent real `Lead` events to the live Meta Pixel
+
+**Status:** Fixed in branch `fix/meta-lead-skip-own` (worktree `C:/dev/erythro-ai-own-leads`), pushed, not merged, not live. vitest 59/59 (`ownLead.int.spec.ts`, `adsConversion.int.spec.ts` and the contact form tests); tsc — 120 errors, the count recorded for `main`, none in the changed files. Not checked: a live form submit.
+**Tags:** `meta`, `pixel`, `capi`, `lead`, `testing`
+**Seen:** 2026-12-18 — five test audits (AUD-301 … 305, erythro.ai, later deleted) reached the live pixel as `Lead` with the owner's browser id. AUD-307 (2026-12-18 23:21 UTC) came from an own Gmail with a third-party website, so a rule by website alone would miss it. AUD-306 is a real client from a Meta ad, not a test.
+
+**Cause:** `/api/contact` sent the server `Lead` for every saved submission, and the browser Pixel fired its own after the form. Nothing told own submissions from real ones; the own-device cookie (`/api/lp-internal`) only kept visits out of `lp-events`.
+
+**Fix:** `src/lib/ownLead.ts` → `ownLeadReason()`: own device (cookie `erythro_internal`), own mailbox (@erythro.ai and the listed Gmail accounts, dots and `+tag` ignored) or own website (erythro.ai and subdomains). Then the server sends no `Lead` (log: `Meta Lead skipped: own test submission`), and the answer carries `ownLead: true`, so the browser skips `trackMetaLead`. The submission, letters and audit work as usual. Google Ads, GA4 and LinkedIn conversions are unchanged.
+
+**Prevent:** open `https://erythro.ai/api/lp-internal` once in every own browser (again after clearing cookies); a new own mailbox goes into `OWN_GMAIL`. `test_event_code` does not isolate a test: Meta does not drop such events and uses them for targeting and measurement.
+
+---
+
 ## PIT-207 — Google visibility block silently lost on a Gemini timeout; «Good» green like «Excellent» on the client view
 
 **Status:** Fixed in branch `fix/report-sv-retry-colours` (worktree `C:/dev/erythro-ai-report-fix`), not merged, worker not redeployed. Checked in a local `next dev` (no database) on the `?sample=1` client view: AUD-297 numbers — RU 1280 px, RU and HE 375 px, filters, no horizontal scroll; after the 95/80/60 thresholds — boundary scores 79 / 80 / 59 / 95 / 94 → Внимание / Хорошо / Критично / Отлично / Хорошо, tile «79/100 Внимание» orange, ring 88 % yellow. `node --check` of the two worker files. On the user's command: tsc — 120 errors, the same list as `main`; vitest `revenueLeak`, `auditNurture`, `leadStatus` 52/52; `decideBlockFailureAlert` 10/10 cases on node; ESLint — no errors, same messages as `main`; `mvn -o compile` ✓. No real audit run, no real team email sent.
@@ -3342,4 +3356,5 @@ The full Pro run (10 funnel URLs, 3 locales, PSI, Gemini) then completes locally
 - [ ] WhatsApp widgets drawn by a script (GetButton.io, Joinchat…) count as an instant channel: `findMessengerWidgets()` by config/markup, not only `<a href>` links (PIT-205)
 - [ ] Client view and audit report: the overall score uses the worker weights (`overallScoreFromPillars`); scale names say what they measure (Technical SEO, AI search readiness), counter tiles show how the site does (PIT-206)
 - [ ] Report blocks from external calls (Gemini, SerpApi): retry, and on failure email team@ — the client report just leaves the block out; one status scale per page (`zoneOf` / `zoneLabel`, PIT-207)
+- [ ] Testing a lead form on production: own browser marked via `/api/lp-internal`, own mailbox listed in `ownLead.ts` — otherwise a real Meta `Lead` is sent (PIT-209)
 - [ ] Google Tag Manager in technologies only with a container id: `gtm.js`, `GTM-…` in HTML or a `GTM-` key in `window.google_tag_manager`; gtag.js alone is GA4 / Ads (PIT-204)

@@ -446,6 +446,7 @@ export default function AuditLpForm({
         orderId?: string
         reportPath?: string
         reportAccessToken?: string
+        ownLead?: boolean
       } | null
       const sid = payload?.submissionId
       const path =
@@ -459,7 +460,7 @@ export default function AuditLpForm({
       setReportHref(path ? mainSiteUrl(path) : null)
       setOrderId(payload?.orderId || (sid != null ? `AUD-${sid}` : null))
       if (sid != null) {
-        trackFreeAuditLead(String(sid), leadChannel)
+        trackFreeAuditLead(String(sid), leadChannel, { ownLead: payload?.ownLead })
         // Links this page load (UTM, steps) to contact-submissions #sid in the cookieless lp-events log.
         logLpFunnel('audit_submit', { submission_id: String(sid) })
       }

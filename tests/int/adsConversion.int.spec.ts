@@ -80,6 +80,16 @@ describe('adsConversion (Google Ads + GA4 Key Events + Meta Pixel)', () => {
     expect(countAfterSecond).toBe(countAfterFirst)
   })
 
+  it('sends no Meta Lead for own test submissions, other conversions stay (PIT-209)', () => {
+    trackFreeAuditLead('301', 'leak_calc', { ownLead: true })
+    trackOrderLead('302', 'audit-free', { ownLead: true })
+    trackOrderLead('303', 'free-start', { ownLead: true })
+    trackContactLead('304', 'contact', { ownLead: true })
+
+    expect(fbqCalls.filter((c) => c[1] === 'Lead')).toEqual([])
+    expect(gtagCalls.filter((c) => c[1] === 'qualify_lead')).toHaveLength(4)
+  })
+
   it('keeps an explicit Decline: no consent update and no conversions from any form or payment', () => {
     document.cookie = 'cookie_consent=declined; path=/'
 

@@ -291,15 +291,26 @@ export function trackMetaLead(transactionId: string, contentName = 'free_audit')
   window.fbq('track', 'Lead', { content_name: contentName }, { eventID: transactionId })
 }
 
+/** `ownLead` comes from `/api/contact`: our own test submission, so Meta gets no `Lead` (PIT-209). */
+type LeadTrackOptions = { ownLead?: boolean }
+
 /**
  * Free-audit success: Google Ads + GA4 qualify_lead + Meta Lead (same transaction id).
  * `leak_calc` (calculator LP) gets its own GA4 lead_source and Meta content_name.
  */
-export function trackFreeAuditLead(transactionId: string, leadChannel?: AuditLeadChannel | null) {
-  withAnalyticsConsent(() => sendFreeAuditLead(transactionId, leadChannel))
+export function trackFreeAuditLead(
+  transactionId: string,
+  leadChannel?: AuditLeadChannel | null,
+  options?: LeadTrackOptions,
+) {
+  withAnalyticsConsent(() => sendFreeAuditLead(transactionId, leadChannel, options))
 }
 
-function sendFreeAuditLead(transactionId: string, leadChannel?: AuditLeadChannel | null) {
+function sendFreeAuditLead(
+  transactionId: string,
+  leadChannel?: AuditLeadChannel | null,
+  options?: LeadTrackOptions,
+) {
   trackAdsLead(transactionId)
   // AI-audit landing shares leadChannel=leak_calc with the calculator; GA4 tells them apart by lead_source.
   const aiAuditLp =
@@ -309,10 +320,12 @@ function sendFreeAuditLead(transactionId: string, leadChannel?: AuditLeadChannel
     leadSource: aiAuditLp ? 'ai_audit' : leadChannel === 'leak_calc' ? 'leak_calc' : 'audit',
     planSlug: 'audit-free',
   })
-  trackMetaLead(
-    transactionId,
-    metaLeadContentName({ source: 'audit', planSlug: 'audit-free', leadChannel }),
-  )
+  if (!options?.ownLead) {
+    trackMetaLead(
+      transactionId,
+      metaLeadContentName({ source: 'audit', planSlug: 'audit-free', leadChannel }),
+    )
+  }
   trackLinkedInLead(transactionId)
 }
 
@@ -330,9 +343,9 @@ function trackLinkedInLead(transactionId: string) {
 }
 
 /** Package order lead (/order/free-start, /order/enterprise-custom, etc.). */
-export function trackOrderLead(transactionId: string, planSlug: string) {
+export function trackOrderLead(transactionId: string, planSlug: string, options?: LeadTrackOptions) {
   if (planSlug === 'audit-free') {
-    trackFreeAuditLead(transactionId)
+    trackFreeAuditLead(transactionId, null, options)
     return
   }
   withAnalyticsConsent(() => {
@@ -342,15 +355,15 @@ export function trackOrderLead(transactionId: string, planSlug: string) {
       planSlug,
       closeConvert: true,
     })
-    trackMetaLead(transactionId, planSlug || 'order_lead')
+    if (!options?.ownLead) trackMetaLead(transactionId, planSlug || 'order_lead')
   })
 }
 
 /** Contact form / modal lead (/contacts or ContactModal). */
-export function trackContactLead(transactionId: string, source = 'contact') {
+export function trackContactLead(transactionId: string, source = 'contact', options?: LeadTrackOptions) {
   withAnalyticsConsent(() => {
     trackAdsLead(transactionId)
     trackGaLead(transactionId, { leadSource: source })
-    trackMetaLead(transactionId, source)
+    if (!options?.ownLead) trackMetaLead(transactionId, source)
   })
 }
