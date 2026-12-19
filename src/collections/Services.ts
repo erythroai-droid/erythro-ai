@@ -81,7 +81,10 @@ export const Services: CollectionConfig = {
           name: 'price',
           type: 'text',
           required: true,
-          admin: { description: 'e.g. "2 500"' },
+          admin: {
+            description:
+              'e.g. "2 500". Type "brief" to show "Price after brief" instead of a number.',
+          },
         },
         locText('pricePrefix', { admin: { description: 'e.g. "from" / "от"' } }),
       ],

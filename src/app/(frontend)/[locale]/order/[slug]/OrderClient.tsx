@@ -31,6 +31,7 @@ import {
   type OrderAddon,
   type OrderPlan,
 } from '@/lib/orderPlans'
+import { isPriceOnRequest, priceOnRequestLabel } from '@/lib/priceOnRequest'
 import { auditSampleReportHref, auditSampleReportLabel } from '@/lib/auditSampleReports'
 import { readLeadAttribution, trackOrderLead } from '@/lib/adsConversion'
 import { isLexicalDoc, lexicalHasContent, resolveLexical } from '@/lib/lexical'
@@ -221,7 +222,7 @@ export default function OrderClient({
 }
 
 function OrderCheckout({
-  plan,
+  plan: cmsPlan,
   locale,
   theme,
   prev,
@@ -239,6 +240,11 @@ function OrderCheckout({
 }) {
   const { open: openContact } = useContactModal()
   const isLight = theme === 'light'
+  const onRequest = isPriceOnRequest(cmsPlan.card.price)
+  // No public price → nothing to add up: payment options, add-ons and the * note go away.
+  const plan: OrderPlan = onRequest
+    ? { ...cmsPlan, periods: [], addons: [], card: { ...cmsPlan.card, priceNote: false } }
+    : cmsPlan
   const isAudit = plan.kind === 'audit' || plan.slug.startsWith('audit-')
 
   const [periodId, setPeriodId] = useState(plan.defaultPeriodId || plan.periods[0]?.id || '')
@@ -271,7 +277,8 @@ function OrderCheckout({
   const sampleLabel = sampleHref ? auditSampleReportLabel(locale) : ''
   const pricing = calcPlanAmount(plan, periodId)
   const period = plan.periods.find((p) => p.id === periodId) || plan.periods[0]
-  const money = (amount: number) => formatPrice(amount, locale, plan.card.currency)
+  const money = (amount: number) =>
+    onRequest ? priceOnRequestLabel(locale) : formatPrice(amount, locale, plan.card.currency)
 
   const featureRows = plan.card.features
     .map((feature, index) => {
@@ -342,11 +349,17 @@ function OrderCheckout({
           : locale === 'he'
             ? 'ביצוע הזמנה'
             : 'Complete order'
-      : locale === 'ru'
-        ? 'Отправить заказ'
-        : locale === 'he'
-          ? 'שלח הזמנה'
-          : 'Submit order',
+      : onRequest
+        ? locale === 'ru'
+          ? 'Отправить запрос'
+          : locale === 'he'
+            ? 'שליחת בקשה'
+            : 'Send request'
+        : locale === 'ru'
+          ? 'Отправить заказ'
+          : locale === 'he'
+            ? 'שלח הזמנה'
+            : 'Submit order',
     guarantee: isAudit
       ? locale === 'ru'
         ? 'Отчёты на RU / EN / HE · Безопасная обработка данных'
@@ -748,7 +761,7 @@ function OrderCheckout({
 
               {(() => {
                 const disclaimer = tLocale(plan.card.disclaimer, locale).trim()
-                if (!disclaimer) return null
+                if (!disclaimer || onRequest) return null
                 const starIndex = disclaimer.indexOf('*')
                 return (
                   <p className={`mt-3 text-[11px] leading-5 ${muted}`}>
@@ -1010,7 +1023,11 @@ function OrderCheckout({
               ))}
             </ul>
 
-            <div className="mt-5 flex flex-col gap-4 border-t border-current/10 pt-5">
+            <div
+              className={
+                onRequest ? 'hidden' : 'mt-5 flex flex-col gap-4 border-t border-current/10 pt-5'
+              }
+            >
               <div className="flex items-center justify-between gap-4">
                 <span className="text-sm font-bold uppercase tracking-[0.04em]">{copy.subtotal}</span>
                 <span className="text-sm font-semibold" dir="ltr">
@@ -1039,7 +1056,10 @@ function OrderCheckout({
               <span className={`text-base font-bold uppercase tracking-[0.08em] ${accent}`}>
                 {copy.totalDue}
               </span>
-              <p className="text-2xl font-bold tracking-wide" dir="ltr">
+              <p
+                className={`font-bold tracking-wide ${onRequest ? 'text-end text-base' : 'text-2xl'}`}
+                dir={onRequest ? undefined : 'ltr'}
+              >
                 {money(total)}
               </p>
             </div>

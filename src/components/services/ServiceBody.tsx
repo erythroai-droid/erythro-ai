@@ -7,6 +7,7 @@ import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { tLocale, type ServicePage } from '@/lib/servicePages'
 import { currencySymbol } from '@/lib/orderPlans'
+import { isPriceOnRequest, priceOnRequestLabel } from '@/lib/priceOnRequest'
 import BidiText from '@/components/BidiText'
 import { isLexicalDoc, lexicalFromParagraphs, lexicalFromText, type LexicalDoc } from '@/lib/lexical'
 import { useSiteContent } from '@/components/SiteContentProvider'
@@ -126,6 +127,7 @@ export default function ServiceBody({
               const prefix = offering.pricePrefix
                 ? tLocale(offering.pricePrefix, locale)
                 : null
+              const onRequest = isPriceOnRequest(offering.price)
 
               return (
                 <li
@@ -149,25 +151,31 @@ export default function ServiceBody({
                     ) : null}
                   </div>
                   <p className="shrink-0 font-sans text-base tracking-[0.04em] md:text-lg">
-                    {prefix ? <span className="opacity-60">{prefix} </span> : null}
-                    <BidiText forceLtr>
-                      {locale === 'he' ? (
-                        <>
-                          <span className="opacity-60">
-                            {currencySymbol(service.currency || 'USD')}
-                          </span>
-                          <span className="font-medium">{offering.price}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="font-medium">{offering.price}</span>
-                          <span className="opacity-60">
-                            {' '}
-                            {currencySymbol(service.currency || 'USD')}
-                          </span>
-                        </>
-                      )}
-                    </BidiText>
+                    {onRequest ? (
+                      <span className="font-medium">{priceOnRequestLabel(locale)}</span>
+                    ) : (
+                      <>
+                        {prefix ? <span className="opacity-60">{prefix} </span> : null}
+                        <BidiText forceLtr>
+                          {locale === 'he' ? (
+                            <>
+                              <span className="opacity-60">
+                                {currencySymbol(service.currency || 'USD')}
+                              </span>
+                              <span className="font-medium">{offering.price}</span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="font-medium">{offering.price}</span>
+                              <span className="opacity-60">
+                                {' '}
+                                {currencySymbol(service.currency || 'USD')}
+                              </span>
+                            </>
+                          )}
+                        </BidiText>
+                      </>
+                    )}
                   </p>
                 </li>
               )

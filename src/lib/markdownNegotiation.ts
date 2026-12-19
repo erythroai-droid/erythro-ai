@@ -22,6 +22,7 @@ import {
 } from './blogPosts'
 import { tLocale, tLocaleList } from './servicePages'
 import { formatPageFaqBlock, formatPageFaqMarkdown } from './pageFaq'
+import { isPriceOnRequest, priceOnRequestLabel } from './priceOnRequest'
 import { DEFAULT_LOCALE, absoluteLocaleUrl, parsePathLocale } from './localePath'
 import { liveLocalesForPath, liveUrlLocale } from './localeRoutes'
 import { liveItemLocales, portfolioProjectLocales, serviceLocales } from './localeContent'
@@ -297,7 +298,9 @@ async function generateHomeMarkdown(
   for (const card of content.solutions.cards) {
     const cardTitle = card.title[locale] || card.title.en
     const pricePrefix = card.pricePrefix ? card.pricePrefix[locale] || card.pricePrefix.en : ''
-    const price = `${pricePrefix ? pricePrefix + ' ' : ''}${card.currency === 'ILS' ? '₪' : card.currency === 'EUR' ? '€' : '$'}${card.price}`
+    const price = isPriceOnRequest(card.price)
+      ? priceOnRequestLabel(locale)
+      : `${pricePrefix ? pricePrefix + ' ' : ''}${card.currency === 'ILS' ? '₪' : card.currency === 'EUR' ? '€' : '$'}${card.price}`
     lines.push(`### ${cardTitle} (${price})`)
     for (const f of card.features) {
       const label = f.label?.[locale] || f.label?.en || ''
@@ -799,7 +802,11 @@ async function generateServiceDetailMarkdown(
       const name = tLocale(o.name, locale)
       const desc = o.description ? tLocale(o.description, locale) : ''
       const prefix = o.pricePrefix ? tLocale(o.pricePrefix, locale) : ''
-      const priceText = o.price ? `${prefix ? prefix + ' ' : ''}${currencySymbol}${o.price}` : ''
+      const priceText = isPriceOnRequest(o.price)
+        ? priceOnRequestLabel(locale)
+        : o.price
+          ? `${prefix ? prefix + ' ' : ''}${currencySymbol}${o.price}`
+          : ''
 
       lines.push(`### ${name}${priceText ? ` (${priceText})` : ''}`)
       if (desc) lines.push(`${desc}`)
@@ -921,7 +928,10 @@ async function generateOrderPlanMarkdown(
   const cardTitle = plan.card.title[locale] || plan.card.title.en
   const currencySymbol = plan.card.currency === 'ILS' ? '₪' : plan.card.currency === 'EUR' ? '€' : '$'
   const pricePrefix = plan.card.pricePrefix ? plan.card.pricePrefix[locale] || plan.card.pricePrefix.en : ''
-  const basePrice = `${pricePrefix ? pricePrefix + ' ' : ''}${currencySymbol}${plan.card.price}`
+  const priceOnRequest = isPriceOnRequest(plan.card.price)
+  const basePrice = priceOnRequest
+    ? priceOnRequestLabel(locale)
+    : `${pricePrefix ? pricePrefix + ' ' : ''}${currencySymbol}${plan.card.price}`
   const subtitle = plan.subtitle ? plan.subtitle[locale] || plan.subtitle.en : ''
   const includes = plan.includes ? plan.includes[locale] || plan.includes.en : ''
 
@@ -960,7 +970,7 @@ async function generateOrderPlanMarkdown(
     lines.push('')
   }
 
-  if (plan.periods?.length) {
+  if (!priceOnRequest && plan.periods?.length) {
     lines.push(`## Commitment Periods & Discounts`)
     for (const p of plan.periods) {
       const plabel = p.label[locale] || p.label.en
@@ -970,7 +980,7 @@ async function generateOrderPlanMarkdown(
     lines.push('')
   }
 
-  if (plan.addons?.length) {
+  if (!priceOnRequest && plan.addons?.length) {
     lines.push(`## Optional Add-ons`)
     for (const a of plan.addons) {
       const aname = a.name[locale] || a.name.en
