@@ -17,6 +17,14 @@ import {
   mailSignatureHtml,
   mailSignatureParts,
 } from '@/lib/mailSignature'
+import {
+  buildDesignedMail,
+  mailDesignButton,
+  mailDesignHeading,
+  mailDesignPara,
+  MAIL_DESIGN_FOOTER_LINK_STYLE,
+  MAIL_DESIGN_LINK_STYLE,
+} from '@/lib/mailDesign'
 
 export type NurtureLocale = 'en' | 'ru' | 'he'
 /**
@@ -473,6 +481,8 @@ export type NurtureLetterInput = {
   channel?: NurtureChannel
   /** Letter 1 only: the priced first job (`pickNurtureOffer`); null / absent = the old letter without a price. */
   offer?: NurtureOffer | null
+  /** Date in the header of letters 2–3 (default: now). */
+  dateMs?: number
 }
 
 export type NurtureLetter = {
@@ -1061,6 +1071,9 @@ export function nurtureWhatsAppUrl(locale: NurtureLocale, site: string, orderId:
 
 /** Signature paragraphs, rendered muted in HTML (see `buildNurtureLetter`). */
 const signatureParas = new WeakSet<MailPara>()
+/** Designed letters: section heading; numbered option (bold up to the dash, a closing link = the main button). */
+const headingParas = new WeakSet<MailPara>()
+const optionParas = new WeakSet<MailPara>()
 
 /** Shared company signature (`mailSignature.ts`); WhatsApp via `wa` (tracked in client letters). */
 function signaturePara(locale: NurtureLocale, wa: string, social = true): MailPara {
@@ -1144,11 +1157,13 @@ function bodyParas(input: NurtureLetterInput, c: Copy): MailPara[] {
     }
     case 2: {
       const paras: MailPara[] = [[c.hello], ...c.s2.lines.map((l) => [l])]
-      paras.push(c.s2.optFree(wa))
-      paras.push(
+      headingParas.add(paras[paras.length - 1]!) // «Two options:»
+      const options: MailPara[] = [
+        c.s2.optFree(wa),
         links.pro ? c.s2.optPro({ href: links.pro, label: c.s2.proLabel }) : [c.s2.optProClosed],
-      )
-      paras.push(signaturePara(locale, links.wa))
+      ]
+      for (const option of options) optionParas.add(option)
+      paras.push(...options, signaturePara(locale, links.wa))
       return paras
     }
     case 3:
@@ -1229,9 +1244,42 @@ export function nurtureHasBulkMarks(step: NurtureStep): boolean {
   return step !== 1
 }
 
+/** Line under the headline of the designed letters (HTML only). */
+const DESIGN_SUBTITLE: Record<NurtureLocale, Record<2 | 3, string>> = {
+  ru: { 2: 'Кого покажет Google и кого назовёт AI-ответ', 3: 'Три формата для рекламы — бесплатно' },
+  en: { 2: 'Who Google shows and who the AI answer names', 3: 'Three ad formats, free of charge' },
+  he: { 2: 'את מי גוגל יציג ועל מי תמליץ תשובת ה-AI', 3: 'שלושה פורמטים לפרסום — בחינם' },
+}
+
+/** Inbox preview line: the first sentences after the greeting, cut at a word. */
+function preheaderOf(paras: MailPara[]): string {
+  const text = paras.slice(1, 3).map(paraText).join(' ')
+  return text.length <= 140 ? text : `${text.slice(0, 140).replace(/\s+\S*$/, '')}…`
+}
+
+/** One paragraph of a designed letter (2–3) as HTML; the wording is the same as in the text part. */
+function designedPara(para: MailPara, locale: NurtureLocale, wa: string): string {
+  // Social profiles are icons under the card.
+  if (signatureParas.has(para)) return mailSignatureHtml(locale, { whatsappHref: wa, social: false })
+  if (headingParas.has(para)) return mailDesignHeading(locale, paraText(para).replace(/:$/, ''))
+  if (!optionParas.has(para)) return mailDesignPara(locale, paraHtml(para, MAIL_DESIGN_LINK_STYLE))
+
+  const last = para[para.length - 1]
+  const button = last && typeof last !== 'string' ? last : null
+  let inner = paraHtml(button ? para.slice(0, -1) : para, MAIL_DESIGN_LINK_STYLE).replace(
+    /^(.*?) — /,
+    '<strong>$1</strong> — ',
+  )
+  if (!button) return mailDesignPara(locale, inner)
+  inner = inner.replace(/:\s*$/, '.')
+  const label = button.label.charAt(0).toUpperCase() + button.label.slice(1)
+  return `${mailDesignPara(locale, inner)}\n${mailDesignButton(locale, button.href, label)}`
+}
+
 /**
- * Plain personal letter: text part + minimal HTML (no images except the 1×1 open pixel,
- * no buttons), RTL for Hebrew.
+ * Letter 1 — plain personal letter: text part + minimal HTML without images and buttons (it has to reach
+ * the inbox, see `nurtureHasBulkMarks`). Letters 2–3 — the designed shell (`mailDesign.ts`) with the same
+ * text. RTL for Hebrew.
  */
 export function buildNurtureLetter(input: NurtureLetterInput): NurtureLetter {
   const c = COPY[input.locale]
@@ -1249,6 +1297,21 @@ export function buildNurtureLetter(input: NurtureLetterInput): NurtureLetter {
     paraText(footer),
   ].join('\n\n')
 
+  if (input.step !== 1) {
+    const html = buildDesignedMail({
+      locale: input.locale,
+      subject,
+      preheader: preheaderOf(paras),
+      subtitle: DESIGN_SUBTITLE[input.locale][input.step],
+      picture: input.step === 2 ? 'search' : 'banners',
+      dateMs: input.dateMs ?? Date.now(),
+      bodyHtml: paras.map((p) => designedPara(p, input.locale, input.links.wa)).join('\n'),
+      footerHtml: paraHtml(footer, MAIL_DESIGN_FOOTER_LINK_STYLE),
+      pixelUrl: input.links.pixel,
+    })
+    return { subject, fromName: nurtureFromName(input.locale), paras, footer, text, html }
+  }
+
   const rtl = input.locale === 'he'
   const dir = rtl ? 'rtl' : 'ltr'
   const align = rtl ? 'right' : 'left'
@@ -1258,7 +1321,7 @@ export function buildNurtureLetter(input: NurtureLetterInput): NurtureLetter {
   const htmlBody = paras
     .map((p) =>
       signatureParas.has(p)
-        ? mailSignatureHtml(input.locale, { whatsappHref: input.links.wa, social: !light })
+        ? mailSignatureHtml(input.locale, { whatsappHref: input.links.wa, social: false })
         : `<p style="${pStyle}">${paraHtml(p, linkStyle)}</p>`,
     )
     .join('\n')

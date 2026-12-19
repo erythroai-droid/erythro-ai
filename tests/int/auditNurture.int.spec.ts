@@ -373,6 +373,24 @@ describe('auditNurture copy', () => {
     }
   })
 
+  it('letters 2–3 are designed: pictures, social icons, one button in letter 2; letter 1 stays plain', () => {
+    const dateMs = Date.UTC(2026, 11, 19, 10)
+    for (const locale of ['ru', 'en', 'he'] as const) {
+      for (const step of [2, 3] as const) {
+        const { html } = letter(step, locale, { dateMs })
+        expect(html).toContain(`/images/mail/${step === 2 ? 'search' : 'banners'}.png`)
+        expect(html).toContain('/images/mail/linkedin.png')
+        expect(html).toContain('2026')
+        expect(html).toContain(`<html lang="${locale}" dir="${locale === 'he' ? 'rtl' : 'ltr'}">`)
+        expect(html).toContain('https://erythro.ai/unsubscribe?t=u')
+        expect(html.match(/bgcolor="#e52421"/g)?.length ?? 0).toBe(step === 2 ? 1 : 0)
+      }
+      expect(letter(1, locale).html).not.toContain('/images/mail/')
+    }
+    expect(letter(2, 'ru').html).toContain('>Оформить Pro</a>')
+    expect(letter(2, 'ru').text).toContain('цена действует 72 часа: оформить Pro (')
+  })
+
   it('letter 1: one checked search is worded in the singular', () => {
     const audit = { ...BASE_AUDIT, search: { checked: 1, inTop10: 0 } }
     expect(letter(1, 'ru', { audit }).text).toContain('По запросу, по которому вас ищут клиенты')
