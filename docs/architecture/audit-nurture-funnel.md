@@ -265,6 +265,7 @@
 | Ссылка «Разбор в WhatsApp» | `GET /api/mail/go?t=` (`mailClickTrack.ts`, HMAC `id.step.wa`) → `mail_clicks` → редирект на `wa.me/972505308305?text=…` |
 | Открытия | `mail_opens`, kind `nurture_1…5` |
 | Отписка в один клик (RFC 8058) | заголовки `List-Unsubscribe` + `List-Unsubscribe-Post` → `POST /api/unsubscribe?t=&source=nurture`; там же остановка всех цепочек этого email |
+| Письмо команде об отписке (2026-12-19) | `src/lib/unsubscribeNotice.ts` → team@: почта, заявка, сайт, способ отписки, число писем, статус лида, ссылка в админку. Один раз на адрес (новая строка в `mail_unsubscribes`): ссылка в письме, кнопка почтовой программы, чекбокс в форме. Если запланирован подарок в WhatsApp («Offer sent»), письмо об этом предупреждает |
 | Чекбокс в форме | `AuditLpForm.tsx` (над юридической строкой), текст и версия — `mailOptOutCopy.ts`; API `/api/contact` пишет `mail_opt_out`, `mail_notice_version`, при отметке — `mail_unsubscribes` (source `audit_form`) |
 | Политика §3 (EN/RU/HE) | `legalPages.ts`; в прод-CMS — `scripts/patch-privacy-audit-nurture.ts` (не запускался) + soft-save |
 | FAQ лендинга | `leakLpCopy.ts` — «Что придёт на почту?» |

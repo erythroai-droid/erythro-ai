@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { stopNurtureForEmail } from '@/lib/auditNurture'
 import {
   recordMailUnsubscribe,
   verifyMailUnsubscribeToken,
 } from '@/lib/mailUnsubscribe'
+import { notifyTeamUnsubscribed } from '@/lib/unsubscribeNotice'
 
 export const runtime = 'nodejs'
 
@@ -34,16 +35,15 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = await recordMailUnsubscribe({
-      email,
-      source: String(body.source || query.get('source') || 'pro_offer').slice(0, 64),
-    })
+    const source = String(body.source || query.get('source') || 'pro_offer').slice(0, 64)
+    const result = await recordMailUnsubscribe({ email, source })
     try {
       await stopNurtureForEmail(email, 'unsubscribed')
     } catch (err) {
       // The sender re-checks mail_unsubscribes before every letter anyway.
       console.warn('[api/unsubscribe] nurture stop failed', err instanceof Error ? err.message : err)
     }
+    if (!result.already) after(() => notifyTeamUnsubscribed({ email, source }))
     return NextResponse.json({
       ok: true,
       email: result.email,

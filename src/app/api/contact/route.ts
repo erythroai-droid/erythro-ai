@@ -246,7 +246,13 @@ export async function POST(request: NextRequest) {
 
     if (source === 'audit' && mailOptOut === true && email) {
       try {
-        await recordMailUnsubscribe({ email, source: 'audit_form' })
+        const optOut = await recordMailUnsubscribe({ email, source: 'audit_form' })
+        if (!optOut.already) {
+          after(async () => {
+            const { notifyTeamUnsubscribed } = await import('@/lib/unsubscribeNotice')
+            await notifyTeamUnsubscribed({ email, source: 'audit_form' })
+          })
+        }
       } catch (err) {
         console.error('[api/contact] opt-out record failed id=', created.id, err instanceof Error ? err.message : err)
       }
