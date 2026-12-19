@@ -186,7 +186,7 @@ export function offerShownTo(row: NurtureRow): string | null {
   if (sprint) parts.push(`спринт по отчёту — ₪${sprint.priceIls}, 3–5 дней`)
   const job = NURTURE_OFFERS[offer]
   parts.push(`«${job.teamName}» — ₪${job.priceIls}, ${job.days} дн.`)
-  return `В письме 1 предложено (без НДС): ${parts.join('; ')}. Оплата только после результата: замер до и после, отчёт клиенту — потом оплата. Ответ «начинаем» сайт распознаёт сам: замер «до» и черновик соглашения придут письмом «🟢». Если клиент сказал «начинаем» в WhatsApp — поставьте статус «Said «start»», будет так же.`
+  return `В письме 1 предложено:${parts.join('; ')}. Оплата только после результата: замер до и после, отчёт клиенту — потом оплата. Ответ «начинаем» сайт распознаёт сам: замер «до» и черновик соглашения придут письмом «🟢». Если клиент сказал «начинаем» в WhatsApp — поставьте статус «Said «start»», будет так же.`
 }
 
 export function auditDataOf(row: NurtureRow): NurtureAuditData {

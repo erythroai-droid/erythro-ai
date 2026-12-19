@@ -97,7 +97,10 @@ export const SolutionPlans: CollectionConfig = {
       name: 'price',
       type: 'text',
       required: true,
-      admin: { description: 'Main price value, e.g. "14 999" or "0"' },
+      admin: {
+        description:
+          'Main price value, e.g. "14 999" or "0". Solutions only: type "brief" to show "Price after brief" instead of a number (add-ons and payment options are hidden on the order page).',
+      },
     },
     {
       name: 'currency',

@@ -5,6 +5,7 @@ import { useRouter } from 'nextjs-toploader/app'
 import { useSiteContent } from './SiteContentProvider'
 import Button from './Button'
 import { currencySymbol } from '@/lib/orderPlans'
+import { isPriceOnRequest, priceOnRequestLabel } from '@/lib/priceOnRequest'
 import { useCursorGlow } from '@/hooks/useCursorGlow'
 import { useContactModal } from './ContactModal'
 import { isContactModalHref, navigateCtaHref } from '@/lib/ctaNav'
@@ -94,6 +95,7 @@ function SolutionCard({
     navigateCtaHref(href, { openContact: () => openContact('order') })
   }
 
+  const onRequest = isPriceOnRequest(card.price)
   const cardWidthClass = isFeatured ? 'w-[300px] flex-none' : 'w-[270px] flex-none'
 
   return (
@@ -106,7 +108,7 @@ function SolutionCard({
             : 'min-h-[530px] h-auto border border-gold-500 bg-[#1E1E1E] hover:shadow-[0_8px_26px_0_rgba(0,0,0,0.45)] lg:min-h-[510px] xl:min-h-[530px]'
       }`}
     >
-      {card.pricePrefix && (
+      {card.pricePrefix && !onRequest && (
         <span
           className={`absolute top-[13px] font-bold text-sm uppercase ${
             isFeatured ? 'text-white' : isLight ? 'text-coal-900' : 'text-gold-500'
@@ -116,7 +118,7 @@ function SolutionCard({
         </span>
       )}
 
-      {card.originalPrice && (
+      {card.originalPrice && !onRequest && (
         <p
           dir="ltr"
           className={`absolute top-[17px] font-bold text-sm uppercase text-white ${
@@ -130,15 +132,21 @@ function SolutionCard({
 
       <div className="relative flex min-h-[70px] w-full items-center justify-center py-2 text-center">
         <p
-          dir="ltr"
+          dir={onRequest ? undefined : 'ltr'}
           className={`font-bold uppercase leading-tight ${
             isFeatured ? 'text-white' : isLight ? 'text-coal-900' : 'text-gold-500'
           }`}
         >
-          <span className="text-[1.6125rem] leading-tight">{currencySymbol(card.currency)}</span>{' '}
-          <span className="text-[2.5rem] leading-tight">{card.price}</span>
-          {card.priceNote && (
-            <span className="relative -top-5 inline-block text-sm leading-none">*</span>
+          {onRequest ? (
+            <span className="text-[1.375rem] leading-tight">{priceOnRequestLabel(locale)}</span>
+          ) : (
+            <>
+              <span className="text-[1.6125rem] leading-tight">{currencySymbol(card.currency)}</span>{' '}
+              <span className="text-[2.5rem] leading-tight">{card.price}</span>
+              {card.priceNote && (
+                <span className="relative -top-5 inline-block text-sm leading-none">*</span>
+              )}
+            </>
           )}
         </p>
       </div>
@@ -202,7 +210,7 @@ function SolutionCard({
           {ctaLabel}
         </Button>
 
-        {card.disclaimer && (
+        {card.disclaimer && !onRequest && (
           <p
             className={`text-center text-[11px] leading-6 ${
               isFeatured ? 'text-white' : isLight ? 'text-coal-900' : 'text-white'
